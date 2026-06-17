@@ -1,0 +1,525 @@
+/* ==========================================================================
+   Alert Components - English Learning App
+   Version: 1.0.0
+   Description: Alerts, toasts, notifications, badges, and inline feedback.
+                Uses BEM-like naming convention.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. ALERT (Inline Notification)
+   -------------------------------------------------------------------------- */
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm, 12px);
+  padding: var(--space-md, 16px) var(--space-lg, 20px);
+  border-radius: var(--border-radius-lg, 12px);
+  border: 1px solid transparent;
+  font-size: var(--font-size-base, 0.95rem);
+  line-height: var(--line-height-relaxed, 1.625);
+}
+
+.alert__icon {
+  flex-shrink: 0;
+  font-size: var(--font-size-lg, 1.125rem);
+  margin-top: 2px;
+}
+
+.alert__content {
+  flex: 1;
+  min-width: 0;
+}
+
+.alert__title {
+  font-weight: var(--font-weight-semibold, 600);
+  margin-bottom: var(--space-xs, 4px);
+  line-height: var(--line-height-tight, 1.25);
+}
+
+.alert__message {
+  color: inherit;
+  opacity: 0.9;
+}
+
+.alert__close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  border-radius: var(--border-radius-sm, 4px);
+  opacity: 0.5;
+  transition:
+    opacity var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease);
+  padding: 2px;
+  font-size: var(--font-size-base, 1rem);
+  color: inherit;
+}
+
+.alert__close:hover {
+  opacity: 1;
+  background-color: rgba(0, 0, 0, 0.08);
+}
+
+/* Alert variants */
+.alert--info {
+  background-color: var(--color-info-lighter, #dbeafe);
+  border-color: var(--color-info-light, #93c5fd);
+  color: var(--color-info-dark, #1e40af);
+}
+
+.alert--success {
+  background-color: var(--color-success-lighter, #d1fae5);
+  border-color: var(--color-success-light, #6ee7b7);
+  color: var(--color-success-dark, #065f46);
+}
+
+.alert--warning {
+  background-color: var(--color-warning-lighter, #fef3c7);
+  border-color: var(--color-warning-light, #fcd34d);
+  color: var(--color-warning-dark, #92400e);
+}
+
+.alert--danger {
+  background-color: var(--color-danger-lighter, #fee2e2);
+  border-color: var(--color-danger-light, #fca5a5);
+  color: var(--color-danger-dark, #991b1b);
+}
+
+/* Alert with solid background */
+.alert--solid-info {
+  background-color: var(--color-info, #3b82f6);
+  border-color: var(--color-info, #3b82f6);
+  color: var(--text-inverse, #ffffff);
+}
+
+.alert--solid-success {
+  background-color: var(--color-success, #10b981);
+  border-color: var(--color-success, #10b981);
+  color: var(--text-inverse, #ffffff);
+}
+
+.alert--solid-warning {
+  background-color: var(--color-warning, #f59e0b);
+  border-color: var(--color-warning, #f59e0b);
+  color: var(--text-inverse, #ffffff);
+}
+
+.alert--solid-danger {
+  background-color: var(--color-danger, #ef4444);
+  border-color: var(--color-danger, #ef4444);
+  color: var(--text-inverse, #ffffff);
+}
+
+/* --------------------------------------------------------------------------
+   2. TOAST (Floating Notification)
+   -------------------------------------------------------------------------- */
+.toast-container {
+  position: fixed;
+  z-index: var(--z-toast, 1200);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm, 8px);
+  max-width: 400px;
+  width: calc(100% - var(--space-lg, 48px));
+  pointer-events: none;
+}
+
+.toast-container--top-right {
+  top: var(--space-lg, 24px);
+  right: var(--space-lg, 24px);
+}
+
+.toast-container--top-left {
+  top: var(--space-lg, 24px);
+  left: var(--space-lg, 24px);
+}
+
+.toast-container--bottom-right {
+  bottom: var(--space-lg, 24px);
+  right: var(--space-lg, 24px);
+}
+
+.toast-container--bottom-left {
+  bottom: var(--space-lg, 24px);
+  left: var(--space-lg, 24px);
+}
+
+.toast-container--top-center {
+  top: var(--space-lg, 24px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.toast-container--bottom-center {
+  bottom: var(--space-lg, 24px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm, 12px);
+  padding: var(--space-md, 14px) var(--space-lg, 20px);
+  background-color: var(--text-primary, #111827);
+  color: var(--bg-primary, #ffffff);
+  border-radius: var(--border-radius-lg, 12px);
+  box-shadow: var(--shadow-lg, 0 10px 15px rgba(0, 0, 0, 0.07), 0 4px 6px rgba(0, 0, 0, 0.03));
+  font-size: var(--font-size-sm, 0.875rem);
+  font-weight: var(--font-weight-semibold, 600);
+  animation: toastSlideIn 0.35s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  transition:
+    opacity var(--transition-normal, 250ms ease),
+    transform var(--transition-normal, 250ms ease);
+  line-height: var(--line-height-normal, 1.5);
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.toast.is-exiting {
+  animation: toastSlideOut 0.25s ease-in forwards;
+}
+
+@keyframes toastSlideOut {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+.toast__icon {
+  flex-shrink: 0;
+  font-size: var(--font-size-base, 1rem);
+}
+
+.toast__content {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast__title {
+  font-weight: var(--font-weight-semibold, 600);
+  margin-bottom: 2px;
+}
+
+.toast__message {
+  opacity: 0.85;
+  font-size: var(--font-size-xs, 0.8125rem);
+  font-weight: var(--font-weight-normal, 400);
+}
+
+.toast__close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  border-radius: var(--border-radius-sm, 4px);
+  padding: 2px;
+  font-size: var(--font-size-sm, 0.875rem);
+  transition: color var(--transition-fast, 150ms ease);
+}
+
+.toast__close:hover {
+  color: rgba(255, 255, 255, 1);
+}
+
+/* Toast progress bar (auto-dismiss timer) */
+.toast__progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.8));
+  border-radius: 0 0 var(--border-radius-lg, 12px) var(--border-radius-lg, 12px);
+  animation: toastProgress linear forwards;
+}
+
+/* Toast variants */
+.toast--success {
+  background: linear-gradient(135deg, var(--color-success, #10b981), #34d399);
+}
+
+.toast--error,
+.toast--danger {
+  background: linear-gradient(135deg, var(--color-danger, #ef4444), #f87171);
+}
+
+.toast--warning {
+  background: linear-gradient(135deg, var(--color-warning, #f59e0b), #fbbf24);
+}
+
+.toast--info {
+  background: linear-gradient(135deg, var(--color-info, #3b82f6), #60a5fa);
+}
+
+.toast--xp {
+  background: linear-gradient(135deg, var(--color-primary, #4f46e5), var(--color-purple, #7c3aed));
+}
+
+/* --------------------------------------------------------------------------
+   3. BADGE (Small status indicator / count)
+   -------------------------------------------------------------------------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  font-size: var(--font-size-xs, 0.6875rem);
+  font-weight: var(--font-weight-bold, 700);
+  line-height: 1;
+  white-space: nowrap;
+  border-radius: var(--border-radius-full, 9999px);
+  vertical-align: middle;
+}
+
+.badge--primary {
+  background-color: var(--color-primary, #4f46e5);
+  color: var(--text-inverse, #ffffff);
+}
+
+.badge--secondary {
+  background-color: var(--bg-tertiary, #f3f4f6);
+  color: var(--text-secondary, #6b7280);
+}
+
+.badge--success {
+  background-color: var(--color-success, #10b981);
+  color: var(--text-inverse, #ffffff);
+}
+
+.badge--warning {
+  background-color: var(--color-warning, #f59e0b);
+  color: var(--text-inverse, #ffffff);
+}
+
+.badge--danger {
+  background-color: var(--color-danger, #ef4444);
+  color: var(--text-inverse, #ffffff);
+}
+
+.badge--info {
+  background-color: var(--color-info, #3b82f6);
+  color: var(--text-inverse, #ffffff);
+}
+
+/* Badge - dot style */
+.badge--dot {
+  min-width: 8px;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* Badge - pill outline style */
+.badge--outline {
+  background-color: transparent;
+  border: 1.5px solid currentColor;
+}
+
+.badge--outline.badge--primary { color: var(--color-primary, #4f46e5); }
+.badge--outline.badge--success { color: var(--color-success, #10b981); }
+.badge--outline.badge--warning { color: var(--color-warning, #f59e0b); }
+.badge--outline.badge--danger { color: var(--color-danger, #ef4444); }
+.badge--outline.badge--info { color: var(--color-info, #3b82f6); }
+
+/* Badge sizes */
+.badge--sm {
+  min-width: 14px;
+  height: 14px;
+  font-size: 0.625rem;
+  padding: 0 4px;
+}
+
+.badge--lg {
+  min-width: 22px;
+  height: 22px;
+  font-size: var(--font-size-xs, 0.75rem);
+  padding: 0 8px;
+}
+
+/* Position badge relative to parent element */
+.badge-wrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.badge-wrapper .badge--absolute {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  z-index: 1;
+}
+
+/* --------------------------------------------------------------------------
+   4. NOTIFICATION ITEM (List-style notification)
+   -------------------------------------------------------------------------- */
+.notification {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md, 16px);
+  padding: var(--space-md, 16px) var(--space-lg, 20px);
+  border-bottom: 1px solid var(--border-color, #e5e7eb);
+  transition: background-color var(--transition-fast, 150ms ease);
+  cursor: default;
+}
+
+.notification:last-child {
+  border-bottom: none;
+}
+
+.notification:hover {
+  background-color: var(--bg-secondary, #f9fafb);
+}
+
+.notification--unread {
+  background-color: var(--color-primary-lighter, #eef2ff);
+}
+
+.notification--unread:hover {
+  background-color: var(--color-primary-light, #e0e7ff);
+}
+
+.notification__avatar {
+  flex-shrink: 0;
+}
+
+.notification__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.notification__title {
+  font-size: var(--font-size-sm, 0.875rem);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--text-primary, #111827);
+  margin-bottom: 2px;
+}
+
+.notification__description {
+  font-size: var(--font-size-sm, 0.875rem);
+  color: var(--text-secondary, #6b7280);
+  line-height: var(--line-height-relaxed, 1.625);
+}
+
+.notification__time {
+  font-size: var(--font-size-xs, 0.75rem);
+  color: var(--text-tertiary, #9ca3af);
+  margin-top: var(--space-xs, 4px);
+}
+
+.notification__action {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+/* Unread indicator dot */
+.notification__unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--color-primary, #4f46e5);
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+
+/* --------------------------------------------------------------------------
+   5. INLINE FEEDBACK (Quiz/Exercise result messages)
+   -------------------------------------------------------------------------- */
+.feedback {
+  margin-top: var(--space-md, 16px);
+  padding: var(--space-md, 14px) var(--space-lg, 18px);
+  border-radius: var(--border-radius-md, 8px);
+  font-weight: var(--font-weight-semibold, 600);
+  font-size: var(--font-size-base, 0.95rem);
+  line-height: var(--line-height-relaxed, 1.625);
+  display: none;
+}
+
+.feedback.is-visible {
+  display: block;
+  animation: fadeIn 0.3s ease;
+}
+
+.feedback--correct {
+  background-color: var(--color-success-lighter, #d1fae5);
+  color: var(--color-success-dark, #065f46);
+  border: 1px solid var(--color-success-light, #6ee7b7);
+}
+
+.feedback--wrong {
+  background-color: var(--color-danger-lighter, #fee2e2);
+  color: var(--color-danger-dark, #991b1b);
+  border: 1px solid var(--color-danger-light, #fca5a5);
+}
+
+.feedback--info {
+  background-color: var(--color-info-lighter, #dbeafe);
+  color: var(--color-info-dark, #1e40af);
+  border: 1px solid var(--color-info-light, #93c5fd);
+}
+
+.feedback__explanation {
+  display: block;
+  margin-top: var(--space-xs, 6px);
+  font-weight: var(--font-weight-normal, 400);
+  font-size: var(--font-size-sm, 0.875rem);
+  opacity: 0.85;
+}
+
+/* --------------------------------------------------------------------------
+   6. RESPONSIVE
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .toast-container {
+    width: calc(100% - var(--space-md, 32px));
+    left: var(--space-md, 16px);
+    right: var(--space-md, 16px);
+  }
+
+  .toast-container--top-right,
+  .toast-container--top-left,
+  .toast-container--bottom-right,
+  .toast-container--bottom-left {
+    left: var(--space-md, 16px);
+    right: var(--space-md, 16px);
+    transform: none;
+  }
+
+  .alert {
+    padding: var(--space-md, 14px) var(--space-md, 16px);
+    font-size: var(--font-size-sm, 0.875rem);
+  }
+
+  .notification {
+    padding: var(--space-sm, 12px) var(--space-md, 16px);
+  }
+}

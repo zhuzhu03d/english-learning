@@ -1,0 +1,4 @@
+ALTER TABLE user_profiles ADD COLUMN nickname VARCHAR(30) DEFAULT NULL;
+ALTER TABLE user_profiles ADD COLUMN avatar_emoji VARCHAR(10) DEFAULT NULL;
+ALTER TABLE user_profiles ADD COLUMN reminder_enabled TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE user_profiles ADD COLUMN reminder_time TIME DEFAULT '09:00:00';

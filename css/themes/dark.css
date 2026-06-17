@@ -1,0 +1,272 @@
+/* ==========================================================================
+   Dark Theme - English Learning App
+   Version: 1.0.0
+   Description: Dark theme color tokens and overrides.
+                Applied via [data-theme="dark"] attribute on <html>.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. DARK THEME ROOT VARIABLES
+   -------------------------------------------------------------------------- */
+[data-theme="dark"] {
+  /* ---- Primary Colors (Lighter for dark bg) ---- */
+  --color-primary: #818cf8;
+  --color-primary-light: #a5b4fc;
+  --color-primary-lighter: #312e81;
+  --color-primary-lightest: #1e1b4b;
+  --color-primary-hover: #a5b4fc;
+  --color-primary-active: #6366f1;
+  --color-primary-dark: #c7d2fe;
+
+  /* ---- Secondary / Purple Accent ---- */
+  --color-purple: #a78bfa;
+  --color-purple-light: #c4b5fd;
+  --color-purple-lighter: #3730a3;
+
+  /* ---- Semantic Colors (Adjusted for dark backgrounds) ---- */
+  --color-success: #34d399;
+  --color-success-light: #6ee7b7;
+  --color-success-lighter: #064e3b;
+  --color-success-lightest: #022c22;
+  --color-success-hover: #10b981;
+  --color-success-dark: #a7f3d0;
+
+  --color-danger: #f87171;
+  --color-danger-light: #fca5a5;
+  --color-danger-lighter: #7f1d1d;
+  --color-danger-lightest: #450a0a;
+  --color-danger-hover: #ef4444;
+  --color-danger-dark: #fecaca;
+
+  --color-warning: #fbbf24;
+  --color-warning-light: #fcd34d;
+  --color-warning-lighter: #78350f;
+  --color-warning-lightest: #451a03;
+  --color-warning-hover: #f59e0b;
+  --color-warning-dark: #fde68a;
+
+  --color-info: #60a5fa;
+  --color-info-light: #93c5fd;
+  --color-info-lighter: #1e3a5f;
+  --color-info-lightest: #172554;
+  --color-info-hover: #3b82f6;
+  --color-info-dark: #bfdbfe;
+
+  /* ---- Background Colors (Dark palette) ---- */
+  --bg-primary: #1e293b;
+  --bg-secondary: #1e293b;
+  --bg-tertiary: #334155;
+  --bg-card: #1e293b;
+  --bg-elevated: #263348;
+  --bg-overlay: rgba(0, 0, 0, 0.65);
+
+  /* ---- Text Colors (Inverted for readability) ---- */
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-tertiary: #64748b;
+  --text-disabled: #475569;
+  --text-inverse: #0f172a;
+  --text-link: #818cf8;
+  --text-link-hover: #a5b4fc;
+  --text-on-primary: #ffffff;
+  --text-on-success: #ffffff;
+  --text-on-danger: #ffffff;
+  --text-on-warning: #0f172a;
+  --text-on-info: #ffffff;
+
+  /* ---- Border Colors (Subtle for dark mode) ---- */
+  --border-color: #334155;
+  --border-color-light: #1e293b;
+  --border-color-dark: #475569;
+  --border-color-focus: #818cf8;
+  --border-color-error: #f87171;
+  --border-color-success: #34d399;
+  --border-color-warning: #fbbf24;
+
+  /* ---- Shadows (More opaque for dark) ---- */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.35), 0 2px 4px -2px rgba(0, 0, 0, 0.28);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.38), 0 4px 6px -4px rgba(0, 0, 0, 0.28);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.45), 0 10px 10px -6px rgba(0, 0, 0, 0.32);
+  --shadow-primary: 0 4px 14px rgba(129, 140, 248, 0.25);
+  --shadow-success: 0 4px 14px rgba(52, 211, 153, 0.2);
+  --shadow-danger: 0 4px 14px rgba(248, 113, 113, 0.2);
+  --shadow-warning: 0 4px 14px rgba(251, 191, 36, 0.15);
+  --shadow-info: 0 4px 14px rgba(96, 165, 250, 0.2);
+
+  /* ---- Focus Ring (Adjusted for dark) ---- */
+  --focus-ring: 0 0 0 3px rgba(129, 140, 248, 0.3);
+  --focus-ring-error: 0 0 0 3px rgba(248, 113, 113, 0.25);
+  --focus-ring-success: 0 0 0 3px rgba(52, 211, 153, 0.25);
+
+  /* ---- Scrollbar (Dark) ---- */
+  --scrollbar-track: #1e293b;
+  --scrollbar-thumb: #475569;
+  --scrollbar-thumb-hover: #64748b;
+
+  /* ---- Code / Monospace Background ---- */
+  --code-bg: #0f172a;
+  --code-border: #334155;
+
+  /* ---- Selection ---- */
+  --selection-bg: #818cf8;
+  --selection-color: #0f172a;
+}
+
+/* --------------------------------------------------------------------------
+   2. DARK-THEME SPECIFIC COMPONENT OVERRIDES
+   -------------------------------------------------------------------------- */
+
+/* Body background */
+[data-theme="dark"] body {
+  background-color: #0f172a;
+  color: var(--text-primary, #e2e8f0);
+}
+
+/* Card borders - slightly more visible in dark */
+[data-theme="dark"] .card {
+  border-color: var(--border-color, #334155);
+}
+
+[data-theme="dark"] .card:hover {
+  border-color: var(--border-color-dark, #475569);
+}
+
+/* Flashcard front - gradient override for dark */
+[data-theme="dark"] .flashcard__front,
+[data-theme="dark"] .flashcard-front {
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+}
+
+/* Option buttons in quizzes */
+[data-theme="dark"] .option-btn,
+[data-theme="dark"] .cloze-option-btn {
+  background-color: var(--bg-secondary, #1e293b);
+  border-color: var(--border-color, #334155);
+  color: var(--text-primary, #e2e8f0);
+}
+
+[data-theme="dark"] .option-btn:hover,
+[data-theme="dark"] .cloze-option-btn:hover {
+  border-color: var(--color-primary, #818cf8);
+  background-color: var(--color-primary-lighter, #312e81);
+}
+
+/* Toast notification */
+[data-theme="dark"] .toast {
+  background-color: var(--text-primary, #e2e8f0);
+  color: var(--bg-primary, #0f172a);
+}
+
+/* Modal dialog */
+[data-theme="dark"] .modal {
+  background-color: var(--bg-card, #1e293b);
+}
+
+/* Drawer / Sidesheet */
+[data-theme="dark"] .drawer {
+  background-color: var(--bg-card, #1e293b);
+}
+
+/* Input fields */
+[data-theme="dark"] input,
+[data-theme="dark"] textarea,
+[data-theme="dark"] select {
+  background-color: var(--bg-primary, #1e293b);
+  color: var(--text-primary, #e2e8f0);
+  border-color: var(--border-color, #334155);
+}
+
+[data-theme="dark"] input::placeholder,
+[data-theme="dark"] textarea::placeholder {
+  color: var(--text-tertiary, #64748b);
+}
+
+/* Translate textarea special handling */
+[data-theme="dark"] .translate-textarea,
+[data-theme="dark"] .writing-area textarea {
+  background-color: rgba(30, 30, 40, 0.85);
+}
+
+/* Translate section headers */
+[data-theme="dark"] .translate-section-header {
+  background: rgba(99, 102, 241, 0.12);
+}
+
+/* AI Question option buttons */
+[data-theme="dark"] .aiq-option {
+  background-color: var(--bg-card, #1e293b);
+  color: var(--text-primary, #e2e8f0);
+  border-color: var(--border-color, #334155);
+}
+
+[data-theme="dark"] .aiq-option:hover:not(:disabled) {
+  background-color: rgba(99, 102, 241, 0.1);
+  border-color: var(--color-primary, #818cf8);
+}
+
+/* Feedback messages */
+[data-theme="dark"] .aiq-feedback-correct {
+  color: #34d399;
+}
+
+[data-theme="dark"] .aiq-feedback-wrong {
+  color: #f87171;
+}
+
+/* Scrollbar styling for dark theme */
+[data-theme="dark"] ::-webkit-scrollbar-track {
+  background: var(--scrollbar-track, #1e293b);
+}
+
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb, #475569);
+  border-radius: 4px;
+}
+
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover, #64748b);
+}
+
+/* Selection styling */
+[data-theme="dark"] ::selection {
+  background-color: var(--selection-bg, #818cf8);
+  color: var(--selection-color, #0f172a);
+}
+
+/* Navbar subtle shadow adjustment */
+[data-theme="dark"] .navbar {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* Table styling */
+[data-theme="dark"] .table-wrapper {
+  border-color: var(--border-color, #334155);
+}
+
+[data-theme="dark"] .table {
+  background-color: var(--bg-card, #1e293b);
+}
+
+[data-theme="dark"] .table__row:hover {
+  background-color: var(--bg-tertiary, #334155);
+}
+
+/* Skeleton loader - darker variant for dark mode */
+[data-theme="dark"] .skeleton {
+  background: linear-gradient(
+    90deg,
+    #334155 25%,
+    #475569 50%,
+    #334155 75%
+  );
+  background-size: 200% 100%;
+}
+
+/* Code blocks */
+[data-theme="dark"] code,
+[data-theme="dark"] pre {
+  background-color: var(--code-bg, #0f172a);
+  border-color: var(--code-border, #334155);
+}

@@ -1,0 +1,424 @@
+/* ==========================================================================
+   Tabs Component - English Learning App
+   Version: 1.0.0
+   Description: Tab navigation components including top tabs, bottom tabs,
+                card-style tabs, vertical tabs, and tab panels.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. TABS CONTAINER (Base)
+   -------------------------------------------------------------------------- */
+.tabs-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.tabs-container__header {
+  display: flex;
+  border-bottom: 2px solid var(--border-color, #e5e7eb);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tabs-container__header::-webkit-scrollbar {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   2. TOP TABS (Default underline style)
+   -------------------------------------------------------------------------- */
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs, 6px);
+  padding: var(--space-md, 14px) var(--space-lg, 20px);
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  font-family: inherit;
+  font-size: var(--font-size-base, 0.95rem);
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--text-secondary, #6b7280);
+  cursor: pointer;
+  white-space: nowrap;
+  line-height: 1;
+  margin-bottom: -2px;
+  transition:
+    color var(--transition-fast, 150ms ease),
+    border-bottom-color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease);
+  position: relative;
+}
+
+.tab:hover {
+  color: var(--text-primary, #111827);
+  background-color: rgba(0, 0, 0, 0.02);
+}
+
+.tab--active,
+.tab[aria-selected="true"] {
+  color: var(--color-primary, #4f46e5);
+  border-bottom-color: var(--color-primary, #4f46e5);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+/* Tab icon */
+.tab__icon {
+  font-size: 1em;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+}
+
+/* Tab count badge */
+.tab__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  font-size: var(--font-size-xs, 0.6875rem);
+  font-weight: var(--font-weight-bold, 700);
+  background-color: var(--bg-tertiary, #f3f4f6);
+  border-radius: var(--border-radius-full, 9999px);
+  color: var(--text-secondary, #6b7280);
+  line-height: 1;
+}
+
+.tab--active .tab__count {
+  background-color: var(--color-primary-lighter, #eef2ff);
+  color: var(--color-primary-dark, #3730a3);
+}
+
+/* Tab with close button */
+.tab__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-left: var(--space-xs, 4px);
+  background: none;
+  border: none;
+  border-radius: 50%;
+  color: inherit;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 0.75em;
+  padding: 0;
+  transition:
+    opacity var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease);
+}
+
+.tab:hover .tab__close,
+.tab--active .tab__close {
+  opacity: 0.5;
+}
+
+.tab__close:hover {
+  opacity: 1 !important;
+  background-color: rgba(0, 0, 0, 0.08);
+}
+
+/* Disabled tab */
+.tab:disabled {
+  color: var(--text-disabled, #d1d5db);
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   3. TAB PANEL
+   -------------------------------------------------------------------------- */
+.tab-panel {
+  display: none;
+  padding: var(--space-lg, 24px) 0;
+  animation: tabPanelFadeIn 0.25s ease;
+}
+
+@keyframes tabPanelFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.tab-panel--active,
+.tab-panel[aria-hidden="false"] {
+  display: block;
+}
+
+/* Tab panel with card style */
+.tab-panel--card {
+  background-color: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-top: none;
+  border-radius: 0 0 var(--border-radius-lg, 12px) var(--border-radius-lg, 12px);
+  padding: var(--space-lg, 24px);
+}
+
+/* --------------------------------------------------------------------------
+   4. PILL TABS (Rounded capsule style)
+   -------------------------------------------------------------------------- */
+.tabs--pills .tabs-container__header {
+  border-bottom: none;
+  gap: var(--space-xs, 4px);
+  background-color: var(--bg-secondary, #f9fafb);
+  padding: var(--space-xs, 5px);
+  border-radius: var(--border-radius-full, 9999px);
+}
+
+.tabs--pills .tab {
+  border-bottom: none;
+  margin-bottom: 0;
+  border-radius: var(--border-radius-full, 9999px);
+  padding: var(--space-sm, 8px) var(--space-lg, 20px);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+.tabs--pills .tab:hover {
+  background-color: rgba(0, 0, 0, 0.04);
+}
+
+.tabs--pills .tab--active,
+.tabs--pills .tab[aria-selected="true"] {
+  background-color: var(--bg-card, #ffffff);
+  color: var(--color-primary, #4f46e5);
+  border-bottom-color: transparent;
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.05));
+}
+
+/* --------------------------------------------------------------------------
+   5. SEGMENTED CONTROL TABS (iOS-style)
+   -------------------------------------------------------------------------- */
+.tabs--segmented .tabs-container__header {
+  border-bottom: none;
+  background-color: var(--bg-secondary, #f9fafb);
+  padding: var(--space-xs, 4px);
+  border-radius: var(--border-radius-md, 8px);
+  gap: 0;
+}
+
+.tabs--segmented .tab {
+  border-bottom: none;
+  margin-bottom: 0;
+  border-radius: var(--border-radius-sm, 6px);
+  flex: 1;
+  justify-content: center;
+  padding: var(--space-sm, 8px) var(--space-md, 16px);
+  font-size: var(--font-size-sm, 0.875rem);
+}
+
+.tabs--segmented .tab:hover {
+  background-color: transparent;
+}
+
+.tabs--segmented .tab--active,
+.tabs--segmented .tab[aria-selected="true"] {
+  background-color: var(--bg-card, #ffffff);
+  color: var(--text-primary, #111827);
+  box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.08));
+  border-bottom-color: transparent;
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+/* --------------------------------------------------------------------------
+   6. CARD TABS (Tab looks like a clickable card)
+   -------------------------------------------------------------------------- */
+.tabs--cards .tabs-container__header {
+  border-bottom: none;
+  gap: var(--space-sm, 8px);
+  padding: var(--space-xs, 4px);
+}
+
+.tabs--cards .tab {
+  border-bottom: none;
+  margin-bottom: 0;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-md, 8px);
+  padding: var(--space-md, 12px) var(--space-lg, 20px);
+  background-color: var(--bg-card, #ffffff);
+  transition:
+    color var(--transition-fast, 150ms ease),
+    border-color var(--transition-fast, 150ms ease),
+    box-shadow var(--transition-fast, 150ms ease);
+}
+
+.tabs--cards .tab:hover {
+  border-color: var(--color-primary-200, #c7d2fe);
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.04));
+}
+
+.tabs--cards .tab--active,
+.tabs--cards .tab[aria-selected="true"] {
+  background-color: var(--color-primary-lighter, #eef2ff);
+  color: var(--color-primary, #4f46e5);
+  border-color: var(--color-primary, #4f46e5);
+  box-shadow: var(--shadow-primary, 0 4px 14px rgba(79, 70, 229, 0.15));
+}
+
+/* --------------------------------------------------------------------------
+   7. UNDERLINE-ONLY TABS (Minimalist)
+   -------------------------------------------------------------------------- */
+.tabs--underline .tabs-container__header {
+  border-bottom-width: 1px;
+}
+
+.tabs--underline .tab {
+  font-weight: var(--font-weight-normal, 400);
+  padding: var(--space-md, 12px) var(--space-md, 16px);
+  border-bottom-width: 2px;
+}
+
+.tabs--underline .tab--active,
+.tabs--underline .tab[aria-selected="true"] {
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+/* --------------------------------------------------------------------------
+   8. BOTTOM TABS (Mobile-style bottom navigation)
+   -------------------------------------------------------------------------- */
+.tabs--bottom {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-fixed, 300);
+  background-color: var(--bg-card, #ffffff);
+  border-top: 1px solid var(--border-color, #e5e7eb);
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+  padding: 0 var(--space-sm, 8px);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+.tabs--bottom .tabs-container__header {
+  border-bottom: none;
+  justify-content: space-around;
+  padding: var(--space-xs, 4px) 0;
+}
+
+.tabs--bottom .tab {
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-sm, 8px) var(--space-md, 12px);
+  font-size: var(--font-size-xs, 0.6875rem);
+  border-bottom: none;
+  min-width: 56px;
+}
+
+.tabs--bottom .tab__icon {
+  font-size: var(--font-size-lg, 1.125rem);
+}
+
+.tabs--bottom .tab--active,
+.tabs--bottom .tab[aria-selected="true"] {
+  color: var(--color-primary, #4f46e5);
+  border-bottom: none;
+}
+
+.tabs--bottom .tab--active .tab__icon,
+.tabs--bottom .tab[aria-selected="true"] .tab__icon {
+  color: var(--color-primary, #4f46e5);
+}
+
+/* Active indicator dot for bottom tabs */
+.tabs--bottom .tab--active::after,
+.tabs--bottom .tab[aria-selected="true"]::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: var(--color-primary, #4f46e5);
+}
+
+/* --------------------------------------------------------------------------
+   9. VERTICAL TABS (Sidebar-style)
+   -------------------------------------------------------------------------- */
+.tabs--vertical {
+  display: flex;
+  gap: 0;
+}
+
+.tabs--vertical .tabs-container__header {
+  flex-direction: column;
+  border-bottom: none;
+  border-right: 2px solid var(--border-color, #e5e7eb);
+  width: 200px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.tabs--vertical .tab {
+  border-bottom: none;
+  border-left: 3px solid transparent;
+  margin-bottom: 0;
+  padding: var(--space-md, 12px) var(--space-lg, 20px);
+  border-radius: 0;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.tabs--vertical .tab:hover {
+  background-color: var(--bg-secondary, #f9fafb);
+  border-left-color: transparent;
+}
+
+.tabs--vertical .tab--active,
+.tabs--vertical .tab[aria-selected="true"] {
+  border-left-color: var(--color-primary, #4f46e5);
+  border-bottom-color: transparent;
+  background-color: var(--color-primary-lighter, #eef2ff);
+}
+
+.tabs--vertical .tab-panel {
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* --------------------------------------------------------------------------
+   10. TAB SIZES
+   -------------------------------------------------------------------------- */
+.tabs--sm .tab {
+  padding: var(--space-sm, 8px) var(--space-md, 14px);
+  font-size: var(--font-size-sm, 0.8125rem);
+}
+
+.tabs--lg .tab {
+  padding: var(--space-lg, 16px) var(--space-xl, 28px);
+  font-size: var(--font-size-base, 1.05rem);
+}
+
+/* --------------------------------------------------------------------------
+   11. RESPONSIVE
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  .tabs-container__header {
+    gap: 0;
+  }
+
+  .tab {
+    padding: var(--space-sm, 10px) var(--space-md, 16px);
+    font-size: var(--font-size-sm, 0.875rem);
+  }
+
+  .tab-panel {
+    padding: var(--space-md, 16px) 0;
+  }
+
+  .tabs--vertical .tabs-container__header {
+    width: 160px;
+  }
+
+  .tabs--cards .tab {
+    padding: var(--space-sm, 10px) var(--space-md, 16px);
+    font-size: var(--font-size-sm, 0.8125rem);
+  }
+}

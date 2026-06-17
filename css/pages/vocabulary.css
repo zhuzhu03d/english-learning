@@ -1,0 +1,269 @@
+/* ==========================================================================
+   Vocabulary Page - English Learning App
+   Version: 1.0.0
+   Description: Styles specific to the vocabulary learning page including
+                flashcards, word lists, learned words, and vocabulary controls.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. VOCABULARY PAGE LAYOUT
+   -------------------------------------------------------------------------- */
+.vocab-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl, 32px);
+}
+
+.vocab-controls {
+  display: flex;
+  gap: var(--space-md, 12px);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.vocab-controls select {
+  padding: var(--space-md, 10px) var(--space-lg, 16px);
+  border: 2px solid var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-md, 8px);
+  font-size: var(--font-size-base, 0.95rem);
+  background-color: var(--bg-card, #ffffff);
+  color: var(--text-primary, #111827);
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color var(--transition-fast, 150ms ease);
+}
+
+.vocab-controls select:focus {
+  border-color: var(--color-primary, #4f46e5);
+  outline: none;
+}
+
+/* --------------------------------------------------------------------------
+   2. FLASHCARD SECTION
+   -------------------------------------------------------------------------- */
+.flashcard-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: var(--space-xl, 32px) 0;
+}
+
+.flashcard-container {
+  perspective: 1000px;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.flashcard-hint {
+  text-align: center;
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--font-size-sm, 0.875rem);
+  margin-top: var(--space-md, 20px);
+  opacity: 0.7;
+}
+
+/* Flashcard action buttons */
+.vocab-actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-xl, 24px);
+  margin-top: var(--space-lg, 24px);
+  flex-wrap: wrap;
+}
+
+.vocab-actions .btn--know,
+.vocab-actions .btn--dont-know {
+  padding: var(--space-md, 14px) var(--space-2xl, 40px);
+  font-size: var(--font-size-base, 1rem);
+  min-width: 140px;
+}
+
+/* --------------------------------------------------------------------------
+   3. VOCABULARY PROGRESS INDICATORS
+   -------------------------------------------------------------------------- */
+.vocab-progress,
+.grammar-progress,
+.reading-progress,
+.listening-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md, 14px);
+  margin: var(--space-md, 18px) 0;
+  font-size: var(--font-size-base, 0.92rem);
+  color: var(--text-secondary, #6b7280);
+}
+
+.vocab-progress__label {
+  min-width: 80px;
+  white-space: nowrap;
+  font-weight: var(--font-weight-medium, 500);
+}
+
+.vocab-progress__bar {
+  flex: 1;
+  height: 8px;
+  background-color: var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-full, 9999px);
+  overflow: hidden;
+}
+
+.vocab-progress__fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-primary, #4f46e5), var(--color-primary-light, #818cf8));
+  border-radius: inherit;
+  transition: width var(--transition-slow, 500ms ease);
+}
+
+.vocab-progress__value {
+  min-width: 36px;
+  text-align: right;
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-primary, #4f46e5);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   4. LEARNED WORDS SECTION
+   -------------------------------------------------------------------------- */
+.learned-words-section {
+  margin-top: var(--space-2xl, 48px);
+}
+
+.learned-words-section h3 {
+  font-size: var(--font-size-base, 1.1rem);
+  font-weight: var(--font-weight-semibold, 600);
+  margin-bottom: var(--space-md, 20px);
+  color: var(--text-secondary, #6b7280);
+}
+
+.learned-words-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm, 10px);
+}
+
+.learned-word-tag {
+  padding: var(--space-xs, 5px) var(--space-md, 14px);
+  background-color: var(--color-success-lighter, #d1fae5);
+  color: var(--color-success-dark, #065f46);
+  border-radius: var(--border-radius-full, 9999px);
+  font-size: var(--font-size-sm, 0.82rem);
+  font-weight: var(--font-weight-medium, 500);
+  cursor: default;
+  transition:
+    transform var(--transition-faster, 100ms ease),
+    box-shadow var(--transition-fast, 150ms ease);
+}
+
+.learned-word-tag:hover {
+  transform: scale(1.05);
+  box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.08));
+}
+
+/* Word tag mastery levels */
+.learned-word-tag--mastered {
+  background-color: var(--color-primary-lighter, #eef2ff);
+  color: var(--color-primary-dark, #3730a3);
+}
+
+.learned-word-tag--learning {
+  background-color: var(--color-warning-lighter, #fef3c7);
+  color: var(--color-warning-dark, #92400e);
+}
+
+.learned-word-tag--new {
+  background-color: var(--bg-tertiary, #f3f4f6);
+  color: var(--text-secondary, #6b7280);
+}
+
+/* --------------------------------------------------------------------------
+   5. WORD OF DAY SECTION
+   -------------------------------------------------------------------------- */
+.word-of-day {
+  margin: var(--space-xl, 32px) 0;
+}
+
+.word-of-day h2 {
+  font-size: var(--font-size-lg, 1.4rem);
+  font-weight: var(--font-weight-semibold, 600);
+  margin-bottom: var(--space-lg, 20px);
+  color: var(--text-primary, #111827);
+}
+
+/* --------------------------------------------------------------------------
+   6. VOCABULARY RESULT / COMPLETION
+   -------------------------------------------------------------------------- */
+.vocab-result {
+  text-align: center;
+  padding: var(--space-2xl, 48px) var(--space-xl, 40px);
+  background-color: var(--bg-card, #ffffff);
+  border-radius: var(--border-radius-lg, 12px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.04));
+}
+
+.vocab-result h2 {
+  font-size: var(--font-size-hero, 1.9rem);
+  font-weight: var(--font-weight-bold, 700);
+  margin-bottom: var(--space-sm, 12px);
+  color: var(--text-primary, #111827);
+}
+
+.vocab-result p {
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--font-size-lg, 1.1rem);
+  margin-bottom: var(--space-xl, 28px);
+}
+
+/* Score display */
+.vocab-score {
+  font-size: var(--font-size-hero, 2.75rem);
+  font-weight: var(--font-weight-extrabold, 800);
+  color: var(--color-primary, #4f46e5);
+  margin: var(--space-lg, 20px) 0 var(--space-sm, 10px);
+}
+
+.vocab-score-label {
+  font-size: var(--font-size-base, 1rem);
+  color: var(--text-secondary, #6b7280);
+  margin-bottom: var(--space-xl, 28px);
+}
+
+/* --------------------------------------------------------------------------
+   7. RESPONSIVE
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  .vocab-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .vocab-controls select {
+    width: 100%;
+  }
+
+  .flashcard-container .flashcard {
+    max-width: 340px;
+    width: 100%;
+  }
+
+  .vocab-actions {
+    gap: var(--space-md, 16px);
+  }
+
+  .vocab-actions .btn--know,
+  .vocab-actions .btn--dont-know {
+    padding: var(--space-md, 12px) var(--space-xl, 32px);
+    font-size: var(--font-size-sm, 0.95rem);
+    min-width: 120px;
+  }
+
+  .learned-words-grid {
+    gap: var(--space-xs, 6px);
+  }
+
+  .learned-word-tag {
+    font-size: var(--font-size-xs, 0.78rem);
+    padding: 3px 10px;
+  }
+}

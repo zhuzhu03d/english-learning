@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="LearnEnglish - 智能英语学习平台，提供单词、语法、阅读、听力、写作全方位练习">
+    <meta name="theme-color" content="#4f46e5">
+    <title>LearnEnglish - 英语学习平台</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <a href="#main-content" class="skip-link">跳至主要内容</a>
+
+    <!-- ==================== 登录/注册页 ==================== -->
+    <div class="auth-overlay" id="authOverlay" role="dialog" aria-modal="true" aria-label="登录注册">
+        <div class="auth-card">
+            <div class="auth-logo">LearnEnglish</div>
+            <div class="auth-subtitle">英语学习平台</div>
+            <div class="auth-tabs" role="tablist">
+                <button class="auth-tab active" id="authTabLogin" role="tab" aria-selected="true">登录</button>
+                <button class="auth-tab" id="authTabRegister" role="tab" aria-selected="false">注册</button>
+            </div>
+            <form class="auth-form" id="authLogin" autocomplete="off">
+                <div class="auth-field">
+                    <label for="loginUsername">用户名</label>
+                    <input type="text" id="loginUsername" placeholder="请输入用户名" required aria-required="true" autocomplete="username">
+                </div>
+                <div class="auth-field">
+                    <label for="loginPassword">密码</label>
+                    <input type="password" id="loginPassword" placeholder="请输入密码" required aria-required="true" autocomplete="current-password">
+                </div>
+                <button type="submit" class="auth-btn">登 录</button>
+                <a href="#" id="forgotPasswordLink" style="display:block;text-align:center;margin-top:8px;font-size:14px;color:var(--primary);">忘记密码？</a>
+            </form>
+            <form class="auth-form" id="authForgotPassword" style="display:none;" autocomplete="off">
+                <div class="auth-field">
+                    <label for="resetEmail">邮箱地址</label>
+                    <input type="email" id="resetEmail" placeholder="请输入绑定的邮箱" required>
+                </div>
+                <button type="submit" class="auth-btn">发送重置链接</button>
+                <a href="#" id="backToLogin" style="display:block;text-align:center;margin-top:8px;font-size:14px;color:var(--primary);">返回登录</a>
+            </form>
+            <form class="auth-form" id="authRegister" style="display:none;" autocomplete="off">
+                <div class="auth-field">
+                    <label for="regUsername">用户名</label>
+                    <input type="text" id="regUsername" placeholder="3-20个字符" required aria-required="true" minlength="3" maxlength="20" autocomplete="username">
+                </div>
+                <div class="auth-field">
+                    <label for="regPassword">密码</label>
+                    <input type="password" id="regPassword" placeholder="至少6个字符" required aria-required="true" minlength="6" autocomplete="new-password">
+                    <div class="password-strength" id="regStrengthBar" style="display:none;">
+                        <div class="password-strength-track">
+                            <div class="password-strength-fill" id="regStrengthFill"></div>
+                        </div>
+                        <span class="password-strength-text" id="regStrengthText"></span>
+                    </div>
+                </div>
+                <div class="auth-field">
+                    <label for="regPassword2">确认密码</label>
+                    <input type="password" id="regPassword2" placeholder="再次输入密码" required aria-required="true" autocomplete="new-password">
+                </div>
+                <button type="submit" class="auth-btn">注 册</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 暗黑模式浮动按钮 -->
+    <button class="theme-toggle" id="themeToggle" title="切换暗黑模式">🌙</button>
+
+    <!-- 顶部导航栏 -->
+    <nav class="navbar" aria-label="主导航">
+        <button class="hamburger" id="hamburgerBtn" aria-label="菜单">☰</button>
+        <div class="nav-brand">
+            <span class="logo">LearnEnglish</span>
+        </div>
+        <div class="nav-links">
+            <a href="#" class="nav-link active" data-page="home">首页</a>
+            <a href="#" class="nav-link" data-page="vocabulary">单词学习</a>
+            <a href="#" class="nav-link" data-page="grammar">语法练习</a>
+            <a href="#" class="nav-link" data-page="reading">阅读理解</a>
+            <a href="#" class="nav-link" data-page="listening">听力练习</a>
+            <a href="#" class="nav-link" data-page="writing">写作练习</a>
+            <a href="#" class="nav-link" data-page="cloze">完形填空</a>
+            <a href="#" class="nav-link" data-page="speaking">口语练习</a>
+            <a href="#" class="nav-link" data-page="games">单词游戏</a>
+            <a href="#" class="nav-link" data-page="challenge">每日挑战</a>
+            <a href="#" class="nav-link" data-page="test">水平测试</a>
+            <a href="#" class="nav-link" data-page="reference">语法手册</a>
+            <a href="#" class="nav-link" data-page="progress">学习进度</a>
+            <a href="#" class="nav-link" data-page="ai">AI 助手</a>
+            <a href="#" class="nav-link" data-page="translate">翻译分析</a>
+            <a href="#" class="nav-link" data-page="notebook">错题本</a>
+            <a href="#" class="nav-link" data-page="dashboard">数据统计</a>
+            <a href="#" class="nav-link" data-page="studyplan">学习计划</a>
+            <a href="#" class="nav-link" data-page="leaderboard">排行榜</a>
+            <a href="#" class="nav-link" data-page="friends">好友</a>
+            <a href="#" class="nav-link" data-page="admin" id="adminNavLink" style="display:none;">管理后台</a>
+        </div>
+        <div class="nav-stats">
+            <span class="nav-user" id="navUser">👤 <span id="navUsername"></span></span>
+            <span class="level-badge" id="levelBadge">Lv.1</span>
+            <span class="streak">🔥 <span id="streakCount">0</span> 天</span>
+            <span class="xp">⭐ <span id="totalXP">0</span> XP</span>
+            <a href="#" class="nav-link settings-btn" data-page="settings">⚙️</a>
+            <button class="nav-logout" id="navLogout" title="退出登录">退出</button>
+        </div>
+    </nav>
+
+    <!-- 每日目标进度条 -->
+    <div class="daily-goal-bar" id="dailyGoalBar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="20" aria-label="今日学习进度">
+        <div class="goal-text">今日目标: <span id="goalProgress">0</span>/<span id="goalTarget">20</span> XP</div>
+        <div class="goal-progress-track">
+            <div class="goal-progress-fill" id="goalProgressFill"></div>
+        </div>
+    </div>
+
+    <main id="main-content">
+    <!-- ==================== 首页 ==================== -->
+    <div class="page active" id="page-home">
+        <div class="hero">
+            <h1>开始你的英语学习之旅</h1>
+            <p>每天坚持学习，提升你的英语能力</p>
+            <div class="hero-stats">
+                <div class="stat-card">
+                    <div class="stat-number" id="wordsLearned">0</div>
+                    <div class="stat-label">已学单词</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="exercisesDone">0</div>
+                    <div class="stat-label">完成练习</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="accuracyRate">0%</div>
+                    <div class="stat-label">正确率</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="studyDays">0</div>
+                    <div class="stat-label">学习天数</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 今日单词 -->
+        <div class="word-of-day">
+            <h2>📖 今日单词</h2>
+            <div class="wod-card" id="wordOfDay">
+                <div class="wod-word"></div>
+                <div class="wod-phonetic"></div>
+                <div class="wod-meaning"></div>
+                <div class="wod-example"></div>
+                <button class="btn btn-secondary btn-sm" id="wodSpeak">🔊 发音</button>
+                <button class="btn btn-primary btn-sm" id="wodRefresh">换一个</button>
+            </div>
+        </div>
+
+        <!-- 每日推荐 -->
+        <div class="daily-lesson">
+            <h2>🎯 今日推荐</h2>
+            <div class="lesson-cards">
+                <div class="lesson-card" data-page="vocabulary" role="button" tabindex="0">
+                    <div class="lesson-icon">📚</div>
+                    <h3>每日单词</h3>
+                    <p>学习 10 个新单词</p>
+                    <span class="lesson-badge">+20 XP</span>
+                </div>
+                <div class="lesson-card" data-page="grammar" role="button" tabindex="0">
+                    <div class="lesson-icon">✏️</div>
+                    <h3>语法挑战</h3>
+                    <p>完成语法填空练习</p>
+                    <span class="lesson-badge">+30 XP</span>
+                </div>
+                <div class="lesson-card" data-page="reading" role="button" tabindex="0">
+                    <div class="lesson-icon">📖</div>
+                    <h3>阅读训练</h3>
+                    <p>阅读短文并回答问题</p>
+                    <span class="lesson-badge">+25 XP</span>
+                </div>
+                <div class="lesson-card" data-page="listening" role="button" tabindex="0">
+                    <div class="lesson-icon">🎧</div>
+                    <h3>听力练习</h3>
+                    <p>听句子并拼写单词</p>
+                    <span class="lesson-badge">+35 XP</span>
+                </div>
+                <div class="lesson-card" data-page="writing" role="button" tabindex="0">
+                    <div class="lesson-icon">📝</div>
+                    <h3>写作练习</h3>
+                    <p>根据提示写英语短文</p>
+                    <span class="lesson-badge">+40 XP</span>
+                </div>
+                <div class="lesson-card" data-page="games" role="button" tabindex="0">
+                    <div class="lesson-icon">🎮</div>
+                    <h3>单词游戏</h3>
+                    <p>趣味记单词</p>
+                    <span class="lesson-badge">+15 XP</span>
+                </div>
+                <div class="lesson-card" data-page="challenge" role="button" tabindex="0">
+                    <div class="lesson-icon">⏱️</div>
+                    <h3>每日挑战</h3>
+                    <p>限时综合测试</p>
+                    <span class="lesson-badge">+50 XP</span>
+                </div>
+                <div class="lesson-card" data-page="ai" role="button" tabindex="0">
+                    <div class="lesson-icon">🤖</div>
+                    <h3>AI 助手</h3>
+                    <p>智能分析、对话、出题</p>
+                    <span class="lesson-badge">AI 加持</span>
+                </div>
+                <div class="lesson-card" data-page="translate" role="button" tabindex="0">
+                    <div class="lesson-icon">🌐</div>
+                    <h3>翻译分析</h3>
+                    <p>粘贴英文，翻译+场景解析</p>
+                    <span class="lesson-badge">AI 加持</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 单词学习页 ==================== -->
+    <div class="page" id="page-vocabulary">
+        <div class="page-header">
+            <h1>📚 单词学习</h1>
+            <p>使用闪卡模式记忆单词，点击卡片翻转查看释义</p>
+        </div>
+        <div class="vocab-controls">
+            <select id="vocabLevel" aria-label="选择单词级别">
+                <option value="beginner">初级 (A1-A2)</option>
+                <option value="intermediate">中级 (B1-B2)</option>
+                <option value="advanced">高级 (C1-C2)</option>
+            </select>
+            <select id="vocabCount" aria-label="选择单词数量">
+                <option value="10">10 个单词</option>
+                <option value="20" selected>20 个单词</option>
+                <option value="30">30 个单词</option>
+                <option value="50">50 个单词</option>
+                <option value="0">全部</option>
+            </select>
+            <button class="btn btn-primary" id="startVocab">开始学习</button>
+            <button class="btn btn-secondary" id="nextVocab" disabled>下一个</button>
+        </div>
+        <div class="vocab-progress">
+            <div class="progress-bar">
+                <div class="progress-fill" id="vocabProgressFill"></div>
+            </div>
+            <span id="vocabProgressText">0 / 0</span>
+        </div>
+        <div class="flashcard-container">
+            <div class="flashcard" id="flashcard" role="button" tabindex="0" aria-label="单词闪卡，点击翻转查看释义">
+                <div class="flashcard-front">
+                    <div class="word" id="vocabWord">选择级别开始学习</div>
+                    <div class="phonetic" id="vocabPhonetic"></div>
+                    <button class="btn-speak" id="speakWord">🔊 发音</button>
+                </div>
+                <div class="flashcard-back">
+                    <div class="meaning" id="vocabMeaning"></div>
+                    <div class="example" id="vocabExample"></div>
+                </div>
+            </div>
+        </div>
+        <div class="vocab-actions" id="vocabActions" style="display:none;">
+            <button class="btn btn-know" id="btnKnow">认识了 ✓</button>
+            <button class="btn btn-dontknow" id="btnDontKnow">还不认识 ✗</button>
+        </div>
+        <!-- 已学单词列表 -->
+        <div class="learned-words-section">
+            <h3>已掌握单词 <span id="learnedCount">0</span> 个</h3>
+            <div class="learned-words-grid" id="learnedWordsGrid"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 语法练习页 ==================== -->
+    <div class="page" id="page-grammar">
+        <div class="page-header">
+            <h1>✏️ 语法练习</h1>
+            <p>选择正确的答案完成句子</p>
+        </div>
+        <div class="grammar-controls">
+            <select id="grammarTopic" aria-label="选择语法主题">
+                <option value="tenses">时态</option>
+                <option value="articles">冠词</option>
+                <option value="prepositions">介词</option>
+                <option value="conditionals">条件句</option>
+                <option value="passive">被动语态</option>
+                <option value="relative">定语从句</option>
+                <option value="reported">间接引语</option>
+                <option value="subjunctive">虚拟语气</option>
+            </select>
+            <button class="btn btn-primary" id="startGrammar">开始练习</button>
+        </div>
+        <div class="grammar-progress">
+            <div class="progress-bar">
+                <div class="progress-fill" id="grammarProgressFill"></div>
+            </div>
+            <span id="grammarProgressText">0 / 5</span>
+        </div>
+        <div class="grammar-question" id="grammarQuestion" style="display:none;">
+            <div class="question-text" id="grammarQuestionText"></div>
+            <div class="options" id="grammarOptions"></div>
+            <div class="feedback" id="grammarFeedback" role="status" aria-live="polite"></div>
+            <button class="btn btn-primary" id="nextGrammar" style="display:none;">下一题</button>
+        </div>
+        <div class="grammar-result" id="grammarResult" style="display:none;">
+            <h2 id="grammarResultTitle"></h2>
+            <p id="grammarResultText"></p>
+            <button class="btn btn-primary" id="retryGrammar">再来一次</button>
+        </div>
+    </div>
+
+    <!-- ==================== 阅读理解页 ==================== -->
+    <div class="page" id="page-reading">
+        <div class="page-header">
+            <h1>📖 阅读理解</h1>
+            <p>阅读短文，回答理解问题</p>
+        </div>
+        <div class="reading-controls">
+            <select id="readingLevel" aria-label="选择阅读级别">
+                <option value="easy">简单</option>
+                <option value="medium">中等</option>
+                <option value="hard">困难</option>
+            </select>
+            <button class="btn btn-primary" id="startReading">开始阅读</button>
+        </div>
+        <div class="reading-content" id="readingContent" style="display:none;">
+            <div class="passage" id="readingPassage"></div>
+            <div class="reading-questions" id="readingQuestions"></div>
+            <button class="btn btn-primary" id="submitReading">提交答案</button>
+            <div class="reading-result" id="readingResult"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 听力练习页 ==================== -->
+    <div class="page" id="page-listening">
+        <div class="page-header">
+            <h1>🎧 听力练习</h1>
+            <p>听英语句子，输入你听到的内容</p>
+        </div>
+        <div class="listening-controls">
+            <select id="listeningSpeed" aria-label="选择听力速度">
+                <option value="slow">慢速</option>
+                <option value="normal">正常</option>
+                <option value="fast">快速</option>
+            </select>
+            <button class="btn btn-primary" id="startListening">开始练习</button>
+        </div>
+        <div class="listening-progress">
+            <div class="progress-bar">
+                <div class="progress-fill" id="listeningProgressFill"></div>
+            </div>
+            <span id="listeningProgressText">0 / 5</span>
+        </div>
+        <div class="listening-exercise" id="listeningExercise" style="display:none;">
+            <div class="audio-controls">
+                <button class="btn btn-speak-large" id="playSentence">🔊 播放句子</button>
+                <span class="play-count">可播放 <span id="playCount">3</span> 次</span>
+                <span class="listening-hint" id="listeningHint"></span>
+            </div>
+            <div class="input-area">
+                <input type="text" id="listeningInput" placeholder="输入你听到的句子..." autocomplete="off">
+                <button class="btn btn-primary" id="checkListening">检查</button>
+            </div>
+            <div class="feedback" id="listeningFeedback" role="status" aria-live="polite"></div>
+            <button class="btn btn-primary" id="nextListening" style="display:none;">下一题</button>
+        </div>
+        <div class="listening-result" id="listeningResult" style="display:none;">
+            <h2 id="listeningResultTitle"></h2>
+            <p id="listeningResultText"></p>
+            <button class="btn btn-primary" id="retryListening">再来一次</button>
+        </div>
+    </div>
+
+    <!-- ==================== 写作练习页 ==================== -->
+    <div class="page" id="page-writing">
+        <div class="page-header">
+            <h1>📝 写作练习</h1>
+            <p>根据提示写英语短文，AI 智能评分和批改</p>
+        </div>
+        <div class="writing-controls">
+            <select id="writingLevel" aria-label="选择写作级别">
+                <option value="beginner">初级</option>
+                <option value="intermediate">中级</option>
+                <option value="advanced">高级</option>
+            </select>
+            <button class="btn btn-primary" id="startWriting">获取题目</button>
+            <button class="btn btn-secondary" id="randomWriting">随机题目</button>
+        </div>
+        <div class="writing-exercise" id="writingExercise" style="display:none;">
+            <div class="writing-prompt-card">
+                <div class="prompt-label">写作题目</div>
+                <div class="prompt-text" id="writingPromptText"></div>
+                <div class="prompt-tips" id="writingTips"></div>
+            </div>
+            <div class="writing-area">
+                <textarea id="writingInput" placeholder="在此输入你的英语作文..." rows="10"></textarea>
+                <div class="writing-toolbar">
+                    <span class="word-count">字数: <span id="wordCount">0</span></span>
+                    <button class="btn btn-primary" id="submitWriting">提交评分</button>
+                </div>
+            </div>
+            <div class="writing-result" id="writingResult" style="display:none;">
+                <h3>AI 评分结果</h3>
+                <div class="writing-score" id="writingScore"></div>
+                <div class="writing-feedback-text" id="writingFeedbackText"></div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ==================== 完形填空页 ==================== -->
+    <div class="page" id="page-cloze">
+        <div class="page-header">
+            <h1>📖 完形填空</h1>
+            <p>从上下文中选择合适的单词填入空白处，提升语感和理解能力</p>
+        </div>
+        <div class="cloze-controls">
+            <select id="clozeLevel" aria-label="选择难度">
+                <option value="beginner">初级</option>
+                <option value="intermediate" selected>中级</option>
+                <option value="advanced">高级</option>
+            </select>
+            <button class="btn btn-primary" id="startCloze">开始练习</button>
+        </div>
+        <div class="cloze-exercise" id="clozeExercise" style="display:none;">
+            <div class="cloze-progress">
+                <span>题目: <span id="clozeCurrent">1</span>/<span id="clozeTotal">5</span></span>
+                <span>得分: <span id="clozeScore">0</span></span>
+                <div class="cloze-progress-bar">
+                    <div class="cloze-progress-fill" id="clozeProgressFill"></div>
+                </div>
+            </div>
+            <div class="cloze-article" id="clozeArticle"></div>
+            <div class="cloze-options" id="clozeOptions"></div>
+            <div class="cloze-feedback" id="clozeFeedback" style="display:none;"></div>
+            <div class="cloze-actions" id="clozeActions" style="display:none;">
+                <button class="btn btn-primary" id="clozeNext">下一题</button>
+            </div>
+        </div>
+        <div class="cloze-result" id="clozeResult" style="display:none;">
+            <h2>练习完成！</h2>
+            <div class="cloze-result-score" id="clozeResultScore"></div>
+            <div class="cloze-result-detail" id="clozeResultDetail"></div>
+            <button class="btn btn-primary" id="clozeRetry">再来一组</button>
+        </div>
+    </div>
+
+    <!-- ==================== 口语练习页 ==================== -->
+    <div class="page" id="page-speaking">
+        <div class="page-header">
+            <h1>🗣️ 口语练习</h1>
+            <p>跟读句子，练习发音和语调，提升口语表达能力</p>
+        </div>
+        <div class="speaking-controls">
+            <select id="speakingLevel" aria-label="选择难度">
+                <option value="beginner">初级</option>
+                <option value="intermediate" selected>中级</option>
+                <option value="advanced">高级</option>
+            </select>
+            <button class="btn btn-primary" id="startSpeaking">开始练习</button>
+        </div>
+        <div class="speaking-exercise" id="speakingExercise" style="display:none;">
+            <div class="speaking-progress">
+                <span>题目: <span id="speakingCurrent">1</span>/<span id="speakingTotal">5</span></span>
+                <span>得分: <span id="speakingScore">0</span></span>
+                <div class="speaking-progress-bar">
+                    <div class="speaking-progress-fill" id="speakingProgressFill"></div>
+                </div>
+            </div>
+            <div class="speaking-card">
+                <div class="speaking-sentence" id="speakingSentence"></div>
+                <div class="speaking-translation" id="speakingTranslation"></div>
+                <button class="btn btn-secondary speaking-play-btn" id="speakingPlay">▶ 听标准发音</button>
+            </div>
+            <div class="speaking-record-area">
+                <button class="btn btn-primary speaking-record-btn" id="speakingRecord">🎤 按住录音</button>
+                <div class="speaking-recognition" id="speakingRecognition" style="display:none;">
+                    <div class="speaking-recognized-text" id="speakingRecognizedText"></div>
+                    <div class="speaking-accuracy" id="speakingAccuracy"></div>
+                </div>
+            </div>
+            <div class="speaking-feedback" id="speakingFeedback" style="display:none;"></div>
+            <div class="speaking-actions">
+                <button class="btn btn-secondary" id="speakingSkip">跳过</button>
+                <button class="btn btn-primary" id="speakingNext" style="display:none;">下一题</button>
+            </div>
+        </div>
+        <div class="speaking-result" id="speakingResult" style="display:none;">
+            <h2>练习完成！</h2>
+            <div class="speaking-result-score" id="speakingResultScore"></div>
+            <div class="speaking-result-detail" id="speakingResultDetail"></div>
+            <button class="btn btn-primary" id="speakingRetry">再来一组</button>
+        </div>
+    </div>
+
+    <!-- ==================== 单词游戏页 ==================== -->
+    <div class="page" id="page-games">
+        <div class="page-header">
+            <h1>🎮 单词游戏</h1>
+            <p>通过趣味游戏巩固单词记忆</p>
+        </div>
+        <div class="game-tabs">
+            <button class="game-tab active" data-game="match">🃏 翻牌匹配</button>
+            <button class="game-tab" data-game="scramble">🔤 字母拼写</button>
+            <button class="game-tab" data-game="speed">⚡ 极速选择</button>
+        </div>
+
+        <!-- 翻牌匹配 -->
+        <div class="game-panel active" id="game-match">
+            <div class="game-info">
+                <span>步数: <span id="matchMoves">0</span></span>
+                <span>配对: <span id="matchPairs">0</span>/<span id="matchTotalPairs">6</span></span>
+                <span>时间: <span id="matchTime">0</span>s</span>
+            </div>
+            <div class="match-board" id="matchBoard"></div>
+            <div class="game-controls">
+                <select id="matchLevel" aria-label="选择匹配游戏难度">
+                    <option value="beginner">初级词汇</option>
+                    <option value="intermediate">中级词汇</option>
+                    <option value="advanced">高级词汇</option>
+                </select>
+                <button class="btn btn-primary" id="startMatch">开始游戏</button>
+            </div>
+            <div class="game-result" id="matchResult" style="display:none;">
+                <h2 id="matchResultTitle"></h2>
+                <p id="matchResultText"></p>
+            </div>
+        </div>
+
+        <!-- 字母拼写 -->
+        <div class="game-panel" id="game-scramble">
+            <div class="game-info">
+                <span>得分: <span id="scrambleScore">0</span></span>
+                <span>第 <span id="scrambleNum">0</span>/10 题</span>
+            </div>
+            <div class="scramble-hint" id="scrambleHint"></div>
+            <div class="scramble-letters" id="scrambleLetters"></div>
+            <div class="scramble-answer" id="scrambleAnswer"></div>
+            <div class="scramble-actions">
+                <button class="btn btn-secondary" id="scrambleClear">清空</button>
+                <button class="btn btn-primary" id="scrambleCheck">确认</button>
+                <button class="btn btn-secondary" id="scrambleSkip">跳过</button>
+            </div>
+            <div class="feedback" id="scrambleFeedback" role="status" aria-live="polite"></div>
+            <div class="game-controls">
+                <select id="scrambleLevel" aria-label="选择拼写游戏难度">
+                    <option value="beginner">初级</option>
+                    <option value="intermediate">中级</option>
+                    <option value="advanced">高级</option>
+                </select>
+                <button class="btn btn-primary" id="startScramble">开始游戏</button>
+            </div>
+        </div>
+
+        <!-- 极速选择 -->
+        <div class="game-panel" id="game-speed">
+            <div class="game-info">
+                <span>得分: <span id="speedScore">0</span></span>
+                <span>剩余: <span id="speedTime">30</span>s</span>
+                <span>连对: <span id="speedStreak">0</span></span>
+            </div>
+            <div class="speed-question" id="speedQuestion">
+                <div class="speed-word" id="speedWord"></div>
+                <div class="speed-options" id="speedOptions"></div>
+            </div>
+            <div class="game-controls">
+                <button class="btn btn-primary btn-lg" id="startSpeed">开始挑战 (30秒)</button>
+            </div>
+            <div class="game-result" id="speedResult" style="display:none;">
+                <h2 id="speedResultTitle"></h2>
+                <p id="speedResultText"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 每日挑战页 ==================== -->
+    <div class="page" id="page-challenge">
+        <div class="page-header">
+            <h1>⏱️ 每日挑战</h1>
+            <p>限时综合测试，检验你的英语水平</p>
+        </div>
+        <div class="challenge-intro" id="challengeIntro">
+            <div class="challenge-rules">
+                <div class="rule-item">
+                    <span class="rule-icon">📋</span>
+                    <span>共 10 道混合题型（语法、词汇、阅读）</span>
+                </div>
+                <div class="rule-item">
+                    <span class="rule-icon">⏱️</span>
+                    <span>限时 5 分钟完成</span>
+                </div>
+                <div class="rule-item">
+                    <span class="rule-icon">⭐</span>
+                    <span>答对得 5 XP，满分额外 +25 XP</span>
+                </div>
+                <div class="rule-item">
+                    <span class="rule-icon">🏆</span>
+                    <span>每天可挑战一次，记录最佳成绩</span>
+                </div>
+            </div>
+            <button class="btn btn-primary btn-lg" id="startChallenge">开始挑战</button>
+            <div class="challenge-best" id="challengeBest" style="display:none;">
+                历史最佳: <span id="challengeBestScore">0</span>/10
+            </div>
+        </div>
+        <div class="challenge-active" id="challengeActive" style="display:none;">
+            <div class="challenge-header">
+                <div class="challenge-timer">⏱️ <span id="challengeTimer">300</span>s</div>
+                <div class="challenge-progress-text"><span id="challengeQNum">1</span>/10</div>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="challengeProgressFill"></div>
+            </div>
+            <div class="challenge-question-area" id="challengeQuestionArea"></div>
+        </div>
+        <div class="challenge-result" id="challengeResult" style="display:none;">
+            <h2 id="challengeResultTitle"></h2>
+            <p id="challengeResultText"></p>
+            <div id="challengeResultDetails"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 水平测试页 ==================== -->
+    <div class="page" id="page-test">
+        <div class="page-header">
+            <h1>🎓 水平测试</h1>
+            <p>全面评估你的英语水平，获得等级认证</p>
+        </div>
+        <div class="test-intro" id="testIntro">
+            <div class="test-info-cards">
+                <div class="test-info-card">
+                    <div class="test-info-icon">📝</div>
+                    <h3>综合测试</h3>
+                    <p>包含语法、词汇、阅读、听力四个维度</p>
+                </div>
+                <div class="test-info-card">
+                    <div class="test-info-icon">📊</div>
+                    <h3>精准评估</h3>
+                    <p>根据答题情况计算综合等级</p>
+                </div>
+                <div class="test-info-card">
+                    <div class="test-info-icon">🏅</div>
+                    <h3>等级认证</h3>
+                    <p>获得 A1-C2 欧洲语言等级</p>
+                </div>
+            </div>
+            <button class="btn btn-primary btn-lg" id="startTest">开始测试 (约15分钟)</button>
+            <div class="test-previous" id="testPrevious" style="display:none;">
+                上次测试结果: <span id="testPreviousLevel"></span>
+            </div>
+        </div>
+        <div class="test-active" id="testActive" style="display:none;">
+            <div class="test-header">
+                <div class="test-section-label" id="testSectionLabel">语法部分</div>
+                <div class="test-progress-text"><span id="testQNum">1</span>/<span id="testQTotal">25</span></div>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="testProgressFill"></div>
+            </div>
+            <div class="test-question-area" id="testQuestionArea"></div>
+            <button class="btn btn-primary" id="testNext">下一题</button>
+        </div>
+        <div class="test-result" id="testResult" style="display:none;">
+            <div class="test-level-badge" id="testLevelBadge"></div>
+            <h2 id="testResultTitle"></h2>
+            <div class="test-scores" id="testScores"></div>
+            <div class="test-recommendation" id="testRecommendation"></div>
+            <button class="btn btn-primary" id="retakeTest">重新测试</button>
+        </div>
+    </div>
+
+    <!-- ==================== 语法参考手册页 ==================== -->
+    <div class="page" id="page-reference">
+        <div class="page-header">
+            <h1>📘 语法参考手册</h1>
+            <p>系统学习英语语法规则</p>
+        </div>
+        <div class="ref-sub-tabs">
+            <button class="ref-sub-tab active" data-reftab="grammar">语法规则</button>
+            <button class="ref-sub-tab" data-reftab="irregular">不规则动词</button>
+            <button class="ref-sub-tab" data-reftab="phrasal">短语动词</button>
+            <button class="ref-sub-tab" data-reftab="idioms">习语表达</button>
+        </div>
+        <div class="ref-panel active" id="refpanel-grammar">
+            <div class="reference-sidebar">
+                <div class="ref-nav" id="refNav"></div>
+            </div>
+            <div class="reference-content" id="referenceContent">
+                <div class="ref-placeholder">← 选择左侧章节开始学习</div>
+            </div>
+        </div>
+        <div class="ref-panel" id="refpanel-irregular">
+            <div class="irregular-controls">
+                <input type="text" id="irregularSearch" placeholder="搜索动词..." class="ref-search">
+            </div>
+            <div class="irregular-table-wrap">
+                <table class="irregular-table" id="irregularTable">
+                    <thead>
+                        <tr><th>原形</th><th>过去式</th><th>过去分词</th><th>释义</th></tr>
+                    </thead>
+                    <tbody id="irregularBody"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="ref-panel" id="refpanel-phrasal">
+            <div class="irregular-controls">
+                <input type="text" id="phrasalSearch" placeholder="搜索短语动词..." class="ref-search">
+            </div>
+            <div class="phrasal-grid" id="phrasalGrid"></div>
+        </div>
+        <div class="ref-panel" id="refpanel-idioms">
+            <div class="irregular-controls">
+                <input type="text" id="idiomSearch" placeholder="搜索习语..." class="ref-search">
+            </div>
+            <div class="idiom-grid" id="idiomGrid"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 学习进度页 ==================== -->
+    <div class="page" id="page-progress">
+        <div class="page-header">
+            <h1>📊 学习进度</h1>
+            <p>查看你的学习记录和成就</p>
+        </div>
+        <div class="progress-overview">
+            <div class="progress-card">
+                <h3>单词掌握</h3>
+                <canvas id="vocabChart" width="200" height="200"></canvas>
+                <p id="vocabChartLabel">0 个单词</p>
+            </div>
+            <div class="progress-card">
+                <h3>练习正确率</h3>
+                <canvas id="accuracyChart" width="200" height="200"></canvas>
+                <p id="accuracyChartLabel">暂无数据</p>
+            </div>
+            <div class="progress-card">
+                <h3>学习时间</h3>
+                <div class="time-stat">
+                    <span class="time-number" id="totalTime">0</span>
+                    <span class="time-unit">分钟</span>
+                </div>
+            </div>
+            <div class="progress-card">
+                <h3>等级</h3>
+                <div class="time-stat">
+                    <span class="time-number" id="userLevel">Lv.1</span>
+                </div>
+                <p id="levelTitle">初学者</p>
+            </div>
+        </div>
+        <!-- 待复习单词 -->
+        <div class="review-section" id="reviewSection">
+            <h2>🔄 间隔复习提醒</h2>
+            <p class="review-desc" id="reviewDesc">根据间隔重复算法，以下单词需要复习：</p>
+            <div class="review-grid" id="reviewGrid"></div>
+        </div>
+        <!-- 薄弱项分析 -->
+        <div class="weakness-section" id="weaknessSection">
+            <h2>🔍 薄弱项分析</h2>
+            <div id="weaknessContent"></div>
+        </div>
+        <!-- 分类正确率 -->
+        <div class="category-stats">
+            <h2>📋 分类统计</h2>
+            <div class="category-grid" id="categoryGrid"></div>
+        </div>
+        <!-- 成就 -->
+        <div class="achievements">
+            <h2>🏆 成就</h2>
+            <div class="achievement-grid" id="achievementGrid"></div>
+        </div>
+        <!-- 学习历史 -->
+        <div class="history">
+            <h2>📅 学习历史 (最近28天)</h2>
+            <div class="history-grid" id="historyGrid"></div>
+        </div>
+    </div>
+
+    <!-- ==================== AI 助手页 ==================== -->
+    <div class="page" id="page-ai">
+        <div class="page-header">
+            <h1>🤖 AI 助手</h1>
+            <p>接入智谱 GLM 大模型，获得智能学习体验</p>
+        </div>
+        <div class="api-config">
+            <label>🔑 API Key:</label>
+            <input type="password" id="apiKeyInput" placeholder="输入智谱 GLM API Key（glm-4-flash 免费额度）">
+            <button class="btn btn-primary" id="btnSaveApiKey">保存</button>
+            <a href="https://open.bigmodel.cn/usercenter/apikeys" target="_blank" style="font-size:0.85rem;color:var(--primary);">获取 Key →</a>
+        </div>
+        <div class="feature-tabs">
+            <button class="feature-tab active" data-tab="analysis">📊 学习分析</button>
+            <button class="feature-tab" data-tab="chat">💬 对话练习</button>
+            <button class="feature-tab" data-tab="aiquestion">✏️ AI 出题</button>
+        </div>
+        <div class="feature-panel active" id="panel-analysis">
+            <p style="color:var(--text-light);margin-bottom:16px;">AI 将分析你的学习记录，诊断薄弱环节并给出个性化建议。</p>
+            <button class="btn btn-primary" id="btnAnalyze">🔍 开始分析</button>
+            <div class="analysis-result" id="analysisResult" style="display:none;margin-top:24px;">
+                <div class="analysis-loading" id="analysisLoading">
+                    <div class="spinner"></div>
+                    <p style="margin-top:12px;">AI 正在分析你的学习数据...</p>
+                </div>
+                <div id="analysisContent"></div>
+            </div>
+        </div>
+        <div class="feature-panel" id="panel-chat">
+            <div style="margin-bottom:16px;">
+                <button class="btn btn-primary" id="btnStartChat">开始对话练习</button>
+                <button class="btn btn-secondary" id="btnClearChat" style="margin-left:8px;">清空记录</button>
+            </div>
+            <div class="chat-container">
+                <div class="chat-panel" id="chatPanel" style="display:none;">
+                    <div class="chat-messages" id="chatMessages"></div>
+                    <div class="chat-input-area">
+                        <input type="text" id="chatInput" placeholder="Type in English...">
+                        <button class="btn btn-primary" id="btnSendChat">发送</button>
+                    </div>
+                </div>
+                <div class="chat-sidebar">
+                    <div class="sidebar-card">
+                        <h3>💡 对话提示</h3>
+                        <p>用英语和 AI 对话，AI 会自动纠正你的语法错误。点击话题快速开始：</p>
+                        <div class="topic-chips">
+                            <button class="topic-chip" onclick="document.getElementById('chatInput').value='I want to talk about my hobbies.'">兴趣爱好</button>
+                            <button class="topic-chip" onclick="document.getElementById('chatInput').value='Can you help me practice ordering food in English?'">餐厅点餐</button>
+                            <button class="topic-chip" onclick="document.getElementById('chatInput').value='I want to talk about my travel experience.'">旅行经历</button>
+                            <button class="topic-chip" onclick="document.getElementById('chatInput').value='Let us talk about the weather today.'">天气话题</button>
+                            <button class="topic-chip" onclick="document.getElementById('chatInput').value='I would like to practice job interview English.'">面试英语</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="feature-panel" id="panel-aiquestion">
+            <div class="ai-question-config">
+                <select id="aiQuestionTopic" aria-label="选择出题主题">
+                    <option value="语法填空">语法填空</option>
+                    <option value="单词辨析">单词辨析</option>
+                    <option value="完形填空">完形填空</option>
+                    <option value="句子翻译">句子翻译选择题</option>
+                    <option value="情景对话">情景对话</option>
+                </select>
+                <select id="aiQuestionDifficulty" aria-label="选择题目难度">
+                    <option value="初级(初中水平)">初级</option>
+                    <option value="中级(高中水平)">中级</option>
+                    <option value="高级(大学四六级水平)">高级</option>
+                </select>
+                <button class="btn btn-primary" id="btnAiQuestion">🎲 生成题目</button>
+            </div>
+            <div id="aiQuestionResult" style="display:none;">
+                <div class="analysis-loading" id="aiQuestionLoading">
+                    <div class="spinner"></div>
+                    <p style="margin-top:12px;">AI 正在生成题目...</p>
+                </div>
+                <div id="aiQuestionContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 翻译分析页 ==================== -->
+    <div class="page" id="page-translate">
+        <div class="page-header">
+            <h1>🌐 翻译分析</h1>
+            <p>粘贴英文文本，AI 帮你翻译、分析场景、提取关键短语</p>
+        </div>
+        <div class="translate-container">
+            <div class="translate-input-area">
+                <div class="translate-textarea-wrap">
+                    <textarea id="translateInput" class="translate-textarea" placeholder="在此粘贴或输入英文文本..." rows="8"></textarea>
+                    <div class="translate-input-actions">
+                        <span class="translate-char-count" id="translateCharCount">0 字符</span>
+                        <button class="btn btn-secondary btn-sm" id="btnClearTranslate">清空</button>
+                        <button class="btn btn-secondary btn-sm" id="btnPasteTranslate">粘贴</button>
+                    </div>
+                </div>
+                <button class="btn btn-primary translate-btn" id="btnTranslate">
+                    🔍 翻译分析
+                </button>
+            </div>
+
+            <div class="translate-result-area" id="translateResult" style="display:none;">
+                <div class="translate-loading" id="translateLoading">
+                    <div class="spinner"></div>
+                    <p style="margin-top:12px;">AI 正在翻译分析中...</p>
+                </div>
+                <div id="translateContent" style="display:none;">
+                    <div class="translate-section translate-translation">
+                        <div class="translate-section-header">
+                            <span class="translate-section-icon">📝</span>
+                            <h3>中文翻译</h3>
+                        </div>
+                        <div class="translate-section-body" id="translateTranslation"></div>
+                    </div>
+                    <div class="translate-section translate-scene">
+                        <div class="translate-section-header">
+                            <span class="translate-section-icon">🎭</span>
+                            <h3>场景分析</h3>
+                        </div>
+                        <div class="translate-section-body" id="translateScene"></div>
+                    </div>
+                    <div class="translate-section translate-phrases">
+                        <div class="translate-section-header">
+                            <span class="translate-section-icon">💡</span>
+                            <h3>关键短语 & 词汇</h3>
+                        </div>
+                        <div class="translate-section-body" id="translatePhrases"></div>
+                    </div>
+                    <div class="translate-actions-bar">
+                        <button class="btn btn-secondary btn-sm" id="btnCopyResult">📋 复制结果</button>
+                        <button class="btn btn-secondary btn-sm" id="btnSpeakTranslate">🔊 朗读原文</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 设置页 ==================== -->
+    <div class="page" id="page-settings">
+        <div class="page-header">
+            <h1>⚙️ 设置</h1>
+            <p>自定义你的学习体验</p>
+        </div>
+        <div class="settings-grid">
+            <div class="settings-card">
+                <h3>🎨 外观</h3>
+                <div class="setting-row">
+                    <span>暗黑模式</span>
+                    <label class="switch">
+                        <input type="checkbox" id="darkModeToggle">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div class="setting-row">
+                    <span>动画效果</span>
+                    <label class="switch">
+                        <input type="checkbox" id="animationToggle" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+            <div class="settings-card">
+                <h3>🎯 每日目标</h3>
+                <div class="setting-row">
+                    <span>每日 XP 目标</span>
+                    <select id="dailyGoalSelect" aria-label="设置每日 XP 目标">
+                        <option value="10">10 XP (轻松)</option>
+                        <option value="20" selected>20 XP (标准)</option>
+                        <option value="50">50 XP (努力)</option>
+                        <option value="100">100 XP (疯狂)</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <span>每日新词目标</span>
+                    <select id="dailyWordGoal" aria-label="设置每日单词目标">
+                        <option value="5">5 个</option>
+                        <option value="10" selected>10 个</option>
+                        <option value="20">20 个</option>
+                        <option value="30">30 个</option>
+                    </select>
+                </div>
+            </div>
+            <div class="settings-card">
+                <h3>🔊 语音设置</h3>
+                <div class="setting-row">
+                    <span>语速</span>
+                    <select id="speechRate" aria-label="设置语音速度">
+                        <option value="0.7">慢速</option>
+                        <option value="0.85">较慢</option>
+                        <option value="1" selected>正常</option>
+                        <option value="1.15">较快</option>
+                        <option value="1.3">快速</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <span>发音口音</span>
+                    <select id="speechAccent" aria-label="设置发音口音">
+                        <option value="en-US">美式英语</option>
+                        <option value="en-GB">英式英语</option>
+                        <option value="en-AU">澳式英语</option>
+                    </select>
+                </div>
+            </div>
+            <div class="settings-card">
+                <h3>💾 数据管理</h3>
+                <div class="setting-row">
+                    <span>导出学习数据</span>
+                    <button class="btn btn-secondary btn-sm" id="exportData">📤 导出</button>
+                </div>
+                <div class="setting-row">
+                    <span>导入学习数据</span>
+                    <button class="btn btn-secondary btn-sm" id="importData">📥 导入</button>
+                    <input type="file" id="importFileInput" accept=".json" style="display:none;">
+                </div>
+                <div class="setting-row">
+                    <span>清除所有数据</span>
+                    <button class="btn btn-danger btn-sm" id="resetData">🗑️ 清除</button>
+                </div>
+            </div>
+            <div class="settings-card">
+                <h3>🔐 账户</h3>
+                <div class="setting-row">
+                    <span>当前用户</span>
+                    <span id="settingsUsername" style="font-weight:600;"></span>
+                </div>
+                <div class="setting-row">
+                    <span>修改密码</span>
+                    <button class="btn btn-secondary btn-sm" id="changePasswordBtn">✏️ 修改密码</button>
+                </div>
+                <div id="changePasswordForm" style="display:none;">
+                    <div class="setting-row"><input type="password" id="oldPassword" placeholder="原密码" class="auth-inline-input"></div>
+                    <div class="setting-row"><input type="password" id="newPassword" placeholder="新密码（至少6位）" class="auth-inline-input">
+                        <div class="password-strength" id="newPwdStrengthBar" style="display:none;">
+                            <div class="password-strength-track">
+                                <div class="password-strength-fill" id="newPwdStrengthFill"></div>
+                            </div>
+                            <span class="password-strength-text" id="newPwdStrengthText"></span>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <button class="btn btn-primary btn-sm" id="savePasswordBtn">保存</button>
+                        <button class="btn btn-secondary btn-sm" id="cancelPasswordBtn">取消</button>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <span>退出登录</span>
+                    <button class="btn btn-danger btn-sm" id="settingsLogout">🚪 退出</button>
+                </div>
+                <div id="activityLogs" style="margin-top:12px; max-height:200px; overflow-y:auto;">
+                    <h4 style="margin-bottom:8px;">最近活动</h4>
+                    <div id="logsList"></div>
+                </div>
+                <div class="setting-row" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+                    <span style="color:var(--danger);">删除账号</span>
+                    <button class="btn btn-danger btn-sm" id="deleteAccountBtn">⚠️ 永久删除</button>
+                </div>
+            </div>
+            <div class="settings-card">
+                <h3>👤 个人资料</h3>
+                <div class="setting-row">
+                    <span>头像</span>
+                    <div class="emoji-picker" id="emojiPicker">
+                        <span class="emoji-option selected" data-emoji="👤">👤</span>
+                        <span class="emoji-option" data-emoji="😀">😀</span>
+                        <span class="emoji-option" data-emoji="🎓">🎓</span>
+                        <span class="emoji-option" data-emoji="📚">📚</span>
+                        <span class="emoji-option" data-emoji="🦊">🦊</span>
+                        <span class="emoji-option" data-emoji="🌟">🌟</span>
+                        <span class="emoji-option" data-emoji="🎵">🎵</span>
+                        <span class="emoji-option" data-emoji="🐱">🐱</span>
+                        <span class="emoji-option" data-emoji="🐼">🐼</span>
+                        <span class="emoji-option" data-emoji="🦋">🦋</span>
+                        <span class="emoji-option" data-emoji="🌈">🌈</span>
+                        <span class="emoji-option" data-emoji="⚽">⚽</span>
+                        <span class="emoji-option" data-emoji="🎮">🎮</span>
+                        <span class="emoji-option" data-emoji="💡">💡</span>
+                        <span class="emoji-option" data-emoji="🎯">🎯</span>
+                        <span class="emoji-option" data-emoji="🚀">🚀</span>
+                        <span class="emoji-option" data-emoji="🌻">🌻</span>
+                        <span class="emoji-option" data-emoji="🎭">🎭</span>
+                        <span class="emoji-option" data-emoji="🏆">🏆</span>
+                        <span class="emoji-option" data-emoji="🎵">🎵</span>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <span>昵称</span>
+                    <input type="text" id="nicknameInput" maxlength="30" placeholder="设置昵称" class="auth-inline-input">
+                </div>
+                <div class="setting-row">
+                    <button class="btn btn-primary btn-sm" id="saveProfileBtn">保存资料</button>
+                </div>
+            </div>
+            <div class="settings-card">
+                <h3>📧 邮箱绑定</h3>
+                <div class="setting-row">
+                    <span>邮箱状态</span>
+                    <span id="emailStatus">未绑定</span>
+                </div>
+                <div class="setting-row">
+                    <input type="email" id="emailInput" placeholder="输入邮箱地址" class="auth-inline-input">
+                    <button class="btn btn-primary btn-sm" id="bindEmailBtn">绑定</button>
+                </div>
+            </div>
+            <div class="settings-card">
+                <h3>⏰ 学习提醒</h3>
+                <div class="setting-row">
+                    <span>开启提醒</span>
+                    <label class="switch"><input type="checkbox" id="reminderToggle"><span class="slider"></span></label>
+                </div>
+                <div class="setting-row">
+                    <span>提醒时间</span>
+                    <input type="time" id="reminderTime" value="09:00" class="auth-inline-input">
+                </div>
+            </div>
+            <div class="settings-card">
+                <h3>📱 登录设备</h3>
+                <div id="sessionsList"></div>
+                <div class="setting-row">
+                    <button class="btn btn-danger btn-sm" id="logoutOtherDevices">退出其他设备</button>
+                </div>
+            </div>
+            <div class="settings-card">
+                <h3>ℹ️ 关于</h3>
+                <p class="about-text">LearnEnglish 英语学习平台 v2.0</p>
+                <p class="about-text">纯前端应用，数据存储在浏览器本地</p>
+                <p class="about-text">AI 功能由智谱 GLM 大模型提供支持</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 错题本页 ==================== -->
+    <div class="page" id="page-notebook">
+        <div class="page-header">
+            <h2>📝 错题本</h2>
+            <p>收集做错的题目，专项复习薄弱环节</p>
+        </div>
+        <div class="notebook-toolbar">
+            <div class="notebook-filters">
+                <button class="btn btn-sm btn-primary notebook-filter active" data-filter="all">全部</button>
+                <button class="btn btn-sm btn-secondary notebook-filter" data-filter="vocabulary">单词</button>
+                <button class="btn btn-sm btn-secondary notebook-filter" data-filter="grammar">语法</button>
+                <button class="btn btn-sm btn-secondary notebook-filter" data-filter="reading">阅读</button>
+                <button class="btn btn-sm btn-secondary notebook-filter" data-filter="listening">听力</button>
+            </div>
+            <label class="setting-row" style="gap:8px;">
+                <input type="checkbox" id="showMastered"> 显示已掌握
+            </label>
+        </div>
+        <div class="notebook-stats" id="notebookStats"></div>
+        <div class="notebook-grid" id="notebookGrid"></div>
+    </div>
+
+    <!-- ==================== 数据统计页 ==================== -->
+    <div class="page" id="page-dashboard">
+        <div class="page-header">
+            <h2>📊 学习数据统计</h2>
+            <p>深入了解你的学习趋势</p>
+        </div>
+        <div class="dashboard-controls">
+            <button class="btn btn-sm btn-primary dashboard-range active" data-days="7">7天</button>
+            <button class="btn btn-sm btn-secondary dashboard-range" data-days="30">30天</button>
+            <button class="btn btn-sm btn-secondary dashboard-range" data-days="90">90天</button>
+        </div>
+        <div class="dashboard-summary" id="dashboardSummary"></div>
+        <div class="dashboard-charts">
+            <div class="chart-card">
+                <h3>XP 趋势</h3>
+                <canvas id="xpTrendChart" width="600" height="250"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>正确率趋势</h3>
+                <canvas id="accuracyTrendChart" width="600" height="250"></canvas>
+            </div>
+        </div>
+        <div class="chart-card">
+            <h3>学习热力图</h3>
+            <div class="heatmap" id="studyHeatmap"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 学习计划页 ==================== -->
+    <div class="page" id="page-studyplan">
+        <div class="page-header">
+            <h2>📅 学习计划</h2>
+            <p>制定目标，持续进步</p>
+        </div>
+        <div class="plan-templates" id="planTemplates">
+            <div class="plan-template-card" data-type="vocab_30">
+                <h3>📚 30天词汇冲刺</h3>
+                <p>30天完成中级词汇学习</p>
+                <span>每天约10个新词</span>
+            </div>
+            <div class="plan-template-card" data-type="grammar_14">
+                <h3>📖 14天语法强化</h3>
+                <p>14天掌握核心语法</p>
+                <span>每天20 XP</span>
+            </div>
+            <div class="plan-template-card" data-type="daily_21">
+                <h3>🔥 21天学习习惯</h3>
+                <p>连续21天坚持学习</p>
+                <span>每天至少10 XP</span>
+            </div>
+            <div class="plan-template-card" data-type="custom">
+                <h3>✨ 自定义计划</h3>
+                <p>设定你自己的目标</p>
+                <span>灵活配置</span>
+            </div>
+        </div>
+        <div id="planCustomForm" style="display:none;">
+            <div class="settings-card">
+                <h3>自定义计划</h3>
+                <div class="setting-row"><span>计划名称</span><input type="text" id="planName" placeholder="我的学习计划"></div>
+                <div class="setting-row"><span>目标值</span><input type="number" id="planTarget" value="100" min="1"></div>
+                <div class="setting-row"><span>天数</span><input type="number" id="planDays" value="30" min="1"></div>
+                <button class="btn btn-primary" id="createCustomPlan">创建计划</button>
+            </div>
+        </div>
+        <div id="activePlan" style="display:none;">
+            <div class="settings-card">
+                <h3 id="activePlanName"></h3>
+                <div class="plan-progress-ring" id="planProgressRing"></div>
+                <p id="planProgressText"></p>
+                <button class="btn btn-danger btn-sm" id="abandonPlan">放弃计划</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 排行榜页 ==================== -->
+    <div class="page" id="page-leaderboard">
+        <div class="page-header">
+            <h2>🏆 排行榜</h2>
+            <p>看看你在学习者中的排名</p>
+        </div>
+        <div class="leaderboard-tabs">
+            <button class="btn btn-sm btn-primary lb-tab active" data-period="weekly">本周</button>
+            <button class="btn btn-sm btn-secondary lb-tab" data-period="monthly">本月</button>
+            <button class="btn btn-sm btn-secondary lb-tab" data-period="all_time">总榜</button>
+        </div>
+        <div class="leaderboard-list" id="leaderboardList"></div>
+        <div class="setting-row" style="margin-top:16px;">
+            <span>匿名参与排行</span>
+            <label class="switch"><input type="checkbox" id="anonymousLB"><span class="slider"></span></label>
+        </div>
+    </div>
+
+    <!-- ==================== 好友页 ==================== -->
+    <div class="page" id="page-friends">
+        <div class="page-header">
+            <h2>👥 好友</h2>
+            <p>关注其他学习者，互相激励</p>
+        </div>
+        <div class="friends-search">
+            <input type="text" id="friendSearch" placeholder="搜索用户名..." class="auth-inline-input" style="flex:1;">
+            <button class="btn btn-primary btn-sm" id="friendSearchBtn">搜索</button>
+        </div>
+        <div class="friends-tabs">
+            <button class="btn btn-sm btn-primary friends-tab active" data-tab="following">关注中</button>
+            <button class="btn btn-sm btn-secondary friends-tab" data-tab="followers">粉丝</button>
+        </div>
+        <div class="friends-list" id="friendsList"></div>
+    </div>
+
+    <!-- ==================== 管理后台页 ==================== -->
+    <div class="page" id="page-admin">
+        <div class="page-header">
+            <h2>🔧 管理后台</h2>
+        </div>
+        <div class="admin-stats" id="adminStats"></div>
+        <div class="admin-section">
+            <h3>用户管理</h3>
+            <input type="text" id="adminSearchUser" placeholder="搜索用户..." class="auth-inline-input">
+            <table class="admin-table" id="adminUserTable">
+                <thead><tr><th>ID</th><th>用户名</th><th>XP</th><th>等级</th><th>注册时间</th><th>操作</th></tr></thead>
+                <tbody id="adminUserBody"></tbody>
+            </table>
+        </div>
+    </div>
+    </main>
+
+    <!-- 通用确认弹窗 -->
+    <div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modalTitle">确认</h3>
+                <button class="modal-close" id="modalClose" aria-label="关闭弹窗">✕</button>
+            </div>
+            <div class="modal-body" id="modalBody"></div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="modalCancel">取消</button>
+                <button class="btn btn-primary" id="modalConfirm">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 通知 -->
+    <div class="toast" id="toast" role="alert" aria-live="assertive"></div>
+
+    <!-- Infrastructure modules (loaded before app.js) -->
+    <script src="js/core/storage.js"></script>
+    <script src="js/core/event-bus.js"></script>
+    <script src="js/core/i18n.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/router.js"></script>
+    <script src="js/state.js"></script>
+
+    <!-- Bridge: connects new modules to legacy app.js -->
+    <script src="js/bridge.js"></script>
+
+    <!-- Legacy application -->
+    <script src="api.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

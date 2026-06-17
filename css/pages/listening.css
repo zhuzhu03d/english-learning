@@ -1,0 +1,700 @@
+/* ==========================================================================
+   Listening Practice Page - English Learning App
+   Version: 1.0.0
+   Description: Listening comprehension page with audio player, transcript,
+                speed control, question panel, and dictation mode.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. LISTENING PAGE LAYOUT
+   -------------------------------------------------------------------------- */
+.listening-page {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: var(--space-xl, 32px);
+  align-items: start;
+}
+
+.listening-page__player {
+  min-width: 0;
+}
+
+.listening-page__sidebar {
+  position: sticky;
+  top: calc(var(--header-height, 64px) + var(--space-lg, 24px));
+  max-height: calc(100vh - var(--header-height, 64px) - var(--space-3xl, 48px));
+  overflow-y: auto;
+}
+
+/* --------------------------------------------------------------------------
+   2. AUDIO PLAYER SECTION
+   -------------------------------------------------------------------------- */
+.audio-player {
+  background-color: var(--bg-card, #ffffff);
+  border-radius: var(--border-radius-xl, 16px);
+  border: 1px solid var(--border-color, #e5e7eb);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.04));
+  overflow: hidden;
+}
+
+.audio-player__header {
+  padding: var(--space-lg, 20px) var(--space-xl, 32px);
+  border-bottom: 1px solid var(--border-color-light, #f3f4f6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md, 16px);
+  flex-wrap: wrap;
+}
+
+.audio-player__title {
+  font-size: var(--font-size-lg, 1.125rem);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--text-primary, #111827);
+  margin: 0;
+}
+
+.audio-player__level {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  background-color: var(--color-primary-lighter, #eef2ff);
+  color: var(--color-primary-dark, #3730a3);
+  border-radius: var(--border-radius-full, 9999px);
+  font-weight: var(--font-weight-semibold, 600);
+  font-size: var(--font-size-xs, 0.7rem);
+}
+
+/* Waveform visualization area */
+.audio-waveform {
+  padding: var(--space-xl, 32px) var(--space-2xl, 40px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-lg, 24px);
+}
+
+.waveform-bars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 80px;
+  width: 100%;
+  max-width: 600px;
+}
+
+.waveform-bar {
+  flex: 1;
+  max-width: 4px;
+  min-width: 2px;
+  background: linear-gradient(to top, var(--color-primary, #4f46e5), var(--color-primary-light, #818cf8));
+  border-radius: var(--border-radius-sm, 2px);
+  transition: height 0.15s ease;
+  opacity: 0.5;
+}
+
+.waveform-bar.is-active {
+  opacity: 1;
+}
+
+.waveform-bar.is-played {
+  background: linear-gradient(to top, var(--color-primary-dark, #3730a3), var(--color-primary, #4f46e5));
+}
+
+/* Progress bar for audio */
+.audio-progress {
+  width: 100%;
+  max-width: 600px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md, 14px);
+}
+
+.audio-progress__track {
+  flex: 1;
+  height: 6px;
+  background-color: var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-full, 9999px);
+  position: relative;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.audio-progress__fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-primary, #4f46e5), var(--color-primary-light, #818cf8));
+  border-radius: inherit;
+  transition: width 0.1s linear;
+  position: relative;
+}
+
+.audio-progress__handle {
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  background-color: var(--color-primary, #4f46e5);
+  border: 2px solid var(--bg-card, #ffffff);
+  border-radius: 50%;
+  box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.12));
+  cursor: grab;
+  transition: transform var(--transition-fast, 150ms ease);
+}
+
+.audio-progress__handle:hover {
+  transform: translateY(-50%) scale(1.2);
+}
+
+.audio-progress__time {
+  font-size: var(--font-size-sm, 0.8125rem);
+  color: var(--text-secondary, #6b7280);
+  font-variant-numeric: tabular-nums;
+  min-width: 42px;
+  text-align: center;
+}
+
+/* Playback controls */
+.audio-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md, 16px);
+  padding: var(--space-md, 16px) var(--space-xl, 32px);
+  border-top: 1px solid var(--border-color-light, #f3f4f6);
+}
+
+.audio-controls__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-secondary, #6b7280);
+  cursor: pointer;
+  font-size: var(--font-size-base, 1rem);
+  transition:
+    color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease),
+    transform var(--transition-fast, 150ms ease);
+}
+
+.audio-controls__btn:hover {
+  color: var(--text-primary, #111827);
+  background-color: var(--bg-secondary, #f9fafb);
+}
+
+.audio-controls__btn--play {
+  width: 56px;
+  height: 56px;
+  background-color: var(--color-primary, #4f46e5);
+  color: var(--text-inverse, #ffffff);
+  font-size: var(--font-size-xl, 1.25rem);
+  box-shadow: var(--shadow-md, 0 4px 12px rgba(79, 70, 229, 0.35));
+}
+
+.audio-controls__btn--play:hover {
+  background-color: var(--color-primary-hover, #4338ca);
+  color: var(--text-inverse, #ffffff);
+  transform: scale(1.05);
+}
+
+.audio-controls__btn--rewind,
+.audio-controls__btn--forward {
+  font-size: var(--font-size-sm, 0.85rem);
+}
+
+/* Speed control */
+.speed-control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs, 6px);
+  padding: var(--space-sm, 8px) var(--space-md, 14px);
+  background-color: var(--bg-secondary, #f9fafb);
+  border-radius: var(--border-radius-full, 9999px);
+  margin-top: var(--space-sm, 8px);
+}
+
+.speed-control__label {
+  font-size: var(--font-size-xs, 0.75rem);
+  color: var(--text-tertiary, #9ca3af);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+.speed-control__options {
+  display: flex;
+  gap: 2px;
+}
+
+.speed-btn {
+  padding: 2px 8px;
+  border: none;
+  border-radius: var(--border-radius-sm, 4px);
+  background: none;
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--font-size-xs, 0.75rem);
+  font-weight: var(--font-weight-semibold, 600);
+  cursor: pointer;
+  font-family: inherit;
+  transition:
+    color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease);
+}
+
+.speed-btn:hover {
+  color: var(--text-primary, #111827);
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.speed-btn.is-active {
+  background-color: var(--color-primary, #4f46e5);
+  color: var(--text-inverse, #ffffff);
+}
+
+/* Volume control */
+.volume-control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm, 8px);
+}
+
+.volume-control__slider {
+  width: 80px;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-full, 9999px);
+  outline: none;
+  cursor: pointer;
+}
+
+.volume-control__slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: var(--color-primary, #4f46e5);
+  cursor: pointer;
+  border: 2px solid var(--bg-card, #ffffff);
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.1));
+}
+
+/* --------------------------------------------------------------------------
+   3. TRANSCRIPT SECTION
+   -------------------------------------------------------------------------- */
+.transcript-section {
+  background-color: var(--bg-card, #ffffff);
+  border-radius: var(--border-radius-lg, 12px);
+  border: 1px solid var(--border-color, #e5e7eb);
+  margin-top: var(--space-xl, 24px);
+  overflow: hidden;
+}
+
+.transcript-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-md, 14px) var(--space-lg, 20px);
+  border-bottom: 1px solid var(--border-color-light, #f3f4f6);
+}
+
+.transcript-title {
+  font-size: var(--font-size-base, 1rem);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--text-primary, #111827);
+  margin: 0;
+}
+
+.transcript-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs, 4px);
+  padding: var(--space-xs, 6px) var(--space-sm, 12px);
+  background: none;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-md, 6px);
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--font-size-sm, 0.8125rem);
+  cursor: pointer;
+  font-family: inherit;
+  transition:
+    color var(--transition-fast, 150ms ease),
+    border-color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease);
+}
+
+.transcript-toggle:hover {
+  color: var(--color-primary, #4f46e5);
+  border-color: var(--color-primary, #4f46e5);
+  background-color: var(--color-primary-lighter, #eef2ff);
+}
+
+.transcript-body {
+  padding: var(--space-lg, 20px) var(--space-xl, 28px);
+  font-size: var(--font-size-base, 1rem);
+  line-height: var(--line-height-relaxed, 1.8);
+  color: var(--text-primary, #111827);
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.transcript-body.is-collapsed {
+  display: none;
+}
+
+/* Word-by-word highlighting in transcript */
+.transcript-word {
+  padding: 1px 2px;
+  border-radius: var(--border-radius-sm, 3px);
+  transition:
+    background-color var(--transition-faster, 100ms ease),
+    color var(--transition-faster, 100ms ease);
+  cursor: help;
+}
+
+.transcript-word.is-current {
+  background-color: var(--color-primary, #4f46e5);
+  color: var(--text-inverse, #ffffff);
+}
+
+.transcript-word.is-played {
+  color: var(--color-primary, #4f46e5);
+}
+
+.transcript-word:hover {
+  background-color: var(--color-primary-lighter, #eef2ff);
+}
+
+/* --------------------------------------------------------------------------
+   4. DICTATION MODE
+   -------------------------------------------------------------------------- */
+.dictation-mode {
+  background-color: var(--bg-card, #ffffff);
+  border-radius: var(--border-radius-lg, 12px);
+  border: 1px solid var(--border-color, #e5e7eb);
+  padding: var(--space-xl, 28px);
+  margin-top: var(--space-xl, 24px);
+}
+
+.dictation-prompt {
+  font-size: var(--font-size-base, 1rem);
+  color: var(--text-secondary, #6b7280);
+  margin-bottom: var(--space-md, 16px);
+  text-align: center;
+}
+
+.dictation-input {
+  width: 100%;
+  min-height: 120px;
+  padding: var(--space-md, 16px);
+  border: 2px dashed var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-lg, 12px);
+  font-size: var(--font-size-lg, 1.125rem);
+  line-height: var(--line-height-relaxed, 1.75);
+  color: var(--text-primary, #111827);
+  background-color: var(--bg-secondary, #f9fafb);
+  resize: vertical;
+  font-family: inherit;
+  outline: none;
+  transition: border-color var(--transition-fast, 150ms ease);
+}
+
+.dictation-input:focus {
+  border-color: var(--color-primary, #4f46e5);
+  border-style: solid;
+  background-color: var(--bg-card, #ffffff);
+}
+
+.dictation-input::placeholder {
+  color: var(--text-tertiary, #9ca3af);
+}
+
+/* Dictation result comparison */
+.dictation-result {
+  margin-top: var(--space-lg, 20px);
+  padding: var(--space-md, 16px);
+  border-radius: var(--border-radius-md, 8px);
+  font-size: var(--font-size-base, 1rem);
+  line-height: var(--line-height-relaxed, 1.75);
+}
+
+.dictation-result--correct {
+  background-color: var(--color-success-lighter, #d1fae5);
+  color: var(--color-success-dark, #065f46);
+}
+
+.dictation-result--partial {
+  background-color: var(--color-warning-lighter, #fef3c7);
+  color: var(--color-warning-dark, #92400e);
+}
+
+.dictation-word--correct {
+  color: var(--color-success, #10b981);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.dictation-word--wrong {
+  color: var(--color-danger, #ef4444);
+  text-decoration: line-through;
+}
+
+.dictation-word--missing {
+  color: var(--color-danger, #ef4444);
+  background-color: var(--color-danger-lighter, #fee2e2);
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   5. LISTENING QUESTION PANEL (Sidebar)
+   -------------------------------------------------------------------------- */
+.listening-question-panel {
+  background-color: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-lg, 12px);
+  overflow: hidden;
+}
+
+.listening-question-panel__header {
+  padding: var(--space-md, 16px) var(--space-lg, 20px);
+  border-bottom: 1px solid var(--border-color-light, #f3f4f6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.listening-question-panel__title {
+  font-size: var(--font-size-base, 1rem);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--text-primary, #111827);
+  margin: 0;
+}
+
+.listening-question-panel__body {
+  padding: var(--space-md, 16px) var(--space-lg, 20px);
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+/* Individual listening question */
+.listening-question {
+  padding: var(--space-md, 14px) 0;
+  border-bottom: 1px solid var(--border-color-light, #f3f4f6);
+  margin-bottom: var(--space-md, 16px);
+}
+
+.listening-question:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+.listening-question__prompt {
+  font-size: var(--font-size-sm, 0.875rem);
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--text-primary, #111827);
+  line-height: var(--line-height-relaxed, 1.5);
+  margin-bottom: var(--space-sm, 10px);
+}
+
+/* Replay button for question */
+.listening-question__replay {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs, 4px);
+  padding: var(--space-xs, 4px) var(--space-sm, 10px);
+  background: none;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-sm, 4px);
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--font-size-xs, 0.75rem);
+  cursor: pointer;
+  margin-bottom: var(--space-sm, 10px);
+  font-family: inherit;
+  transition:
+    color var(--transition-fast, 150ms ease),
+    border-color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease);
+}
+
+.listening-question__replay:hover {
+  color: var(--color-primary, #4f46e5);
+  border-color: var(--color-primary, #4f46e5);
+  background-color: var(--color-primary-lighter, #eef2ff);
+}
+
+/* Question options */
+.listening-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm, 10px);
+  padding: var(--space-sm, 10px) var(--space-md, 14px);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-md, 8px);
+  cursor: pointer;
+  font-size: var(--font-size-sm, 0.875rem);
+  color: var(--text-primary, #111827);
+  margin-bottom: var(--space-xs, 6px);
+  transition:
+    background-color var(--transition-fast, 150ms ease),
+    border-color var(--transition-fast, 150ms ease);
+}
+
+.listening-option:hover:not(.is-selected) {
+  background-color: var(--bg-secondary, #f9fafb);
+}
+
+.listening-option.is-selected {
+  background-color: var(--color-primary-lighter, #eef2ff);
+  border-color: var(--color-primary, #4f46e5);
+  color: var(--color-primary-dark, #3730a3);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.listening-option.is-correct {
+  background-color: var(--color-success-lighter, #d1fae5);
+  border-color: var(--color-success, #10b981);
+  color: var(--color-success-dark, #065f46);
+}
+
+.listening-option.is-wrong {
+  background-color: var(--color-danger-lighter, #fee2e2);
+  border-color: var(--color-danger, #ef4444);
+  color: var(--color-danger-dark, #991b1b);
+}
+
+/* Question submit button */
+.listening-question-panel__submit {
+  width: 100%;
+  margin-top: var(--space-md, 16px);
+}
+
+/* --------------------------------------------------------------------------
+   6. LISTENING COMPLETION RESULT
+   -------------------------------------------------------------------------- */
+.listening-result {
+  text-align: center;
+  padding: var(--space-2xl, 48px) var(--space-xl, 40px);
+  background-color: var(--bg-card, #ffffff);
+  border-radius: var(--border-radius-xl, 16px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.04));
+}
+
+.listening-result__score-circle {
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--color-primary, #4f46e5) calc(var(--score-percent, 0) * 1%),
+    var(--border-color, #e5e7eb) calc(var(--score-percent, 0) * 1%)
+  );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto var(--space-lg, 24px);
+  position: relative;
+}
+
+.listening-result__score-inner {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background-color: var(--bg-card, #ffffff);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.listening-result__score-value {
+  font-size: var(--font-size-hero, 2rem);
+  font-weight: var(--font-weight-extrabold, 800);
+  color: var(--color-primary, #4f46e5);
+  line-height: 1;
+}
+
+.listening-result__score-label {
+  font-size: var(--font-size-xs, 0.7rem);
+  color: var(--text-secondary, #6b7280);
+  margin-top: 2px;
+}
+
+.listening-result__title {
+  font-size: var(--font-size-xl, 1.35rem);
+  font-weight: var(--font-weight-bold, 700);
+  color: var(--text-primary, #111827);
+  margin-bottom: var(--space-sm, 8px);
+}
+
+.listening-result__message {
+  font-size: var(--font-size-base, 1rem);
+  color: var(--text-secondary, #6b7280);
+  margin-bottom: var(--space-xl, 28px);
+}
+
+/* --------------------------------------------------------------------------
+   7. RESPONSIVE
+   -------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+  .listening-page {
+    grid-template-columns: 1fr;
+  }
+
+  .listening-page__sidebar {
+    position: static;
+    max-height: none;
+    order: -1;
+    margin-bottom: var(--space-xl, 32px);
+  }
+}
+
+@media (max-width: 640px) {
+  .audio-player__header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .audio-waveform {
+    padding: var(--space-lg, 20px) var(--space-md, 16px);
+  }
+
+  .waveform-bars {
+    height: 60px;
+  }
+
+  .audio-controls {
+    padding: var(--space-md, 12px) var(--space-md, 16px);
+    gap: var(--space-sm, 10px);
+  }
+
+  .audio-controls__btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .audio-controls__btn--play {
+    width: 48px;
+    height: 48px;
+  }
+
+  .transcript-body {
+    padding: var(--space-md, 16px);
+    font-size: var(--font-size-sm, 0.9rem);
+  }
+
+  .dictation-mode {
+    padding: var(--space-lg, 20px);
+  }
+
+  .dictation-input {
+    min-height: 100px;
+    font-size: var(--font-size-base, 1rem);
+  }
+}

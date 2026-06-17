@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Environment
+server/.env
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Build / temp
+dist/
+tmp/
+
+# Windows reserved-name artifact (do not commit)
+nul
+
+# Local agent permissions (machine-specific)
+.claude/

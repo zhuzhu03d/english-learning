@@ -1,0 +1,504 @@
+/* ==========================================================================
+   Grammar Page - English Learning App
+   Version: 1.0.0
+   Description: Styles specific to the grammar learning page including
+                question cards, option buttons, feedback, and reference sections.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. GRAMMAR PAGE LAYOUT
+   -------------------------------------------------------------------------- */
+.grammar-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl, 32px);
+}
+
+.grammar-controls {
+  display: flex;
+  gap: var(--space-md, 12px);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.grammar-controls select {
+  padding: var(--space-md, 10px) var(--space-lg, 16px);
+  border: 2px solid var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-md, 8px);
+  font-size: var(--font-size-base, 0.95rem);
+  background-color: var(--bg-card, #ffffff);
+  color: var(--text-primary, #111827);
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color var(--transition-fast, 150ms ease);
+}
+
+.grammar-controls select:focus {
+  border-color: var(--color-primary, #4f46e5);
+  outline: none;
+}
+
+/* --------------------------------------------------------------------------
+   2. GRAMMAR QUESTION CARD
+   -------------------------------------------------------------------------- */
+.grammar-question {
+  background-color: var(--bg-card, #ffffff);
+  padding: var(--space-xl, 36px) var(--space-xl, 36px);
+  border-radius: var(--border-radius-lg, 12px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.04));
+  border: 1px solid var(--border-color, #e5e7eb);
+}
+
+.question-text {
+  font-size: var(--font-size-lg, 1.3rem);
+  font-weight: var(--font-weight-semibold, 600);
+  margin-bottom: var(--space-xl, 28px);
+  line-height: var(--line-height-relaxed, 1.65);
+  color: var(--text-primary, #111827);
+}
+
+.question-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background-color: var(--color-primary-lighter, #eef2ff);
+  color: var(--color-primary-dark, #3730a3);
+  border-radius: 50%;
+  font-size: var(--font-size-sm, 0.85rem);
+  font-weight: var(--font-weight-bold, 700);
+  margin-right: var(--space-sm, 10px);
+  vertical-align: middle;
+}
+
+/* --------------------------------------------------------------------------
+   3. OPTIONS LIST
+   -------------------------------------------------------------------------- */
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md, 12px);
+}
+
+.option-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md, 14px);
+  padding: var(--space-md, 16px) var(--space-lg, 22px);
+  background-color: var(--bg-secondary, #f9fafb);
+  border: 2px solid var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-lg, 10px);
+  font-size: var(--font-size-base, 1rem);
+  cursor: pointer;
+  transition:
+    transform var(--transition-fast, 150ms ease),
+    border-color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease),
+    color var(--transition-fast, 150ms ease),
+    box-shadow var(--transition-fast, 150ms ease);
+  text-align: left;
+  color: var(--text-primary, #111827);
+  font-family: inherit;
+  position: relative;
+  overflow: hidden;
+}
+
+.option-btn:hover:not(:disabled) {
+  border-color: var(--color-primary-light, #c7d2fe);
+  background-color: var(--color-primary-lighter, #eef2ff);
+  transform: translateX(4px);
+}
+
+.option-btn.is-selected,
+.option-btn[aria-selected="true"] {
+  border-color: var(--color-primary, #4f46e5);
+  background-color: var(--color-primary-lighter, #eef2ff);
+  color: var(--color-primary-dark, #3730a3);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.option-btn.is-correct {
+  border-color: var(--color-success, #10b981);
+  background-color: var(--color-success-lighter, #d1fae5);
+  color: var(--color-success-dark, #065f46);
+}
+
+.option-btn.is-wrong {
+  border-color: var(--color-danger, #ef4444);
+  background-color: var(--color-danger-lighter, #fee2e2);
+  color: var(--color-danger-dark, #991b1b);
+}
+
+.option-btn:disabled {
+  cursor: default;
+  pointer-events: none;
+}
+
+/* Option letter indicator */
+.option-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background-color: rgba(79, 70, 229, 0.08);
+  color: var(--color-primary, #4f46e5);
+  font-weight: var(--font-weight-bold, 700);
+  font-size: var(--font-size-sm, 0.9rem);
+  flex-shrink: 0;
+  transition:
+    background-color var(--transition-fast, 150ms ease),
+    color var(--transition-fast, 150ms ease);
+}
+
+.option-btn.is-correct .option-letter {
+  background-color: var(--color-success, #10b981);
+  color: var(--text-inverse, #ffffff);
+}
+
+.option-btn.is-wrong .option-letter {
+  background-color: var(--color-danger, #ef4444);
+  color: var(--text-inverse, #ffffff);
+}
+
+.option-text {
+  flex: 1;
+  line-height: var(--line-height-normal, 1.5);
+}
+
+/* --------------------------------------------------------------------------
+   4. FEEDBACK MESSAGE
+   -------------------------------------------------------------------------- */
+.feedback {
+  margin-top: var(--space-lg, 20px);
+  padding: var(--space-md, 14px) var(--space-lg, 20px);
+  border-radius: var(--border-radius-md, 8px);
+  font-weight: var(--font-weight-semibold, 600);
+  line-height: var(--line-height-relaxed, 1.625);
+  font-size: var(--font-size-base, 0.95rem);
+  display: none;
+}
+
+.feedback.is-visible {
+  display: block;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.feedback--correct {
+  background-color: var(--color-success-lighter, #d1fae5);
+  color: var(--color-success-dark, #065f46);
+  border: 1px solid var(--color-success-light, #6ee7b7);
+}
+
+.feedback--wrong {
+  background-color: var(--color-danger-lighter, #fee2e2);
+  color: var(--color-danger-dark, #991b1b);
+  border: 1px solid var(--color-danger-light, #fca5a5);
+}
+
+.feedback__explanation {
+  display: block;
+  margin-top: var(--space-xs, 8px);
+  font-weight: var(--font-weight-normal, 400);
+  font-size: var(--font-size-sm, 0.9rem);
+  opacity: 0.88;
+  line-height: var(--line-height-relaxed, 1.65);
+}
+
+/* --------------------------------------------------------------------------
+   5. GRAMMAR RESULT
+   -------------------------------------------------------------------------- */
+.grammar-result {
+  text-align: center;
+  padding: var(--space-2xl, 48px) var(--space-xl, 40px);
+  background-color: var(--bg-card, #ffffff);
+  border-radius: var(--border-radius-lg, 12px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.04));
+}
+
+.grammar-result h2 {
+  font-size: var(--font-size-hero, 1.9rem);
+  font-weight: var(--font-weight-bold, 700);
+  margin-bottom: var(--space-sm, 12px);
+  color: var(--text-primary, #111827);
+}
+
+.grammar-result p {
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--font-size-lg, 1.1rem);
+  margin-bottom: var(--space-xl, 28px);
+}
+
+/* --------------------------------------------------------------------------
+   6. GRAMMAR REFERENCE SECTION (Manual / Handbook)
+   -------------------------------------------------------------------------- */
+.ref-section {
+  padding-bottom: var(--space-xl, 24px);
+}
+
+.ref-section h2 {
+  font-size: var(--font-size-lg, 1.5rem);
+  color: var(--color-primary, #4f46e5);
+  margin-bottom: var(--space-lg, 20px);
+  padding-bottom: var(--space-sm, 10px);
+  border-bottom: 2px solid var(--color-primary-lighter, #eef2ff);
+  font-weight: var(--font-weight-bold, 700);
+}
+
+.ref-section h3 {
+  font-size: var(--font-size-base, 1.15rem);
+  margin: var(--space-xl, 24px) 0 var(--space-md, 12px);
+  color: var(--color-primary-dark, #3730a3);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.ref-section p {
+  margin-bottom: var(--space-md, 14px);
+  line-height: var(--line-height-relaxed, 1.75);
+  color: var(--text-primary, #111827);
+}
+
+/* Example sentence in reference */
+.example-sentence {
+  padding: var(--space-md, 14px) var(--space-lg, 18px);
+  background-color: var(--bg-secondary, #f9fafb);
+  border-left: 3px solid var(--color-primary, #4f46e5);
+  margin: var(--space-md, 14px) 0;
+  border-radius: 0 var(--border-radius-md, 8px) var(--border-radius-md, 8px) 0;
+  font-style: italic;
+  font-size: var(--font-size-base, 0.95rem);
+  line-height: var(--line-height-relaxed, 1.7);
+  color: var(--text-primary, #111827);
+}
+
+/* Reference table */
+.ref-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: var(--space-md, 18px) 0;
+  font-size: var(--font-size-sm, 0.92rem);
+}
+
+.ref-table th,
+.ref-table td {
+  padding: var(--space-md, 12px) var(--space-lg, 16px);
+  border: 1px solid var(--border-color, #e5e7eb);
+  text-align: left;
+}
+
+.ref-table th {
+  background-color: var(--color-primary-lighter, #eef2ff);
+  color: var(--color-primary-dark, #3730a3);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+/* Reference sub-tabs */
+.ref-sub-tabs {
+  display: flex;
+  gap: var(--space-sm, 8px);
+  margin-bottom: var(--space-xl, 28px);
+  flex-wrap: wrap;
+}
+
+.ref-sub-tab {
+  padding: var(--space-md, 10px) var(--space-lg, 22px);
+  border: 2px solid var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-lg, 12px);
+  background-color: var(--bg-card, #ffffff);
+  color: var(--text-primary, #111827);
+  cursor: pointer;
+  font-size: var(--font-size-base, 0.95rem);
+  font-weight: var(--font-weight-semibold, 600);
+  transition:
+    border-color var(--transition-fast, 150ms ease),
+    color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease);
+  font-family: inherit;
+}
+
+.ref-sub-tab:hover {
+  border-color: var(--color-primary, #4f46e5);
+  color: var(--color-primary, #4f46e5);
+}
+
+.ref-sub-tab.is-active {
+  background-color: var(--color-primary, #4f46e5);
+  color: var(--text-inverse, #ffffff);
+  border-color: var(--color-primary, #4f46e5);
+}
+
+/* Reference search input */
+.ref-search {
+  width: 100%;
+  max-width: 420px;
+  padding: var(--space-md, 11px) var(--space-lg, 18px);
+  border: 2px solid var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-lg, 12px);
+  background-color: var(--bg-card, #ffffff);
+  color: var(--text-primary, #111827);
+  font-size: var(--font-size-base, 0.95rem);
+  margin-bottom: var(--space-xl, 24px);
+  font-family: inherit;
+  transition: border-color var(--transition-fast, 150ms ease);
+}
+
+.ref-search:focus {
+  border-color: var(--color-primary, #4f46e5);
+  outline: none;
+}
+
+/* Irregular verbs table */
+.irregular-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--border-radius-lg, 12px);
+  border: 1px solid var(--border-color, #e5e7eb);
+}
+
+.irregular-table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: var(--bg-card, #ffffff);
+  border-radius: var(--border-radius-lg, 12px);
+  overflow: hidden;
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.04));
+}
+
+.irregular-table th {
+  background-color: var(--color-primary, #4f46e5);
+  color: var(--text-inverse, #ffffff);
+  padding: var(--space-md, 13px) var(--space-lg, 18px);
+  text-align: left;
+  font-size: var(--font-size-sm, 0.9rem);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.irregular-table td {
+  padding: var(--space-md, 12px) var(--space-lg, 18px);
+  border-bottom: 1px solid var(--border-color-light, #f3f4f6);
+  font-size: var(--font-size-sm, 0.92rem);
+  color: var(--text-primary, #111827);
+}
+
+.irregular-table tr:last-child td {
+  border-bottom: none;
+}
+
+.irregular-table tr:hover td {
+  background-color: var(--bg-secondary, #f9fafb);
+}
+
+/* Phrasal verbs & idioms grids */
+.phrasal-grid,
+.idiom-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: var(--space-md, 18px);
+}
+
+.phrasal-card,
+.idiom-card {
+  background-color: var(--bg-card, #ffffff);
+  border-radius: var(--border-radius-lg, 12px);
+  padding: var(--space-lg, 22px);
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.04));
+  border: 1px solid var(--border-color, #e5e7eb);
+  transition:
+    transform var(--transition-normal, 250ms ease),
+    box-shadow var(--transition-normal, 250ms ease);
+}
+
+.phrasal-card:hover,
+.idiom-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md, 0 6px 12px rgba(0, 0, 0, 0.08), 0 4px 8px rgba(0, 0, 0, 0.04));
+}
+
+.phrasal-phrase,
+.idiom-phrase {
+  font-size: var(--font-size-base, 1.12rem);
+  font-weight: var(--font-weight-bold, 700);
+  color: var(--color-primary-dark, #3730a3);
+  margin-bottom: var(--space-sm, 10px);
+}
+
+.phrasal-meaning,
+.idiom-meaning {
+  font-size: var(--font-size-sm, 0.92rem);
+  color: var(--text-secondary, #6b7280);
+  margin-bottom: var(--space-sm, 10px);
+  line-height: var(--line-height-relaxed, 1.625);
+}
+
+.phrasal-example,
+.idiom-example {
+  font-size: var(--font-size-sm, 0.86rem);
+  color: var(--text-primary, #111827);
+  font-style: italic;
+  padding: var(--space-sm, 10px) var(--space-md, 12px);
+  background-color: var(--bg-secondary, #f9fafb);
+  border-radius: var(--border-radius-sm, 4px);
+  line-height: var(--line-height-relaxed, 1.625);
+}
+
+/* Reference placeholder state */
+.ref-placeholder {
+  color: var(--text-tertiary, #9ca3af);
+  text-align: center;
+  padding: var(--space-3xl, 64px) var(--space-lg, 24px);
+  font-size: var(--font-size-base, 1rem);
+}
+
+/* --------------------------------------------------------------------------
+   7. RESPONSIVE
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  .grammar-question {
+    padding: var(--space-lg, 24px);
+  }
+
+  .question-text {
+    font-size: var(--font-size-base, 1.1rem);
+  }
+
+  .option-btn {
+    padding: var(--space-md, 14px) var(--space-lg, 18px);
+    font-size: var(--font-size-sm, 0.95rem);
+  }
+
+  .option-letter {
+    width: 28px;
+    height: 28px;
+    font-size: var(--font-size-xs, 0.82rem);
+  }
+
+  .grammar-controls {
+    flex-direction: column;
+  }
+
+  .grammar-controls select {
+    width: 100%;
+  }
+
+  .ref-search {
+    max-width: none;
+  }
+
+  .phrasal-grid,
+  .idiom-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .irregular-table th,
+  .irregular-table td {
+    padding: var(--space-sm, 10px) var(--space-md, 14px);
+    font-size: var(--font-size-xs, 0.82rem);
+  }
+}

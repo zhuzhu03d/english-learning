@@ -1,0 +1,255 @@
+var WritingTemplate = '<div class="page writing-page" role="main" aria-label="Writing Practice Page">' +
+'  <div class="writing-container" data-placeholder="writing-container">' +
+'    <!-- Page Header -->' +
+'    <header class="writing-header" data-placeholder="writing-header">' +
+'      <div class="header-left" data-placeholder="header-left">' +
+'        <button type="button" class="btn btn-icon btn-sm" data-action="go-back" aria-label="Go back" data-placeholder="back-btn">' +
+'          <span aria-hidden="true">&larr;</span>' +
+'        '</button>' +
+'        <h1 class="page-title" data-placeholder="page-title">Writing Practice</h1>' +
+'      </div>' +
+'      <div class="header-right" data-placeholder="header-right">' +
+'        <!-- Timer -->' +
+'        <div class="writing-timer" role="timer" aria-label="Writing time elapsed" data-placeholder="timer">' +
+'          '<span class="timer-icon" aria-hidden="true">&#9200;</span>' +
+'          '<span class="timer-display" id="writingTimerDisplay" data-placeholder="timer-display">00:00:00</span>' +
+'        '</div>' +
+'        <button type="button" class="btn btn-icon btn-sm" data-action="toggle-timer" aria-label="Toggle timer" title="Start/Stop timer" data-placeholder="timer-toggle-btn">' +
+'          '<span class="timer-start-icon" aria-hidden="true">&#9654;</span>' +
+'          '<span class="timer-stop-icon hidden" aria-hidden="true">&#9632;</span>' +
+'        '</button>' +
+'      </div>' +
+'    </header>' +
+'' +
+'    <!-- Writing Mode / Topic Selector -->' +
+'    <nav class="writing-mode-bar" data-placeholder="mode-bar">' +
+'      <select id="writingModeSelect" class="form-select mode-select" aria-label="Select writing mode" data-placeholder="mode-select">' +
+'        '<option value="essay">Essay Writing</option>' +
+'        '<option value="email">Email / Letter</option>' +
+'        '<option value="summary">Summary Writing</option>' +
+'        '<option value="creative">Creative Writing</option>' +
+'        '<option value="translation">Translation</option>' +
+'        '<option value="free">Free Writing</option>' +
+'      '</select>' +
+'      <select id="writingLevelSelect" class="form-select level-select" aria-label="Select difficulty level" data-placeholder="level-select">' +
+'        '<option value="A2">A2 - Elementary</option>' +
+'        '<option value="B1" selected>B1 - Intermediate</option>' +
+'        '<option value="B2">B2 - Upper Intermediate</option>' +
+'        '<option value="C1">C1 - Advanced</option>' +
+'      '</select>' +
+'    </nav>' +
+'' +
+'    <!-- Main Layout -->' +
+'    <div class="writing-layout" data-placeholder="writing-layout">' +
+'' +
+'      <!-- Left Column: Topic & Editor -->' +
+'      <div class="writing-main-column" data-placeholder="main-column">' +
+'' +
+'        <!-- Topic Display Area -->' +
+'        <section class="topic-display-section" id="topicDisplaySection" aria-label="Writing topic" data-placeholder="topic-section">' +
+'          <div class="topic-card" data-placeholder="topic-card">' +
+'            <div class="topic-header" data-placeholder="topic-header">' +
+'              '<span class="topic-badge badge-essay" data-placeholder="topic-type-badge">Essay</span>' +
+'              '<span class="topic-difficulty badge badge-b1" data-placeholder="topic-difficulty">B1</span>' +
+'            '</div>' +
+'            '<h2 class="topic-title" id="topicTitle" data-placeholder="topic-title">' +
+'              'The Impact of Social Media on Young People' +
+'            '</h2>' +
+'            '<div class="topic-instructions" data-placeholder="topic-instructions">' +
+'              '<h4>Instructions:</h4>' +
+'              '<ul class="instruction-list" data-placeholder="instruction-list">' +
+'                '<li>Write an essay of at least 200 words on the given topic.</li>' +
+'                '<li>Include an introduction, body paragraphs, and a conclusion.</li>' +
+'                '<li>Use appropriate transition words and varied sentence structures.</li>' +
+'                '<li>Support your arguments with examples.</li>' +
+'              '</ul>' +
+'            '</div>' +
+'            '<div class="topic-keywords" data-placeholder="topic-keywords">' +
+'              '<h5>Key Vocabulary Suggestions:</h5>' +
+'              '<div class="keyword-tags" data-placeholder="keyword-tags">' +
+'                '<span class="keyword-tag" data-kw="influence">influence</span>' +
+'                '<span class="keyword-tag" data-kw="connectivity">connectivity</span>' +
+'                '<span class="keyword-tag" data-kw="mental health">mental health</span>' +
+'                '<span class="keyword-tag" data-kw="platforms">platforms</span>' +
+'                '<span class="keyword-tag" data-kw="generation">generation</span>' +
+'                '<span class="keyword-tag" data-kw="communication">communication</span>' +
+'              '</div>' +
+'            '</div>' +
+'            '<div class="topic-actions" data-placeholder="topic-actions">' +
+'              '<button type="button" class="btn btn-sm btn-outline" data-action="new-topic" data-placeholder="new-topic-btn">New Topic</button>' +
+'              '<button type="button" class="btn btn-sm btn-outline" data-action="show-hints" data-placeholder="hints-btn">Show Hints</button>' +
+'            '</div>' +
+'          </div>' +
+'        '</section>' +
+'' +
+'        <!-- Rich Text Editor Area -->' +
+'        <section class="editor-section" id="editorSection" aria-label="Text editor" data-placeholder="editor-section">' +
+'          <div class="editor-toolbar" role="toolbar" aria-label="Formatting toolbar" data-placeholder="editor-toolbar">' +
+'            '<div class="toolbar-group" data-placeholder="toolbar-group-1">' +
+'              '<button type="button" class="toolbar-btn" data-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold"><strong>B</strong></button>' +
+'              '<button type="button" class="toolbar-btn" data-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic"><em>I</em></button>' +
+'              '<button type="button" class="toolbar-btn" data-cmd="underline" title="Underline (Ctrl+U)" aria-label="Underline"><u>U</u></button>' +
+'              '<button type="button" class="toolbar-btn" data-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>' +
+'            '</div>' +
+'            '<div class="toolbar-separator" aria-hidden="true"></div>' +
+'            '<div class="toolbar-group" data-placeholder="toolbar-group-2">' +
+'              '<select class="toolbar-select heading-select" data-cmd="formatBlock" aria-label="Heading style" data-placeholder="heading-select">' +
+'                '<option value="p">Paragraph</option>' +
+'                '<option value="h1">Heading 1</option>' +
+'                '<option value="h2">Heading 2</option>' +
+'                '<option value="h3">Heading 3</option>' +
+'              '</select>' +
+'              '<select class="toolbar-select font-size-select" aria-label="Font size" data-placeholder="font-size-select">' +
+'                '<option value="3">Normal</option>' +
+'                '<option value="1">Small</option>' +
+'                '<option value="5">Large</option>' +
+'                '<option value="7">Huge</option>' +
+'              '</select>' +
+'            '</div>' +
+'            '<div class="toolbar-separator" aria-hidden="true"></div>' +
+'            '<div class="toolbar-group" data-placeholder="toolbar-group-3">' +
+'              '<button type="button" class="toolbar-btn" data-cmd="insertUnorderedList" title="Bullet list" aria-label="Bullet list">&#8226;</button>' +
+'              '<button type="button" class="toolbar-btn" data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list">1.</button>' +
+'              '<button type="button" class="toolbar-btn" data-cmd="blockquote" title="Quote" aria-label="Blockquote">&#8220;</button>' +
+'            '</div>' +
+'            '<div class="toolbar-separator" aria-hidden="true"></div>' +
+'            '<div class="toolbar-group" data-placeholder="toolbar-group-4">' +
+'              '<button type="button" class="toolbar-btn" data-action="undo" title="Undo (Ctrl+Z)" aria-label="Undo">&#8634;</button>' +
+'              '<button type="button" class="toolbar-btn" data-action="redo" title="Redo (Ctrl+Y)" aria-label="Redo">&#8635;</button>' +
+'            '</div>' +
+'            '<div class="toolbar-separator" aria-hidden="true"></div>' +
+'            '<div class="toolbar-group" data-placeholder="toolbar-group-5">' +
+'              '<button type="button" class="toolbar-btn" data-action="check-spelling" title="Check spelling" aria-label="Check spelling">ABC&#10003;</button>' +
+'              '<button type="button" class="toolbar-btn" data-action="word-count-detail" title="Word count details" aria-label="Word count">#</button>' +
+'              '<button type="button" class="toolbar-btn" data-action="fullscreen-edit" title="Fullscreen" aria-label="Fullscreen edit">&#x26F6;</button>' +
+'            '</div>' +
+'          </div>' +
+'' +
+'          <div class="editor-wrapper" data-placeholder="editor-wrapper">' +
+'            '<div class="editor-status-bar" data-placeholder="status-bar">' +
+'              '<span class="word-count-status" data-placeholder="word-count-status">Words: 0 / Min: 200</span>' +
+'              '<span class="char-count-status" data-placeholder="char-count-status">Characters: 0</span>' +
+'              '<span class="paragraph-count-status" data-placeholder="para-count-status">Paragraphs: 0</span>' +
+'              '<span class="autosave-status" data-placeholder="autosave-status">Autosaved</span>' +
+'            '</div>' +
+'            '<div contenteditable="true"' +
+'                 class="editor-content"' +
+'                 id="writingEditor"' +
+'                 role="textbox"' +
+'                 aria-multiline="true"' +
+'                 aria-label="Write your essay here"' +
+'                 spellcheck="true"' +
+'                 data-placeholder="editor-content"' +
+'                 data-placeholder-text="Start writing your essay here..."></div>' +
+'          </div>' +
+'        </section>' +
+'' +
+'        <!-- Submit Area -->' +
+'        <section class="submit-section" data-placeholder="submit-section">' +
+'          '<div class="submit-info" data-placeholder="submit-info">' +
+'            '<div class="submit-stats" data-placeholder="submit-stats">' +
+'              '<span class="stat-item"><strong data-placeholder="final-word-count">0</strong> words written</span>' +
+'              '<span class="stat-item"><strong data-placeholder="final-time">00:00</strong> time spent</span>' +
+'            '</div>' +
+'          '</div>' +
+'          '<div class="submit-actions" data-placeholder="submit-actions">' +
+'            '<button type="button" class="btn btn-outline" data-action="save-draft" data-placeholder="save-draft-btn">Save Draft</button>' +
+'            '<button type="button" class="btn btn-outline" data-action="preview" data-placeholder="preview-btn">Preview</button>' +
+'            '<button type="button" class="btn btn-primary btn-lg" data-action="submit-writing" data-placeholder="submit-btn">Submit for Review</button>' +
+'          '</div>' +
+'        '</section>' +
+'      </div>' +
+'' +
+'      <!-- Right Column: AI Feedback Panel -->' +
+'      <aside class="feedback-panel" id="feedbackPanel" aria-label="AI writing feedback" data-placeholder="feedback-panel">' +
+'        '<div class="panel-header" data-placeholder="panel-header">' +
+'          '<h3 class="panel-title" data-placeholder="panel-title">AI Feedback</h3>' +
+'          '<button type="button" class="btn btn-primary btn-sm" data-action="request-feedback" data-placeholder="request-feedback-btn">Analyze</button>' +
+'        '</div>' +
+'' +
+'        '<div class="feedback-loading hidden" data-placeholder="feedback-loading">' +
+'          '<div class="loading-spinner" aria-hidden="true" data-placeholder="loading-spinner"></div>' +
+'          '<p class="loading-text" data-placeholder="loading-text">Analyzing your writing...</p>' +
+'        '</div>' +
+'' +
+'        '<div class="feedback-content" id="feedbackContent" data-placeholder="feedback-content">' +
+'          <!-- Overall Score -->' +
+'          '<div class="feedback-overall-score" data-placeholder="overall-score">' +
+'            '<div class="score-circle" data-placeholder="score-circle">' +
+'              '<svg viewBox="0 0 120 120" data-placeholder="score-svg">' +
+'                '<circle cx="60" cy="60" r="50" fill="none" stroke="#e8e8e8" stroke-width="10"/>' +
+'                '<circle cx="60" cy="60" r="50" fill="none" stroke="#4A90D9" stroke-width="10"' +
+'                        'stroke-dasharray="314.159" stroke-dashoffset="314.159" transform="rotate(-90 60 60)"' +
+'                        'class="score-ring" data-placeholder="score-ring"/>' +
+'                '<text x="60" y="58" text-anchor="middle" class="score-number" data-placeholder="score-number">--</text>' +
+'                '<text x="60" y="76" text-anchor="middle" class="score-label" data-placeholder="score-label">/100</text>' +
+'              '</svg>' +
+'            '</div>' +
+'            '<div class="score-breakdown" data-placeholder="score-breakdown">' +
+'              '<div class="breakdown-item" data-placeholder="bd-grammar">' +
+'                '<span class="bd-label">Grammar</span>' +
+'                '<div class="bd-bar"><div class="bd-fill" style="width:0%;" data-placeholder="bd-fill-grammar"></div></div>' +
+'                '<span class="bd-value" data-placeholder="bd-value-grammar">--</span>' +
+'              '</div>' +
+'              '<div class="breakdown-item" data-placeholder="bd-vocabulary">' +
+'                '<span class="bd-label">Vocabulary</span>' +
+'                '<div class="bd-bar"><div class="bd-fill" style="width:0%;" data-placeholder="bd-fill-vocab"></div></div>' +
+'                '<span class="bd-value" data-placeholder="bd-value-vocab">--</span>' +
+'              '</div>' +
+'              '<div class="breakdown-item" data-placeholder="bd-coherence">' +
+'                '<span class="bd-label">Coherence</span>' +
+'                '<div class="bd-bar"><div class="bd-fill" style="width:0%;" data-placeholder="bd-fill-coherence"></div></div>' +
+'                '<span class="bd-value" data-placeholder="bd-value-coherence">--</span>' +
+'              '</div>' +
+'              '<div class="breakdown-item" data-placeholder="bd-task-response">' +
+'                '<span class="bd-label">Task Response</span>' +
+'                '<div class="bd-bar"><div class="bd-fill" style="width:0%;" data-placeholder="bd-fill-task"></div></div>' +
+'                '<span class="bd-value" data-placeholder="bd-value-task">--</span>' +
+'              '</div>' +
+'            '</div>' +
+'          '</div>' +
+'' +
+'          <!-- Grammar Issues List -->' +
+'          '<div class="feedback-section feedback-grammar" data-placeholder="feedback-grammar">' +
+'            '<h4 class="section-heading" data-placeholder="grammar-heading">Grammar & Spelling</h4>' +
+'            '<ul class="issue-list" data-placeholder="grammar-issues">' +
+'              '<li class="issue-item issue-warning" data-placeholder="issue-1">' +
+'                '<span class="issue-icon" aria-hidden="true">&#9888;</span>' +
+'                '<span class="issue-text" data-placeholder="issue-text-1">Consider using "affect" instead of "effect" as a verb here.</span>' +
+'                '<button type="button" class="issue-fix-btn" data-action="apply-fix" data-placeholder="fix-btn-1">Fix</button>' +
+'              '</li>' +
+'            '</ul>' +
+'          '</div>' +
+'' +
+'          <!-- Vocabulary Suggestions -->' +
+'          '<div class="feedback-section feedback-vocabulary" data-placeholder="feedback-vocab">' +
+'            '<h4 class="section-heading" data-placeholder="vocab-heading">Vocabulary Enhancement</h4>' +
+'            '<ul class="suggestion-list" data-placeholder="vocab-suggestions">' +
+'              '<li class="suggestion-item" data-placeholder="suggest-1">' +
+'                '<span class="original-word" data-placeholder="orig-word-1">good</span>' +
+'                '<span class="arrow" aria-hidden="true">&rarr;</span>' +
+'                '<span class="suggested-word" data-placeholder="suggest-word-1">beneficial / advantageous</span>' +
+'              '</li>' +
+'            '</ul>' +
+'          '</div>' +
+'' +
+'          <!-- Structure Feedback -->' +
+'          '<div class="feedback-section feedback-structure" data-placeholder="feedback-structure">' +
+'            '<h4 class="section-heading" data-placeholder="structure-heading">Structure & Organization</h4>' +
+'            '<div class="structure-comment" data-placeholder="structure-comment">' +
+'              '<p class="comment-text" data-placeholder="structure-text">Your essay has a clear introduction and conclusion. Consider adding more transitional phrases between body paragraphs to improve flow.</p>' +
+'            '</div>' +
+'          '</div>' +
+'' +
+'          <!-- General Comment -->' +
+'          '<div class="feedback-section feedback-general" data-placeholder="feedback-general">' +
+'            '<h4 class="section-heading" data-placeholder="general-heading">Overall Comments</h4>' +
+'            '<div class="general-comment" data-placeholder="general-comment">' +
+'              '<p class="comment-text" data-placeholder="general-text">Submit your writing to receive detailed AI-powered feedback on grammar, vocabulary, structure, and more.</p>' +
+'            '</div>' +
+'          '</div>' +
+'        '</div>' +
+'      </aside>' +
+'    </div>' +
+'  </div>' +
+'</div>';

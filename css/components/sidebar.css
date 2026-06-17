@@ -1,0 +1,437 @@
+/* ==========================================================================
+   Sidebar Component - English Learning App
+   Version: 1.0.0
+   Description: Standalone sidebar component with collapse/expand, icon mode,
+                and responsive overlay behavior.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. BASE SIDEBAR CONTAINER
+   -------------------------------------------------------------------------- */
+.sidebar-component {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: var(--z-sticky, 200);
+  width: var(--sidebar-width, 260px);
+  background-color: var(--bg-card, #ffffff);
+  border-right: 1px solid var(--border-color, #e5e7eb);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  transition:
+    transform var(--transition-normal, 300ms cubic-bezier(0.4, 0, 0.2, 1)),
+    width var(--transition-normal, 300ms cubic-bezier(0.4, 0, 0.2, 1));
+}
+
+.sidebar-component::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-component::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-component::-webkit-scrollbar-thumb {
+  background-color: var(--border-color, #e5e7eb);
+  border-radius: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   2. SIDEBAR - COLLAPSED STATE
+   -------------------------------------------------------------------------- */
+.sidebar-component--collapsed {
+  width: var(--sidebar-collapsed-width, 64px);
+}
+
+.sidebar-component--collapsed .sidebar-component__label,
+.sidebar-component--collapsed .sidebar-component__section-title,
+.sidebar-component--collapsed .sidebar-component__badge {
+  opacity: 0;
+  visibility: hidden;
+  width: 0;
+  overflow: hidden;
+}
+
+.sidebar-component--collapsed .sidebar-component__item {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.sidebar-component--collapsed .sidebar-component__item-text {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   3. SIDEBAR - ICON MODE (Minimal)
+   -------------------------------------------------------------------------- */
+.sidebar-component--icon {
+  width: var(--sidebar-collapsed-width, 64px);
+}
+
+.sidebar-component--icon .sidebar-component__brand-text,
+.sidebar-component--icon .sidebar-component__section-title,
+.sidebar-component--icon .sidebar-component__label,
+.sidebar-component--icon .sidebar-component__badge {
+  display: none;
+}
+
+.sidebar-component--icon .sidebar-component__header {
+  justify-content: center;
+  padding: var(--space-md, 16px);
+}
+
+.sidebar-component--icon .sidebar-component__item {
+  justify-content: center;
+  padding: var(--space-md, 12px);
+}
+
+.sidebar-component--icon .sidebar-component__arrow {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   4. SIDEBAR HEADER
+   -------------------------------------------------------------------------- */
+.sidebar-component__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-lg, 20px) var(--space-lg, 24px);
+  border-bottom: 1px solid var(--border-color, #e5e7eb);
+  min-height: var(--navbar-height, 64px);
+  flex-shrink: 0;
+}
+
+.sidebar-component__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm, 10px);
+  text-decoration: none;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.sidebar-component__logo {
+  font-size: var(--font-size-xl, 1.35rem);
+  font-weight: var(--font-weight-extrabold, 800);
+  background: linear-gradient(135deg, var(--color-primary, #4f46e5), var(--color-purple, #a78bfa));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.sidebar-component__brand-text {
+  font-size: var(--font-size-base, 1rem);
+  font-weight: var(--font-weight-bold, 700);
+  color: var(--text-primary, #111827);
+  white-space: nowrap;
+}
+
+/* Collapse toggle button */
+.sidebar-component__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: none;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-md, 6px);
+  color: var(--text-secondary, #6b7280);
+  cursor: pointer;
+  transition:
+    color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease),
+    transform var(--transition-fast, 150ms ease);
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.sidebar-component__toggle:hover {
+  color: var(--text-primary, #111827);
+  background-color: var(--bg-secondary, #f9fafb);
+}
+
+.sidebar-component__toggle-icon {
+  transition: transform var(--transition-normal, 250ms ease);
+  display: block;
+}
+
+.sidebar-component--collapsed .sidebar-component__toggle-icon {
+  transform: rotate(180deg);
+}
+
+/* --------------------------------------------------------------------------
+   5. SIDEBAR NAVIGATION BODY
+   -------------------------------------------------------------------------- */
+.sidebar-component__body {
+  flex: 1;
+  padding: var(--space-sm, 10px) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs, 2px);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* Section title */
+.sidebar-component__section-title {
+  padding: var(--space-md, 16px) var(--space-lg, 24px) var(--space-sm, 6px);
+  font-size: var(--font-size-xs, 0.6875rem);
+  font-weight: var(--font-weight-bold, 700);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary, #9ca3af);
+  white-space: nowrap;
+  overflow: hidden;
+  transition: opacity var(--transition-fast, 150ms ease);
+}
+
+/* --------------------------------------------------------------------------
+   6. SIDEBAR NAV ITEM
+   -------------------------------------------------------------------------- */
+.sidebar-component__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md, 12px);
+  padding: var(--space-sm, 9px) var(--space-lg, 24px);
+  color: var(--text-secondary, #6b7280);
+  text-decoration: none;
+  font-size: var(--font-size-sm, 0.875rem);
+  font-weight: var(--font-weight-medium, 500);
+  border-left: 3px solid transparent;
+  cursor: pointer;
+  transition:
+    color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease),
+    border-left-color var(--transition-fast, 150ms ease);
+  white-space: nowrap;
+  user-select: none;
+  position: relative;
+}
+
+.sidebar-component__item:hover {
+  color: var(--text-primary, #111827);
+  background-color: var(--bg-secondary, #f9fafb);
+}
+
+.sidebar-component__item.is-active,
+.sidebar-component__item[aria-current="page"] {
+  color: var(--color-primary-dark, #3730a3);
+  background-color: var(--color-primary-lighter, #eef2ff);
+  border-left-color: var(--color-primary, #4f46e5);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+/* Active item indicator dot */
+.sidebar-component__item.is-active::before {
+  content: '';
+  position: absolute;
+  right: var(--space-md, 16px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--color-primary, #4f46e5);
+}
+
+.sidebar-component--collapsed .sidebar-component__item.is-active::before {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* Nav item icon */
+.sidebar-component__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  font-size: var(--font-size-base, 1rem);
+  flex-shrink: 0;
+  transition: color var(--transition-fast, 150ms ease);
+}
+
+/* Nav item label */
+.sidebar-component__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity var(--transition-fast, 150ms ease), width var(--transition-normal, 250ms ease);
+}
+
+/* Nav item badge/count */
+.sidebar-component__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: var(--font-size-xs, 0.6875rem);
+  font-weight: var(--font-weight-bold, 700);
+  background-color: var(--bg-tertiary, #f3f4f6);
+  color: var(--text-secondary, #6b7280);
+  border-radius: var(--border-radius-full, 9999px);
+  flex-shrink: 0;
+  transition: opacity var(--transition-fast, 150ms ease);
+}
+
+.sidebar-component__item.is-active .sidebar-component__badge {
+  background-color: var(--color-primary, #4f46e5);
+  color: var(--text-inverse, #ffffff);
+}
+
+/* Nav arrow for expandable items */
+.sidebar-component__arrow {
+  margin-left: auto;
+  font-size: var(--font-size-xs, 0.75rem);
+  transition: transform var(--transition-fast, 150ms ease);
+  opacity: 0.4;
+  flex-shrink: 0;
+}
+
+.sidebar-component__item[aria-expanded="true"] .sidebar-component__arrow {
+  transform: rotate(90deg);
+  opacity: 1;
+}
+
+/* --------------------------------------------------------------------------
+   7. SIDEBAR SUBMENU
+   -------------------------------------------------------------------------- */
+.sidebar-component__submenu {
+  display: none;
+  padding-left: calc(var(--space-lg, 24px) + 11px);
+  padding-top: var(--space-xs, 2px);
+  padding-bottom: var(--space-xs, 2px);
+}
+
+.sidebar-component__submenu.is-open {
+  display: block;
+  animation: sidebarSlideDown 0.2s ease;
+}
+
+@keyframes sidebarSlideDown {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.sidebar-component__submenu-item {
+  display: block;
+  padding: var(--space-xs, 6px) var(--space-md, 14px);
+  color: var(--text-secondary, #6b7280);
+  text-decoration: none;
+  font-size: var(--font-size-sm, 0.85rem);
+  border-radius: var(--border-radius-md, 6px);
+  margin: 1px var(--space-sm, 8px);
+  transition:
+    color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease);
+}
+
+.sidebar-component__submenu-item:hover {
+  color: var(--text-primary, #111827);
+  background-color: var(--bg-secondary, #f9fafb);
+}
+
+.sidebar-component__submenu-item.is-active {
+  color: var(--color-primary-dark, #3730a3);
+  background-color: var(--color-primary-lightest, #e0e7ff);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+/* --------------------------------------------------------------------------
+   8. SIDEBAR FOOTER
+   -------------------------------------------------------------------------- */
+.sidebar-component__footer {
+  padding: var(--space-md, 16px) var(--space-lg, 24px);
+  border-top: 1px solid var(--border-color, #e5e7eb);
+  flex-shrink: 0;
+}
+
+.sidebar-component__user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm, 10px);
+  padding: var(--space-sm, 8px);
+  border-radius: var(--border-radius-md, 8px);
+  cursor: pointer;
+  transition: background-color var(--transition-fast, 150ms ease);
+}
+
+.sidebar-component__user:hover {
+  background-color: var(--bg-secondary, #f9fafb);
+}
+
+.sidebar-component__user-info {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sidebar-component__user-name {
+  font-size: var(--font-size-sm, 0.875rem);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--text-primary, #111827);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-component__user-email {
+  font-size: var(--font-size-xs, 0.75rem);
+  color: var(--text-tertiary, #9ca3af);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --------------------------------------------------------------------------
+   9. SIDEBAR OVERLAY (Mobile backdrop)
+   -------------------------------------------------------------------------- */
+.sidebar-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-sticky, 200) - 1);
+  background-color: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-normal, 250ms ease);
+}
+
+.sidebar-overlay.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* --------------------------------------------------------------------------
+   10. MOBILE RESPONSIVE
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  .sidebar-component {
+    transform: translateX(-100%);
+    box-shadow: none;
+  }
+
+  .sidebar-component.is-mobile-visible {
+    transform: translateX(0);
+    box-shadow: var(--shadow-xl, 0 20px 25px rgba(0, 0, 0, 0.08));
+  }
+
+  .sidebar-component--collapsed {
+    width: var(--sidebar-width, 260px);
+  }
+
+  .sidebar-component__toggle {
+    display: flex;
+  }
+}

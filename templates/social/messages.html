@@ -1,0 +1,186 @@
+var SocialMessagesTemplate = '<div class="page messages-page" role="main" aria-label="Direct Messages Page">' +
+'  <div class="messages-container" data-placeholder="messages-container">' +
+'    <!-- Page Header -->' +
+'    '<header class="messages-header" data-placeholder="messages-header">' +
+'      '<h1 class="page-title" data-placeholder="page-title">Messages</h1>' +
+'      '<div class="header-actions" data-placeholder="header-actions">' +
+'        '<button type="button" class="btn btn-icon btn-sm" data-action="new-message" aria-label="New message" data-placeholder="new-msg-btn"><span aria-hidden="true">&#9993;</span></button>' +
+'        '<button type="button" class="btn btn-icon btn-sm" data-action="msg-settings" aria-label="Message settings" data-placeholder="settings-btn"><span aria-hidden="true">&#9881;</span></button>' +
+'      '</div>' +
+'    '</header>' +
+'' +
+'    <!-- Search Bar -->' +
+'    '<div class="msg-search-bar" data-placeholder="search-bar">' +
+'      '<form class="search-form" id="msgSearchForm" role="search" data-placeholder="search-form">' +
+'        '<div class="search-input-wrapper">' +
+'          '<span class="search-icon" aria-hidden="true">&#128269;</span>' +
+'          '<input type="search"' +
+'                 id="msgSearch"' +
+'                 name="query"' +
+'                 class="search-input"' +
+'                 placeholder="Search conversations..."' +
+'                 autocomplete="off"' +
+'                 aria-label="Search messages"' +
+'                 data-placeholder="search-input" />' +
+'          '<button type="button" class="btn-clear-search hidden" aria-label="Clear search" data-action="clear-search" data-placeholder="clear-search-btn">&times;</button>' +
+'        '</div>' +
+'      '</form>' +
+'    '</div>' +
+'' +
+'    <!-- Main Layout: Conversation List + Chat Area -->' +
+'    '<div class="messages-layout" data-placeholder="messages-layout">' +
+'' +
+'      <!-- Conversation List Sidebar -->' +
+'      '<aside class="conversation-list-sidebar" id="conversationListSidebar" data-placeholder="conv-sidebar" role="complementary" aria-label="Conversation list">' +
+'        '<nav class="conv-list" id="convList" role="listbox" aria-label="Conversations" data-placeholder="conv-list" tabindex="0">' +
+'          <!-- Conversation Item Template -->' +
+'          '<button type="button" class="conv-item conv-template hidden" data-conv-id="" data-action="open-conversation" data-placeholder="conv-template">' +
+'            '<div class="conv-avatar" data-placeholder="conv-avatar"></div>' +
+'            '<div class="conv-info" data-placeholder="conv-info">' +
+'              '<div class="conv-top-row" data-placeholder="conv-top">' +
+'                '<span class="conv-name" data-placeholder="conv-name"></span>' +
+'                '<span class="conv-time" data-placeholder="conv-time"></span>' +
+'              '</div>' +
+'              '<p class="conv-preview" data-placeholder="conv-preview"></p>' +
+'            '</div>' +
+'            '<div class="conv-badges" data-placeholder="conv-badges">' +
+'              '<span class="unread-badge badge hidden" data-placeholder="unread-badge">0</span>' +
+'              '<span class="muted-badge hidden" data-placeholder="muted-badge">&#128276;</span>' +
+'            '</div>' +
+'          '</button>' +
+'' +
+'          <!-- Empty State -->' +
+'          '<li class="conv-empty" data-placeholder="conv-empty">' +
+'            '<div class="empty-state" data-placeholder="conv-empty-state">' +
+'              '<span class="empty-icon" aria-hidden="true" data-placeholder="empty-icon">&#128172;</span>' +
+'              '<p class="empty-title" data-placeholder="empty-title">No Messages Yet</p>' +
+'              '<p class="empty-desc" data-placeholder="empty-desc">Start a conversation with a fellow learner!</p>' +
+'              '<button type="button" class="btn btn-primary btn-sm" data-action="new-message-from-empty" data-placeholder="new-msg-empty-btn">New Message</button>' +
+'            '</div>' +
+'          '</li>' +
+'        '</nav>' +
+'      '</aside>' +
+'' +
+'      <!-- Chat Area -->' +
+'      '<main class="chat-area" id="chatArea" data-placeholder="chat-area">' +
+'' +
+'        <!-- No Conversation Selected State -->' +
+'        '<div class="no-conversation-selected" id="noConvSelected" data-placeholder="no-conv-selected">' +
+'          '<span class="no-conv-icon" aria-hidden="true" data-placeholder="no-conv-icon">&#128172;</span>' +
+'          '<p class="no-conv-text" data-placeholder="no-conv-text">Select a conversation or start a new one</p>' +
+'        '</div>' +
+'' +
+'        <!-- Active Chat View (hidden until conv selected) -->' +
+'        '<div class="chat-view hidden" id="chatView" data-placeholder="chat-view">' +
+'' +
+'          <!-- Chat Header -->' +
+'          '<header class="chat-header" data-placeholder="chat-header">' +
+'            '<button type="button" class="btn btn-icon btn-sm back-to-list-btn" data-action="back-to-list" aria-label="Back to conversation list" data-placeholder="back-btn" hidden><span aria-hidden="true">&#8592;</span></button>' +
+'            '<div class="chat-participant-info" data-placeholder="participant-info">' +
+'              '<span class="chat-avatar" id="chatAvatar" data-placeholder="chat-avatar"></span>' +
+'              '<div class="chat-participant-details" data-placeholder="participant-details">' +
+'                '<span class="chat-participant-name" id="chatParticipantName" data-placeholder="participant-name"></span>' +
+'                '<span class="chat-status online" id="chatStatus" data-placeholder="chat-status">Online</span>' +
+'              '</div>' +
+'            '</div>' +
+'            '<div class="chat-header-actions" data-placeholder="chat-header-actions">' +
+'              '<button type="button" class="btn btn-icon btn-sm" data-action="view-profile" aria-label="View profile" data-placeholder="view-profile-btn"><span aria-hidden="true">&#128100;</span></button>' +
+'              '<button type="button" class="btn btn-icon btn-sm" data-action="mute-conversation" aria-label="Mute conversation" data-placeholder="mute-btn"><span aria-hidden="true">&#128276;</span></button>' +
+'              '<button type="button" class="btn btn-icon btn-sm" data-action="clear-chat" aria-label="Clear chat history" data-placeholder="clear-btn"><span aria-hidden="true">&#128465;</span></button>' +
+'            '</div>' +
+'          '</header>' +
+'' +
+'          <!-- Messages List -->' +
+'          '<div class="messages-scroll-area" id="messagesScrollArea" data-placeholder="messages-scroll" role="log" aria-label="Chat messages" aria-live="polite">' +
+'            '<ul class="messages-list" id="messagesList" data-placeholder="messages-list">' +
+'              <!-- Message Bubble Templates -->' +
+'              '<li class="message-bubble msg-sent template hidden" data-msg-id="" data-placeholder="msg-sent-template">' +
+'                '<div class="bubble-content" data-placeholder="sent-content">' +
+'                  '<p class="bubble-text" data-placeholder="sent-text"></p>' +
+'                  '<span class="bubble-time" data-placeholder="sent-time"></span>' +
+'                  '<span class="bubble-status" data-placeholder="sent-status">&#10003;</span>' +
+'                '</div>' +
+'              '</li>' +
+'              '<li class="message-bubble msg-received template hidden" data-msg-id="" data-placeholder="msg-received-template">' +
+'                '<div class="bubble-content" data-placeholder="received-content">' +
+'                  '<p class="bubble-text" data-placeholder="received-text"></p>' +
+'                  '<span class="bubble-time" data-placeholder="received-time"></span>' +
+'                '</div>' +
+'              '</li>' +
+'              '<li class="message-bubble msg-system template hidden" data-placeholder="msg-system-template">' +
+'                '<p class="system-message" data-placeholder="system-msg"></p>' +
+'              '</li>' +
+'              '<li class="date-separator template hidden" data-placeholder="date-separator-template">' +
+'                '<span class="separator-line"></span>' +
+'                '<span class="separator-date" data-placeholder="separator-date"></span>' +
+'                '<span class="separator-line"></span>' +
+'              '</li>' +
+'            '</ul>' +
+'          '</div>' +
+'' +
+'          <!-- Typing Indicator -->' +
+'          '<div class="typing-indicator hidden" id="typingIndicator" data-placeholder="typing-indicator" aria-live="polite">' +
+'            '<span class="typing-text" data-placeholder="typing-text"><span id="typingName" data-placeholder="typing-name"></span> is typing</span>' +
+'            '<span class="typing-dots" aria-hidden="true" data-placeholder="typing-dots"><span></span><span></span><span></span></span>' +
+'          '</div>' +
+'' +
+'          <!-- Message Input Area -->' +
+'          '<form class="message-input-form" id="messageInputForm" novalidate data-placeholder="input-form">' +
+'            '<div class="input-toolbar" data-placeholder="input-toolbar">' +
+'              '<button type="button" class="toolbar-btn" data-action="add-emoji" title="Add emoji" data-placeholder="emoji-btn"><span aria-hidden="true">&#9786;</span></button>' +
+'              '<button type="button" class="toolbar-btn" data-action="attach-file" title="Attach file" data-placeholder="attach-btn"><span aria-hidden="true">&#128206;</span></button>' +
+'              '<button type="button" class="toolbar-btn" data-action="share-word" title="Share a word" data-placeholder="share-word-btn"><span aria-hidden="true">&#128218;</span></button>' +
+'            '</div>' +
+'            '<div class="input-row" data-placeholder="input-row">' +
+'              '<textarea id="messageInput"' +
+'                        name="text"' +
+'                        class="message-input"' +
+'                        placeholder="Type a message..."' +
+'                        rows="1"' +
+'                        autocomplete="off"' +
+'                        data-placeholder="message-input"></textarea>' +
+'              '<button type="button" class="btn btn-primary send-btn" data-action="send-message" disabled data-placeholder="send-btn" aria-label="Send message">' +
+'                '<span class="send-icon" aria-hidden="true" data-placeholder="send-icon">&#10148;</span>' +
+'              '</button>' +
+'            '</div>' +
+'          '</form>' +
+'        </div>' +
+'      </main>' +
+'    </div>' +
+'' +
+'    <!-- New Message Modal/Panel -->' +
+'    '<aside class="new-message-panel hidden" id="newMessagePanel" data-placeholder="new-msg-panel" role="dialog" aria-label="New message">' +
+'      '<div class="nm-header" data-placeholder="nm-header">' +
+'        '<h2 class="nm-title" data-placeholder="nm-title">New Message</h2>' +
+'        '<button type="button" class="btn btn-icon btn-sm" data-action="close-new-message" aria-label="Close" data-placeholder="close-nm-btn">&times;</button>' +
+'      '</div>' +
+'      '<div class="nm-body" data-placeholder="nm-body">' +
+'        '<div class="nm-to-section" data-placeholder="nm-to">' +
+'          '<label for="nmToInput" class="form-label">To:</label>' +
+'          '<div class="nm-to-input-wrap" data-placeholder="nm-to-wrap">' +
+'            '<input type="text" id="nmToInput" name="to" class="form-input" placeholder="Search by username..." autocomplete="off" data-placeholder="nm-to-input" />' +
+'            '<ul class="nm-suggestions hidden" id="nmSuggestions" data-placeholder="nm-suggestions" role="listbox">' +
+'              '<li class="nm-suggestion template hidden" data-user-id="" data-placeholder="nm-suggest-template">' +
+'                '<span class="sug-avatar" data-placeholder="sug-avatar"></span>' +
+'                '<span class="sug-name" data-placeholder="sug-name"></span>' +
+'                '<span class="sug-handle" data-placeholder="sug-handle"></span>' +
+'              '</li>' +
+'            '</ul>' +
+'          '</div>' +
+'        '</div>' +
+'        '<div class="nm-subject-section" data-placeholder="nm-subject">' +
+'          '<label for="nmSubjectInput" class="form-label">Subject (optional):</label>' +
+'          '<input type="text" id="nmSubjectInput" name="subject" class="form-input" placeholder="Message subject..." data-placeholder="nm-subject-input" />' +
+'        '</div>' +
+'        '<div class="nm-message-section" data-placeholder="nm-message">' +
+'          '<label for="nmMessageText" class="form-label">Message:</label>' +
+'          '<textarea id="nmMessageText" name="message" class="form-textarea" rows="5" placeholder="Write your message..." data-placeholder="nm-msg-textarea"></textarea>' +
+'        '</div>' +
+'      '</div>' +
+'      '<div class="nm-footer" data-placeholder="nm-footer">' +
+'        '<button type="button" class="btn btn-outline" data-action="cancel-new-message" data-placeholder="cancel-nm-btn">Cancel</button>' +
+'        '<button type="button" class="btn btn-primary" data-action="send-new-message" data-placeholder="send-nm-btn">Send Message</button>' +
+'      '</div>' +
+'    '</aside>' +
+'  </div>' +
+'</div>';

@@ -1,0 +1,308 @@
+'use strict';
+
+/* ===== API 适配层 ===== */
+/* 封装所有与后端的 HTTP 通信 */
+
+var API_BASE = '';  // 同源部署，留空
+var JWT_KEY = 'englishLearnJWT';
+
+var apiAdapter = {
+  _token: null,
+  _online: true,
+  _syncTimer: null,
+  _pendingState: null,
+
+  /* ---- Token 管理 ---- */
+  getToken: function() {
+    if (!this._token) {
+      this._token = localStorage.getItem(JWT_KEY);
+    }
+    return this._token;
+  },
+
+  setToken: function(token) {
+    this._token = token;
+    if (token) {
+      localStorage.setItem(JWT_KEY, token);
+    } else {
+      localStorage.removeItem(JWT_KEY);
+    }
+  },
+
+  /* ---- 通用请求 ---- */
+  request: function(method, path, body) {
+    var self = this;
+    var token = this.getToken();
+    var headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+
+    return fetch(API_BASE + path, {
+      method: method,
+      headers: headers,
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function(res) {
+      if (res.status === 401) {
+        self.setToken(null);
+        if (typeof showToast === 'function') showToast('登录已过期，请重新登录', 'warning');
+        var overlay = document.getElementById('authOverlay');
+        if (overlay) overlay.style.display = 'flex';
+        throw new Error('认证已过期');
+      }
+      if (!res.ok) {
+        return res.json().then(function(err) {
+          throw new Error(err.error || '服务器错误');
+        }).catch(function(e) {
+          if (e.message !== '认证已过期') throw e;
+          throw e;
+        });
+      }
+      self._online = true;
+      return res.json();
+    }).catch(function(err) {
+      if (err.message === 'Failed to fetch' || err.message === 'NetworkError') {
+        self._online = false;
+      }
+      throw err;
+    });
+  },
+
+  /* ---- 认证 ---- */
+  register: function(username, password) {
+    var self = this;
+    return this.request('POST', '/api/auth/register', {
+      username: username, password: password
+    }).then(function(data) {
+      self.setToken(data.token);
+      return { ok: true, state: data.state, user: data.user };
+    }).catch(function(err) {
+      return { ok: false, msg: err.message };
+    });
+  },
+
+  login: function(username, password) {
+    var self = this;
+    return this.request('POST', '/api/auth/login', {
+      username: username, password: password
+    }).then(function(data) {
+      self.setToken(data.token);
+      return { ok: true, state: data.state, user: data.user };
+    }).catch(function(err) {
+      return { ok: false, msg: err.message };
+    });
+  },
+
+  changePassword: function(oldPwd, newPwd) {
+    return this.request('POST', '/api/auth/change-password', {
+      oldPassword: oldPwd, newPassword: newPwd
+    }).then(function() {
+      return { ok: true, msg: '密码修改成功' };
+    }).catch(function(err) {
+      return { ok: false, msg: err.message };
+    });
+  },
+
+  /* ---- 状态同步 ---- */
+  loadState: function() {
+    return this.request('GET', '/api/state');
+  },
+
+  saveState: function(stateObj) {
+    this._pendingState = stateObj;
+    this._scheduleSync();
+  },
+
+  _scheduleSync: function() {
+    var self = this;
+    if (this._syncTimer) clearTimeout(this._syncTimer);
+    this._syncTimer = setTimeout(function() {
+      if (self._pendingState && self._online) {
+        self.request('PUT', '/api/state', self._pendingState)
+          .catch(function(err) { console.error('[Sync Error]', err); });
+        self._pendingState = null;
+      }
+    }, 1000);
+  },
+
+  flushSync: function() {
+    if (this._syncTimer) clearTimeout(this._syncTimer);
+    if (this._pendingState && this._online) {
+      var p = this._pendingState;
+      this._pendingState = null;
+      return this.request('PUT', '/api/state', p);
+    }
+    return Promise.resolve({ success: true });
+  },
+
+  /* ---- AI 代理 ---- */
+  callGLM: function(messages) {
+    return this.request('POST', '/api/ai/chat', { messages: messages });
+  },
+
+  saveApiKey: function(apiKey) {
+    return this.request('PUT', '/api/ai/api-key', { apiKey: apiKey });
+  },
+
+  getApiKeyStatus: function() {
+    return this.request('GET', '/api/ai/api-key-status');
+  },
+
+  /* ---- 数据管理 ---- */
+  exportData: function() {
+    return this.request('GET', '/api/data/export');
+  },
+
+  importData: function(data) {
+    return this.request('POST', '/api/data/import', data);
+  },
+
+  resetData: function() {
+    return this.request('DELETE', '/api/data/reset');
+  },
+
+  migrateFromLocal: function(localState) {
+    return this.request('POST', '/api/data/migrate', localState);
+  },
+
+  /* ---- 工具 ---- */
+  isOnline: function() {
+    return this._online;
+  },
+
+  isLoggedIn: function() {
+    return this.getToken() !== null;
+  },
+
+  /* ---- Profile ---- */
+  updateProfile: function(data) {
+    return this.request('PUT', '/api/auth/profile', data);
+  },
+  deleteAccount: function(password) {
+    return this.request('DELETE', '/api/auth/account', { password: password });
+  },
+
+  /* ---- Email ---- */
+  bindEmail: function(email) {
+    return this.request('POST', '/api/email/bind', { email: email });
+  },
+  getEmailStatus: function() {
+    return this.request('GET', '/api/email/status');
+  },
+  requestPasswordReset: function(email) {
+    return this.request('POST', '/api/email/forgot-password', { email: email });
+  },
+
+  /* ---- Sessions ---- */
+  getSessions: function() {
+    return this.request('GET', '/api/sessions');
+  },
+  deleteSession: function(id) {
+    return this.request('DELETE', '/api/sessions/' + id);
+  },
+  deleteOtherSessions: function() {
+    return this.request('DELETE', '/api/sessions');
+  },
+
+  /* ---- Stats ---- */
+  getStatsDaily: function(days) {
+    return this.request('GET', '/api/stats/daily?days=' + (days || 30));
+  },
+  getStatsSummary: function() {
+    return this.request('GET', '/api/stats/summary');
+  },
+
+  /* ---- Notebook ---- */
+  collectWrongAnswers: function(records) {
+    return this.request('POST', '/api/notebook/auto-collect', { records: records });
+  },
+  getNotebook: function(filters) {
+    var qs = [];
+    if (filters) {
+      if (filters.type) qs.push('type=' + filters.type);
+      if (filters.mastered !== undefined) qs.push('mastered=' + filters.mastered);
+      if (filters.page) qs.push('page=' + filters.page);
+    }
+    return this.request('GET', '/api/notebook' + (qs.length ? '?' + qs.join('&') : ''));
+  },
+  reviewNotebookItem: function(id) {
+    return this.request('POST', '/api/notebook/' + id + '/review');
+  },
+  masterNotebookItem: function(id) {
+    return this.request('POST', '/api/notebook/' + id + '/master');
+  },
+  deleteNotebookItem: function(id) {
+    return this.request('DELETE', '/api/notebook/' + id);
+  },
+  getNotebookStats: function() {
+    return this.request('GET', '/api/notebook/stats');
+  },
+
+  /* ---- Plans ---- */
+  createPlan: function(plan) {
+    return this.request('POST', '/api/plans', plan);
+  },
+  getPlans: function() {
+    return this.request('GET', '/api/plans');
+  },
+  getPlanTemplates: function() {
+    return this.request('GET', '/api/plans/templates');
+  },
+  getPlanDetail: function(id) {
+    return this.request('GET', '/api/plans/' + id);
+  },
+  recordPlanProgress: function(id, progress) {
+    return this.request('POST', '/api/plans/' + id + '/progress', progress);
+  },
+  abandonPlan: function(id) {
+    return this.request('DELETE', '/api/plans/' + id);
+  },
+
+  /* ---- Leaderboard ---- */
+  getLeaderboard: function(type) {
+    return this.request('GET', '/api/leaderboard?type=' + (type || 'weekly'));
+  },
+  toggleAnonymousLB: function(anonymous) {
+    return this.request('PUT', '/api/leaderboard/privacy', { anonymous: anonymous });
+  },
+
+  /* ---- Social ---- */
+  followUser: function(userId) {
+    return this.request('POST', '/api/social/follow/' + userId);
+  },
+  unfollowUser: function(userId) {
+    return this.request('DELETE', '/api/social/follow/' + userId);
+  },
+  getFollowers: function() {
+    return this.request('GET', '/api/social/followers');
+  },
+  getFollowing: function() {
+    return this.request('GET', '/api/social/following');
+  },
+  getUserProfile: function(userId) {
+    return this.request('GET', '/api/social/profile/' + userId);
+  },
+  searchUsers: function(q) {
+    return this.request('GET', '/api/social/search?q=' + encodeURIComponent(q));
+  },
+
+  /* ---- Admin ---- */
+  getAdminStats: function() {
+    return this.request('GET', '/api/admin/stats');
+  },
+  getAdminUsers: function(search) {
+    return this.request('GET', '/api/admin/users' + (search ? '?search=' + encodeURIComponent(search) : ''));
+  },
+  banUser: function(id) {
+    return this.request('POST', '/api/admin/users/' + id + '/ban');
+  },
+  unbanUser: function(id) {
+    return this.request('POST', '/api/admin/users/' + id + '/unban');
+  },
+  deleteUser: function(id) {
+    return this.request('DELETE', '/api/admin/users/' + id);
+  },
+
+  /* ---- Logs ---- */
+  getLogs: function(page) {
+    return this.request('GET', '/api/logs?page=' + (page || 1));
+  }
+};

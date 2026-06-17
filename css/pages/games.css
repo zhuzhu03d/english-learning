@@ -1,0 +1,736 @@
+/* ==========================================================================
+   Games Page - English Learning App
+   Version: 1.0.0
+   Description: Styles specific to the games/quiz page including game tabs,
+                match cards, word scramble, speed quiz, daily challenge,
+                and level test components.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. GAMES PAGE LAYOUT
+   -------------------------------------------------------------------------- */
+.games-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl, 32px);
+}
+
+/* --------------------------------------------------------------------------
+   2. GAME TABS NAVIGATION
+   -------------------------------------------------------------------------- */
+.game-tabs {
+  display: flex;
+  gap: var(--space-sm, 10px);
+  margin-bottom: var(--space-xl, 28px);
+  border-bottom: 2px solid var(--border-color, #e5e7eb);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.game-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.game-tab {
+  padding: var(--space-md, 14px) var(--space-lg, 22px);
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: var(--font-size-base, 0.95rem);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--text-secondary, #6b7280);
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  transition:
+    color var(--transition-fast, 150ms ease),
+    border-bottom-color var(--transition-fast, 150ms ease);
+  white-space: nowrap;
+}
+
+.game-tab:hover {
+  color: var(--text-primary, #111827);
+}
+
+.game-tab.is-active,
+.game-tab[aria-selected="true"] {
+  color: var(--color-primary, #4f46e5);
+  border-bottom-color: var(--color-primary, #4f46e5);
+}
+
+/* Game panel (tab content) */
+.game-panel {
+  display: none;
+}
+
+.game-panel.is-active,
+.game-panel[aria-hidden="false"] {
+  display: block;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* --------------------------------------------------------------------------
+   3. GAME INFO BAR
+   -------------------------------------------------------------------------- */
+.game-info {
+  display: flex;
+  gap: var(--space-xl, 28px);
+  justify-content: center;
+  margin-bottom: var(--space-xl, 28px);
+  font-size: var(--font-size-base, 1rem);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--text-secondary, #6b7280);
+  flex-wrap: wrap;
+}
+
+.game-info__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs, 6px);
+}
+
+.game-info__value {
+  color: var(--color-primary, #4f46e5);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   4. GAME CONTROLS
+   -------------------------------------------------------------------------- */
+.game-controls {
+  display: flex;
+  gap: var(--space-md, 14px);
+  justify-content: center;
+  margin-top: var(--space-xl, 28px);
+  flex-wrap: wrap;
+}
+
+.game-controls select {
+  padding: var(--space-md, 11px) var(--space-lg, 18px);
+  border: 2px solid var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-md, 8px);
+  font-size: var(--font-size-base, 0.95rem);
+  background-color: var(--bg-card, #ffffff);
+  color: var(--text-primary, #111827);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+/* --------------------------------------------------------------------------
+   5. MATCHING GAME (Memory / Flip Cards)
+   -------------------------------------------------------------------------- */
+.match-board {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-md, 12px);
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.match-card {
+  aspect-ratio: 1;
+  border-radius: var(--border-radius-lg, 12px);
+  cursor: pointer;
+  perspective: 600px;
+  position: relative;
+}
+
+.match-card-inner {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.match-card.is-flipped .match-card-inner,
+.match-card.is-matched .match-card-inner {
+  transform: rotateY(180deg);
+}
+
+.match-card-front,
+.match-card-back {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-sm, 8px);
+  text-align: center;
+  font-weight: var(--font-weight-semibold, 600);
+  font-size: var(--font-size-sm, 0.88rem);
+  line-height: var(--line-height-normal, 1.35);
+  word-break: break-word;
+}
+
+.match-card-front {
+  background: linear-gradient(135deg, var(--color-primary, #4f46e5), var(--color-primary-dark, #3730a3));
+  color: var(--text-inverse, #ffffff);
+  font-size: var(--font-size-lg, 1.55rem);
+}
+
+.match-card-back {
+  background-color: var(--bg-card, #ffffff);
+  border: 2px solid var(--color-primary-light, #c7d2fe);
+  color: var(--text-primary, #111827);
+  transform: rotateY(180deg);
+}
+
+.match-card.is-matched .match-card-back {
+  border-color: var(--color-success, #10b981);
+  background-color: var(--color-success-lighter, #d1fae5);
+  color: var(--color-success-dark, #065f46);
+}
+
+/* Match card hover effect */
+.match-card:not(.is-flipped):not(.is-matched):hover .match-card-front {
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.25);
+}
+
+/* --------------------------------------------------------------------------
+   6. WORD SCRAMBLE GAME
+   -------------------------------------------------------------------------- */
+.scramble-hint {
+  text-align: center;
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--font-size-base, 1rem);
+  margin-bottom: var(--space-lg, 20px);
+  font-style: italic;
+}
+
+.scramble-letters {
+  display: flex;
+  gap: var(--space-sm, 9px);
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: var(--space-xl, 24px);
+}
+
+.scramble-letter {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--border-radius-md, 8px);
+  border: 2px solid var(--color-primary, #4f46e5);
+  background-color: var(--color-primary-lighter, #eef2ff);
+  color: var(--color-primary-dark, #3730a3);
+  font-size: var(--font-size-lg, 1.25rem);
+  font-weight: var(--font-weight-bold, 700);
+  cursor: pointer;
+  transition:
+    transform var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease),
+    color var(--transition-fast, 150ms ease),
+    opacity var(--transition-fast, 150ms ease);
+  text-transform: uppercase;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.scramble-letter:hover:not(.is-used) {
+  background-color: var(--color-primary, #4f46e5);
+  color: var(--text-inverse, #ffffff);
+  transform: scale(1.12) rotate(-3deg);
+}
+
+.scramble-letter.is-used {
+  opacity: 0.28;
+  cursor: default;
+  transform: none;
+  pointer-events: none;
+}
+
+/* Answer slots area */
+.scramble-answer {
+  display: flex;
+  gap: var(--space-sm, 7px);
+  justify-content: center;
+  margin-bottom: var(--space-xl, 24px);
+  min-height: 54px;
+  flex-wrap: wrap;
+}
+
+.answer-slot {
+  width: 42px;
+  height: 48px;
+  border-bottom: 3px solid var(--color-primary, #4f46e5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--font-size-lg, 1.25rem);
+  font-weight: var(--font-weight-bold, 700);
+  text-transform: uppercase;
+  color: var(--color-primary, #4f46e5);
+  transition: border-color var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease);
+}
+
+.answer-slot.is-filled {
+  border-bottom-color: var(--color-primary-light, #c7d2fe);
+}
+
+.answer-slot.is-correct {
+  border-bottom-color: var(--color-success, #10b981);
+  color: var(--color-success, #10b981);
+}
+
+.answer-slot.is-wrong {
+  border-bottom-color: var(--color-danger, #ef4444);
+  color: var(--color-danger, #ef4444);
+  animation: shake 0.4s ease;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  15%, 45%, 75% { transform: translateX(-5px); }
+  30%, 60% { transform: translateX(5px); }
+}
+
+.scramble-actions {
+  display: flex;
+  gap: var(--space-md, 14px);
+  justify-content: center;
+}
+
+/* --------------------------------------------------------------------------
+   7. SPEED QUIZ GAME
+   -------------------------------------------------------------------------- */
+.speed-question {
+  text-align: center;
+  padding: var(--space-xl, 36px) var(--space-lg, 24px);
+}
+
+.speed-word {
+  font-size: var(--font-size-hero, 2.65rem);
+  font-weight: var(--font-weight-extrabold, 800);
+  color: var(--color-primary, #4f46e5);
+  margin-bottom: var(--space-2xl, 36px);
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.speed-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-md, 14px);
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.speed-option {
+  padding: var(--space-lg, 18px);
+  border: 2px solid var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-lg, 12px);
+  font-size: var(--font-size-base, 1rem);
+  cursor: pointer;
+  transition:
+    transform var(--transition-fast, 150ms ease),
+    border-color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease);
+  background-color: var(--bg-card, #ffffff);
+  color: var(--text-primary, #111827);
+  font-family: inherit;
+  text-align: left;
+}
+
+.speed-option:hover:not(:disabled) {
+  border-color: var(--color-primary, #4f46e5);
+  background-color: var(--color-primary-lighter, #eef2ff);
+}
+
+.speed-option.is-correct {
+  border-color: var(--color-success, #10b981);
+  background-color: var(--color-success-lighter, #d1fae5);
+}
+
+.speed-option.is-wrong {
+  border-color: var(--color-danger, #ef4444);
+  background-color: var(--color-danger-lighter, #fee2e2);
+}
+
+.speed-option:disabled {
+  cursor: default;
+}
+
+/* --------------------------------------------------------------------------
+   8. DAILY CHALLENGE
+   -------------------------------------------------------------------------- */
+.challenge-intro {
+  text-align: center;
+  padding: var(--space-2xl, 40px) var(--space-lg, 24px);
+}
+
+.challenge-intro h2 {
+  font-size: var(--font-size-hero, 2rem);
+  font-weight: var(--font-weight-bold, 700);
+  margin-bottom: var(--space-md, 16px);
+  color: var(--text-primary, #111827);
+}
+
+.challenge-intro p {
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--font-size-base, 1.05rem);
+  line-height: var(--line-height-relaxed, 1.65);
+  max-width: 520px;
+  margin: 0 auto var(--space-xl, 28px);
+}
+
+.challenge-best {
+  display: inline-block;
+  padding: var(--space-md, 13px) var(--space-lg, 22px);
+  background-color: var(--color-warning-lighter, #fef3c7);
+  border-radius: var(--border-radius-lg, 12px);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-warning-dark, #92400e);
+  margin-bottom: var(--space-xl, 28px);
+}
+
+/* Challenge rules grid */
+.challenge-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--space-md, 18px);
+  margin-bottom: var(--space-xl, 28px);
+}
+
+.rule-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md, 14px);
+  padding: var(--space-lg, 18px);
+  background-color: var(--bg-card, #ffffff);
+  border-radius: var(--border-radius-lg, 12px);
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.04));
+  border: 1px solid var(--border-color, #e5e7eb);
+}
+
+.rule-icon {
+  font-size: var(--font-size-xl, 1.55rem);
+  flex-shrink: 0;
+}
+
+.rule-text {
+  font-size: var(--font-size-sm, 0.92rem);
+  color: var(--text-primary, #111827);
+  line-height: var(--line-height-relaxed, 1.55);
+}
+
+/* Active challenge state */
+.challenge-active {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.challenge-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-md, 14px);
+  font-weight: var(--font-weight-semibold, 600);
+  font-size: var(--font-size-base, 1.1rem);
+  color: var(--text-primary, #111827);
+}
+
+.challenge-timer {
+  color: var(--color-danger, #ef4444);
+  font-weight: var(--font-weight-bold, 700);
+  font-variant-numeric: tabular-nums;
+}
+
+.challenge-question-area {
+  background-color: var(--bg-card, #ffffff);
+  padding: var(--space-xl, 36px);
+  border-radius: var(--border-radius-lg, 12px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.04));
+  border: 1px solid var(--border-color, #e5e7eb);
+  margin-top: var(--space-md, 18px);
+}
+
+/* Challenge result */
+.challenge-result {
+  text-align: center;
+  padding: var(--space-2xl, 48px) var(--space-xl, 40px);
+  background-color: var(--bg-card, #ffffff);
+  border-radius: var(--border-radius-lg, 12px);
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.04));
+}
+
+.challenge-result h2 {
+  font-size: var(--font-size-hero, 1.9rem);
+  font-weight: var(--font-weight-bold, 700);
+  margin-bottom: var(--space-sm, 12px);
+  color: var(--text-primary, #111827);
+}
+
+.challenge-result p {
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--font-size-lg, 1.1rem);
+  margin-bottom: var(--space-xl, 28px);
+}
+
+/* Generic game result */
+.game-result {
+  text-align: center;
+  padding: var(--space-2xl, 36px) var(--space-xl, 32px);
+  background-color: var(--bg-card, #ffffff);
+  border-radius: var(--border-radius-lg, 12px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.04));
+  border: 1px solid var(--border-color, #e5e7eb);
+  margin-top: var(--space-xl, 28px);
+}
+
+.game-result h2 {
+  font-size: var(--font-size-hero, 1.85rem);
+  font-weight: var(--font-weight-bold, 700);
+  margin-bottom: var(--space-sm, 12px);
+  color: var(--text-primary, #111827);
+}
+
+.game-result p {
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--font-size-lg, 1.08rem);
+}
+
+/* --------------------------------------------------------------------------
+   9. LEVEL TEST SECTION
+   -------------------------------------------------------------------------- */
+.test-info-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--space-lg, 22px);
+  margin-bottom: var(--space-2xl, 36px);
+}
+
+.test-info-card {
+  background-color: var(--bg-card, #ffffff);
+  padding: var(--space-lg, 26px);
+  border-radius: var(--border-radius-lg, 12px);
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.04));
+  border: 1px solid var(--border-color, #e5e7eb);
+  text-align: center;
+  transition:
+    transform var(--transition-normal, 250ms ease),
+    box-shadow var(--transition-normal, 250ms ease);
+}
+
+.test-info-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md, 0 6px 12px rgba(0, 0, 0, 0.08));
+}
+
+.test-info-icon {
+  font-size: var(--font-size-hero, 2.2rem);
+  margin-bottom: var(--space-sm, 10px);
+  display: block;
+}
+
+.test-info-card h3 {
+  font-size: var(--font-size-base, 1.05rem);
+  font-weight: var(--font-weight-semibold, 600);
+  margin-bottom: var(--space-xs, 6px);
+  color: var(--text-primary, #111827);
+}
+
+.test-info-card p {
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--font-size-sm, 0.87rem);
+  line-height: var(--line-height-relaxed, 1.55);
+}
+
+/* Test active state */
+.test-active {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.test-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-md, 14px);
+}
+
+.test-section-label {
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-primary, #4f46e5);
+}
+
+.test-progress-text {
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--font-size-sm, 0.9rem);
+}
+
+.test-question-area {
+  background-color: var(--bg-card, #ffffff);
+  padding: var(--space-xl, 36px);
+  border-radius: var(--border-radius-lg, 12px);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.04));
+  border: 1px solid var(--border-color, #e5e7eb);
+  margin-top: var(--space-md, 18px);
+  margin-bottom: var(--space-lg, 22px);
+}
+
+/* Test result */
+.test-result {
+  text-align: center;
+  padding: var(--space-2xl, 48px) var(--space-xl, 40px);
+  background-color: var(--bg-card, #ffffff);
+  border-radius: var(--border-radius-lg, 12px);
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.04));
+}
+
+.test-level-badge {
+  display: inline-block;
+  padding: var(--space-lg, 18px) var(--space-2xl, 44px);
+  background: linear-gradient(135deg, var(--color-primary, #4f46e5), var(--color-primary-light, #818cf8));
+  color: var(--text-inverse, #ffffff);
+  border-radius: var(--border-radius-xl, 24px);
+  font-size: var(--font-size-hero, 2.1rem);
+  font-weight: var(--font-weight-extrabold, 800);
+  margin-bottom: var(--space-xl, 24px);
+}
+
+.test-result h2 {
+  font-size: var(--font-size-lg, 1.55rem);
+  font-weight: var(--font-weight-bold, 700);
+  margin-bottom: var(--space-xl, 28px);
+  color: var(--text-primary, #111827);
+}
+
+.test-scores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-md, 18px);
+  margin-bottom: var(--space-xl, 28px);
+}
+
+.test-score-item {
+  padding: var(--space-lg, 18px);
+  background-color: var(--bg-secondary, #f9fafb);
+  border-radius: var(--border-radius-lg, 12px);
+}
+
+.test-score-item h4 {
+  font-size: var(--font-size-sm, 0.87rem);
+  color: var(--text-secondary, #6b7280);
+  margin-bottom: var(--space-xs, 6px);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+.test-score-value {
+  font-size: var(--font-size-xl, 1.5rem);
+  font-weight: var(--font-weight-extrabold, 800);
+  color: var(--color-primary, #4f46e5);
+}
+
+.test-recommendation {
+  padding: var(--space-lg, 20px);
+  background-color: var(--color-info-lighter, #dbeafe);
+  border-radius: var(--border-radius-lg, 12px);
+  text-align: left;
+  margin-bottom: var(--space-xl, 28px);
+  line-height: var(--line-height-relaxed, 1.75);
+  font-size: var(--font-size-base, 0.95rem);
+  color: var(--color-info-dark, #1e40af);
+}
+
+/* Test previous result badge */
+.test-previous {
+  padding: var(--space-sm, 11px) var(--space-lg, 18px);
+  background-color: var(--color-primary-lighter, #eef2ff);
+  border-radius: var(--border-radius-lg, 12px);
+  display: inline-block;
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-primary-dark, #3730a3);
+  margin-bottom: var(--space-md, 16px);
+}
+
+/* --------------------------------------------------------------------------
+   10. RESPONSIVE
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  .game-tabs {
+    gap: var(--space-xs, 6px);
+  }
+
+  .game-tab {
+    padding: var(--space-sm, 10px) var(--space-md, 16px);
+    font-size: var(--font-size-sm, 0.88rem);
+  }
+
+  .match-board {
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-sm, 10px);
+    max-width: 100%;
+  }
+
+  .match-card-front,
+  .match-card-back {
+    font-size: var(--font-size-xs, 0.76rem);
+    padding: var(--space-xs, 4px);
+  }
+
+  .scramble-letter {
+    width: 40px;
+    height: 40px;
+    font-size: var(--font-size-base, 1.05rem);
+  }
+
+  .answer-slot {
+    width: 36px;
+    height: 42px;
+    font-size: var(--font-size-base, 1.05rem);
+  }
+
+  .speed-word {
+    font-size: var(--font-size-xl, 1.85rem);
+  }
+
+  .speed-options {
+    grid-template-columns: 1fr;
+    max-width: 100%;
+  }
+
+  .challenge-rules {
+    grid-template-columns: 1fr;
+  }
+
+  .test-info-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .challenge-question-area,
+  .test-question-area,
+  .grammar-question {
+    padding: var(--space-lg, 24px);
+  }
+}
+
+@media (max-width: 480px) {
+  .match-board {
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-xs, 8px);
+  }
+
+  .scramble-letter {
+    width: 36px;
+    height: 36px;
+    font-size: var(--font-size-sm, 0.95rem);
+  }
+
+  .game-info {
+    gap: var(--space-md, 16px);
+    font-size: var(--font-size-sm, 0.9rem);
+  }
+}

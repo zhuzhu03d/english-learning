@@ -1,0 +1,432 @@
+/* ==========================================================================
+   CSS Custom Properties (Variables) - English Learning App
+   Version: 1.0.0
+   Description: Central design token system for the entire application.
+                All colors, spacing, typography, shadows, transitions, and
+                layout values are defined here as CSS custom properties.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. ROOT VARIABLES - Light Theme (Default)
+   -------------------------------------------------------------------------- */
+:root {
+  /* -------------------------------------------------------------------------
+     1.1 Color Palette - Primary & Semantic Colors
+     ------------------------------------------------------------------------- */
+
+  /* Primary Brand Color - Indigo */
+  --color-primary: #4f46e5;
+  --color-primary-hover: #4338ca;
+  --color-primary-active: #3730a3;
+  --color-primary-light: #e0e7ff;
+  --color-primary-lighter: #eef2ff;
+  --color-primary-dark: #3730a3;
+
+  /* Secondary Brand Color - Violet */
+  --color-secondary: #7c3aed;
+  --color-secondary-hover: #6d28d9;
+  --color-secondary-active: #5b21b6;
+  --color-secondary-light: #ede9fe;
+  --color-secondary-lighter: #f5f3ff;
+  --color-secondary-dark: #5b21b6;
+
+  /* Accent / Tertiary */
+  --color-accent: #06b6d4;
+  --color-accent-hover: #0891b2;
+  --color-accent-light: #cffafe;
+
+  /* -------------------------------------------------------------------------
+     1.2 Semantic Status Colors
+     ------------------------------------------------------------------------- */
+  --color-success: #10b981;
+  --color-success-hover: #059669;
+  --color-success-active: #047857;
+  --color-success-light: #d1fae5;
+  --color-success-lighter: #ecfdf5;
+  --color-success-dark: #065f46;
+
+  --color-warning: #f59e0b;
+  --color-warning-hover: #d97706;
+  --color-warning-active: #b45309;
+  --color-warning-light: #fef3c7;
+  --color-warning-lighter: #fffbeb;
+  --color-warning-dark: #92400e;
+
+  --color-danger: #ef4444;
+  --color-danger-hover: #dc2626;
+  --color-danger-active: #b91c1c;
+  --color-danger-light: #fee2e2;
+  --color-danger-lighter: #fef2f2;
+  --color-danger-dark: #991b1b;
+
+  --color-info: #3b82f6;
+  --color-info-hover: #2563eb;
+  --color-info-active: #1d4ed8;
+  --color-info-light: #dbeafe;
+  --color-info-lighter: #eff6ff;
+  --color-info-dark: #1e40af;
+
+  /* -------------------------------------------------------------------------
+     1.3 Neutral / Grayscale Colors
+     ------------------------------------------------------------------------- */
+  --color-gray-50: #f9fafb;
+  --color-gray-100: #f3f4f6;
+  --color-gray-200: #e5e7eb;
+  --color-gray-300: #d1d5db;
+  --color-gray-400: #9ca3af;
+  --color-gray-500: #6b7280;
+  --color-gray-600: #4b5563;
+  --color-gray-700: #374151;
+  --color-gray-800: #1f2937;
+  --color-gray-900: #111827;
+  --color-gray-950: #030712;
+
+  /* -------------------------------------------------------------------------
+     1.4 Background Colors
+     ------------------------------------------------------------------------- */
+  --bg-primary: #ffffff;
+  --bg-secondary: #f9fafb;
+  --bg-tertiary: #f3f4f6;
+  --bg-quaternary: #e5e7eb;
+  --bg-card: #ffffff;
+  --bg-card-hover: #fafafa;
+  --bg-overlay: rgba(0, 0, 0, 0.5);
+  --bg-overlay-light: rgba(0, 0, 0, 0.15);
+  --bg-glass: rgba(255, 255, 255, 0.8);
+  --bg-glass-blur: blur(12px);
+
+  /* -------------------------------------------------------------------------
+     1.5 Text Colors
+     ------------------------------------------------------------------------- */
+  --text-primary: #111827;
+  --text-secondary: #6b7280;
+  --text-tertiary: #9ca3af;
+  --text-quaternary: #d1d5db;
+  --text-inverse: #ffffff;
+  --text-link: #4f46e5;
+  --text-link-hover: #4338ca;
+  --text-on-primary: #ffffff;
+  --text-on-secondary: #ffffff;
+  --text-on-success: #ffffff;
+  --text-on-warning: #ffffff;
+  --text-on-danger: #ffffff;
+  --text-on-info: #ffffff;
+  --text-disabled: #d1d5db;
+
+  /* -------------------------------------------------------------------------
+     1.6 Border Colors
+     ------------------------------------------------------------------------- */
+  --border-color: #e5e7eb;
+  --border-color-light: #f3f4f6;
+  --border-color-dark: #d1d5db;
+  --border-color-focus: #4f46e5;
+  --border-color-error: #ef4444;
+  --border-color-success: #10b981;
+  --border-color-warning: #f59e0b;
+
+  /* -------------------------------------------------------------------------
+     1.7 Border Radius
+     ------------------------------------------------------------------------- */
+  --border-radius-none: 0px;
+  --border-radius-sm: 4px;
+  --border-radius: 8px;
+  --border-radius-md: 8px;
+  --border-radius-lg: 12px;
+  --border-radius-xl: 16px;
+  --border-radius-2xl: 20px;
+  --border-radius-3xl: 24px;
+  --border-radius-full: 9999px;
+
+  /* -------------------------------------------------------------------------
+     1.8 Spacing Scale
+     ------------------------------------------------------------------------- */
+  --space-0: 0px;
+  --space-px: 1px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 64px;
+  --space-4xl: 80px;
+  --space-5xl: 96px;
+  --space-6xl: 128px;
+
+  /* -------------------------------------------------------------------------
+     1.9 Typography System
+     ------------------------------------------------------------------------- */
+  /* Font Families */
+  --font-family-base: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans',
+    'Helvetica Neue', sans-serif;
+  --font-family-heading: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    sans-serif;
+  --font-family-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code',
+    'Source Code Pro', Consolas, monospace;
+  --font-family-display: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Font Sizes - Fluid Typography Scale */
+  --font-size-xs: 0.75rem;      /* 12px */
+  --font-size-sm: 0.875rem;     /* 14px */
+  --font-size-base: 1rem;       /* 16px */
+  --font-size-md: 1.0625rem;    /* 17px */
+  --font-size-lg: 1.125rem;     /* 18px */
+  --font-size-xl: 1.25rem;      /* 20px */
+  --font-size-2xl: 1.5rem;      /* 24px */
+  --font-size-3xl: 1.875rem;    /* 30px */
+  --font-size-4xl: 2.25rem;     /* 36px */
+  --font-size-5xl: 3rem;        /* 48px */
+  --font-size-6xl: 3.75rem;     /* 60px */
+
+  /* Font Weights */
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+  --font-weight-black: 900;
+
+  /* Line Heights */
+  --line-height-none: 1;
+  --line-height-tight: 1.25;
+  --line-height-snug: 1.375;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.625;
+  --line-height-loose: 2;
+
+  /* Letter Spacing */
+  --letter-spacing-tighter: -0.05em;
+  --letter-spacing-tight: -0.025em;
+  --letter-spacing-normal: 0em;
+  --letter-spacing-wide: 0.025em;
+  --letter-spacing-wider: 0.05em;
+  --letter-spacing-widest: 0.1em;
+
+  /* Paragraph spacing */
+  --paragraph-spacing: 1.5em;
+
+  /* -------------------------------------------------------------------------
+     1.10 Shadow System
+     ------------------------------------------------------------------------- */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.07), 0 2px 4px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+  --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.1), 0 10px 10px rgba(0, 0, 0, 0.04);
+  --shadow-2xl: 0 25px 50px rgba(0, 0, 0, 0.15), 0 12px 24px rgba(0, 0, 0, 0.08);
+  --shadow-inner: inset 0 2px 4px rgba(0, 0, 0, 0.06);
+  --shadow-none: none;
+
+  /* Colored Shadows */
+  --shadow-primary: 0 4px 14px rgba(79, 70, 229, 0.35);
+  --shadow-success: 0 4px 14px rgba(16, 185, 129, 0.35);
+  --shadow-warning: 0 4px 14px rgba(245, 158, 11, 0.35);
+  --shadow-danger: 0 4px 14px rgba(239, 68, 68, 0.35);
+  --shadow-info: 0 4px 14px rgba(59, 130, 246, 0.35);
+
+  /* Focus Ring */
+  --focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.3);
+  --focus-ring-offset: 2px;
+
+  /* -------------------------------------------------------------------------
+     1.11 Transition System
+     ------------------------------------------------------------------------- */
+  --transition-fast: 150ms ease;
+  --transition-faster: 100ms ease;
+  --transition-normal: 250ms ease;
+  --transition-slow: 350ms ease;
+  --transition-slower: 500ms ease;
+  --transition-spring: 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  --transition-bounce: 600ms cubic-bezier(0.68, -0.55, 0.265, 1.55);
+
+  /* Property-specific transitions */
+  --transition-colors: color 200ms ease, background-color 200ms ease,
+    border-color 200ms ease;
+  --transition-opacity: opacity 200ms ease;
+  --transition-shadow: box-shadow 250ms ease;
+  --transition-transform: transform 250ms ease;
+  --transition-all: all 250ms ease;
+
+  /* -------------------------------------------------------------------------
+     1.12 Z-Index Scale
+     ------------------------------------------------------------------------- */
+  --z-below: -1;
+  --z-base: 0;
+  --z-above: 1;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-fixed: 300;
+  --z-modal-backdrop: 350;
+  --z-modal: 400;
+  --z-popover: 450;
+  --z-tooltip: 500;
+  --z-toast: 600;
+  --z-notification: 650;
+  --z-maximum: 9999;
+
+  /* -------------------------------------------------------------------------
+     1.13 Layout Dimensions
+     ------------------------------------------------------------------------- */
+  /* Sidebar */
+  --sidebar-width: 260px;
+  --sidebar-collapsed-width: 64px;
+  --sidebar-min-width: 220px;
+  --sidebar-max-width: 320px;
+
+  /* Header */
+  --header-height: 60px;
+  --header-height-sm: 52px;
+  --header-height-lg: 72px;
+
+  /* Content */
+  --max-content-width: 1200px;
+  --max-content-width-narrow: 800px;
+  --max-content-width-wide: 1400px;
+  --min-content-width: 320px;
+
+  /* Footer */
+  --footer-height: auto;
+  --footer-min-height: 60px;
+
+  /* -------------------------------------------------------------------------
+     1.14 Responsive Breakpoints (CSS custom properties for reference)
+         These are used in media queries via standard pixel values.
+         Kept here as documentation and for JS access.
+     ------------------------------------------------------------------------- */
+  --bp-xs: 480px;
+  --bp-sm: 640px;
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1280px;
+  --bp-2xl: 1536px;
+
+  /* -------------------------------------------------------------------------
+     1.15 Component-Specific Variables
+     ------------------------------------------------------------------------- */
+
+  /* Button */
+  --btn-height-sm: 32px;
+  --btn-height: 40px;
+  --btn-height-lg: 48px;
+  --btn-height-xl: 56px;
+  --btn-padding-x: 16px;
+  --btn-padding-y: 8px;
+  --btn-font-size: var(--font-size-base);
+  --btn-border-radius: var(--border-radius);
+
+  /* Input */
+  --input-height-sm: 32px;
+  --input-height: 42px;
+  --input-height-lg: 50px;
+  --input-padding-x: 14px;
+  --input-padding-y: 8px;
+  --input-border-radius: var(--border-radius);
+  --input-border-width: 1px;
+
+  /* Card */
+  --card-padding: var(--space-lg);
+  --card-border-radius: var(--border-radius-lg);
+  --card-shadow: var(--shadow-md);
+
+  /* Table */
+  --table-cell-padding: var(--space-md);
+  --table-header-bg: var(--bg-tertiary);
+  --table-row-hover-bg: var(--bg-secondary);
+
+  /* Modal */
+  --modal-padding: var(--space-xl);
+  --modal-border-radius: var(--border-radius-xl);
+  --modal-backdrop-color: rgba(0, 0, 0, 0.5);
+
+  /* Toast/Notification */
+  --toast-width: 380px;
+  --toast-padding: var(--space-md);
+  --toast-border-radius: var(--border-radius-lg);
+
+  /* Badge */
+  --badge-font-size: var(--font-size-xs);
+  --badge-padding-x: var(--space-sm);
+  --badge-padding-y: 2px;
+  --badge-border-radius: var(--border-radius-full);
+
+  /* Avatar */
+  --avatar-size-xs: 24px;
+  --avatar-size-sm: 32px;
+  --avatar-size-md: 40px;
+  --avatar-size-lg: 56px;
+  --avatar-size-xl: 80px;
+
+  /* Tooltip */
+  --tooltip-padding: var(--space-xs) var(--space-sm);
+  --tooltip-font-size: var(--font-size-sm);
+  --tooltip-border-radius: var(--border-radius-sm);
+  --tooltip-arrow-size: 6px;
+
+  /* -------------------------------------------------------------------------
+     1.16 Animation Variables
+     ------------------------------------------------------------------------- */
+  --animation-duration-fast: 150ms;
+  --animation-duration-normal: 300ms;
+  --animation-duration-slow: 500ms;
+  --animation-easing-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --animation-easing-in: cubic-bezier(0.4, 0, 1, 1);
+  --animation-easing-out: cubic-bezier(0, 0, 0.2, 1);
+  --animation-easing-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  --animation-easing-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* -------------------------------------------------------------------------
+     1.17 Accessibility
+     ------------------------------------------------------------------------- */
+  --focus-visible-outline: 2px solid var(--color-primary);
+  --focus-visible-outline-offset: 2px;
+  --reduced-motion: no-preference;
+  --prefers-high-contrast: no-preference;
+
+  /* -------------------------------------------------------------------------
+     1.18 Scrollbar
+     ------------------------------------------------------------------------- */
+  --scrollbar-width: thin;
+  --scrollbar-track-color: transparent;
+  --scrollbar-thumb-color: var(--color-gray-300);
+  --scrollbar-thumb-hover-color: var(--color-gray-400);
+}
+
+/* --------------------------------------------------------------------------
+   2. REDUCED MOTION PREFERENCE
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --reduced-motion: reduce;
+    --transition-fast: 0ms;
+    --transition-faster: 0ms;
+    --transition-normal: 0ms;
+    --transition-slow: 0ms;
+    --transition-slower: 0ms;
+    --transition-spring: 0ms;
+    --transition-bounce: 0ms;
+    --transition-all: 0ms;
+    --transition-colors: 0ms;
+    --transition-opacity: 0ms;
+    --transition-shadow: 0ms;
+    --transition-transform: 0ms;
+    --animation-duration-fast: 0ms;
+    --animation-duration-normal: 0ms;
+    --animation-duration-slow: 0ms;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. HIGH CONTRAST PREFERENCE
+   -------------------------------------------------------------------------- */
+@media (prefers-contrast: high) {
+  :root {
+    --prefers-high-contrast: high;
+    --border-color: var(--color-gray-600);
+    --border-color-dark: var(--color-gray-700);
+    --text-secondary: var(--color-gray-700);
+    --text-tertiary: var(--color-gray-600);
+  }
+}

@@ -1,0 +1,187 @@
+var SocialFeedTemplate = '<div class="page social-feed-page" role="main" aria-label="Social Feed Page">' +
+'  <div class="social-container" data-placeholder="social-container">' +
+'    <!-- Page Header -->' +
+'    <header class="social-header" data-placeholder="social-header">' +
+'      <h1 class="page-title" data-placeholder="page-title">Community Feed</h1>' +
+'      <div class="header-actions" data-placeholder="header-actions">' +
+'        <button type="button" class="btn btn-primary btn-sm" data-action="new-post" aria-label="Create new post" data-placeholder="new-post-btn">' +
+'          <span aria-hidden="true">&#43;</span> Post' +
+'        </button>' +
+'        <button type="button" class="btn btn-icon btn-sm" data-action="feed-settings" aria-label="Feed settings" data-placeholder="settings-btn">' +
+'          <span aria-hidden="true">&#9881;</span>' +
+'        </button>' +
+'      </div>' +
+'    </header>' +
+'' +
+'    <!-- Feed Tabs -->' +
+'    <nav class="feed-tabs" role="tablist" aria-label="Feed categories" data-placeholder="feed-tabs">' +
+'      <button type="button" role="tab" class="feed-tab active" data-feed="all" aria-selected="true" data-placeholder="tab-all">All</button>' +
+'      <button type="button" role="tab" class="feed-tab" data-feed="following" aria-selected="false" data-placeholder="tab-following">Following</button>' +
+'      <button type="button" role="tab" class="feed-tab" data-feed="achievements" aria-selected="false" data-placeholder="tab-achievements">Achievements</button>' +
+'      <button type="button" role="tab" class="feed-tab" data-feed="questions" aria-selected="false" data-placeholder="tab-questions">Questions</button>' +
+'      <button type="button" role="tab" class="feed-tab" data-feed="tips" aria-selected="false" data-placeholder="tab-tips">Tips</button>' +
+'    '</nav>' +
+'' +
+'    <!-- Main Layout: Feed + Sidebar -->' +
+'    <div class="feed-layout" data-placeholder="feed-layout">' +
+'' +
+'      <!-- Main Feed Column -->' +
+'      <main class="feed-main" data-placeholder="feed-main">' +
+'' +
+'        <!-- Compose Post Area -->' +
+'        <section class="compose-area" data-placeholder="compose-area">' +
+'          <div class="compose-avatar" id="composeAvatar" data-placeholder="compose-avatar"></div>' +
+'          <form class="compose-form" id="composeForm" novalidate data-placeholder="compose-form">' +
+'            <textarea id="composeText" name="text" class="compose-textarea" placeholder="Share your learning progress, ask a question, or post a tip..." rows="3" data-placeholder="compose-textarea"></textarea>' +
+'            <div class="compose-toolbar" data-placeholder="compose-toolbar">' +
+'              <div class="compose-options" data-placeholder="compose-options">' +
+'                '<button type="button" class="compose-option-btn" data-action="add-image" title="Add image" data-placeholder="add-img-btn"><span aria-hidden="true">&#128247;</span></button>' +
+'                '<button type="button" class="compose-option-btn" data-action="add-word" title="Share a word" data-placeholder="add-word-btn"><span aria-hidden="true">&#128218;</span></button>' +
+'                '<button type="button" class="compose-option-btn" data-action="add-achievement" title="Share achievement" data-placeholder="add-achieve-btn"><span aria-hidden="true">&#127942;</span></button>' +
+'                '<select id="postCategory" class="post-category-select" data-placeholder="category-select">' +
+'                  "<option value=\"general\">General</option>" +
+'                  "<option value=\"progress\">Progress Update</option>" +
+'                  "<option value=\"question\">Question</option>" +
+'                  "<option value=\"tip\">Learning Tip</option>" +
+'                  "<option value=\"motivation\">Motivation</option>" +
+'                '</select>' +
+'              '</div>' +
+'              '<div class="compose-actions" data-placeholder="compose-actions">' +
+'                '<span class="char-count" data-placeholder="char-count"><span id="composeCharCount">0</span> / 500</span>' +
+'                '<button type="button" class="btn btn-outline btn-sm" data-action="cancel-compose" data-placeholder="cancel-compose-btn">Cancel</button>' +
+'                '<button type="button" class="btn btn-primary btn-sm" data-action="submit-post" disabled data-placeholder="submit-post-btn">Post</button>' +
+'              '</div>' +
+'            '</div>' +
+'          '</form>' +
+'        '</section>' +
+'' +
+'        <!-- Feed Posts List -->' +
+'        <div class="feed-posts" id="feedPosts" data-placeholder="feed-posts" role="feed" aria-label="Community posts">' +
+'          <!-- Post Template -->' +
+'          <article class="feed-post post-template hidden" data-post-id="" data-placeholder="post-template">' +
+'            <div class="post-header" data-placeholder="post-header">' +
+'              '<a href="#/profile/" class="post-author-link" data-author-id="" data-placeholder="author-link">' +
+'                '<span class="post-avatar" data-placeholder="post-avatar"></span>' +
+'                '<div class="post-author-info" data-placeholder="author-info">' +
+'                  '<span class="post-author-name" data-placeholder="author-name"></span>' +
+'                  '<div class="post-meta" data-placeholder="post-meta">' +
+'                    '<span class="post-time" data-placeholder="post-time"></span>' +
+'                    '<span class="post-category-badge badge" data-placeholder="post-category"></span>' +
+'                  '</div>' +
+'                '</div>' +
+'              '</a>' +
+'              '<button type="button" class="btn btn-icon btn-xs post-menu-btn" data-action="post-menu" aria-label="Post options" data-placeholder="post-menu-btn"><span aria-hidden="true">&#8942;</span></button>' +
+'            '</div>' +
+'' +
+'            '<div class="post-body" data-placeholder="post-body">' +
+'              '<p class="post-text" data-placeholder="post-text"></p>' +
+'              '<div class="post-media hidden" data-placeholder="post-media"></div>' +
+'              '<div class="post-word-card hidden" data-placeholder="post-word-card">' +
+'                '<span class="pwc-word" lang="en" data-placeholder="pwc-word"></span>' +
+'                '<span class="pwc-meaning" lang="zh-CN" data-placeholder="pwc-meaning"></span>' +
+'              '</div>' +
+'              '<div class="post-achievement-card hidden" data-placeholder="post-achievement-card">' +
+'                '<span class="pac-icon" aria-hidden="true" data-placeholder="pac-icon"></span>' +
+'                '<span class="pac-name" data-placeholder="pac-name"></span>' +
+'              '</div>' +
+'            '</div>' +
+'' +
+'            '<div class="post-footer" data-placeholder="post-footer">' +
+'              '<div class="post-stats" data-placeholder="post-stats">' +
+'                '<button type="button" class="post-stat-btn like-btn" data-action="like-post" data-placeholder="like-btn">' +
+'                  '<span class="stat-icon" aria-hidden="true" data-placeholder="like-icon">&#10084;</span>' +
+'                  '<span class="stat-count" data-placeholder="like-count">0</span>' +
+'                '</button>' +
+'                '<button type="button" class="post-stat-btn comment-btn" data-action="toggle-comments" data-placeholder="comment-btn">' +
+'                  '<span class="stat-icon" aria-hidden="true" data-placeholder="comment-icon">&#128172;</span>' +
+'                  '<span class="stat-count" data-placeholder="comment-count">0</span>' +
+'                '</button>' +
+'                '<button type="button" class="post-stat-btn share-btn" data-action="share-post" data-placeholder="share-btn">' +
+'                  '<span class="stat-icon" aria-hidden="true" data-placeholder="share-icon">&#8618;</span>' +
+'                  '<span class="stat-count" data-placeholder="share-count"></span>' +
+'                '</button>' +
+'              '</div>' +
+'            '</div>' +
+'' +
+'            <!-- Comments Section (Expandable) -->' +
+'            '<section class="post-comments hidden" data-placeholder="post-comments" aria-label="Comments">' +
+'              '<ul class="comments-list" data-placeholder="comments-list">' +
+'                '<li class="comment-item comment-template hidden" data-comment-id="" data-placeholder="comment-template">' +
+'                  '<span class="comment-avatar" data-placeholder="cmt-avatar"></span>' +
+'                  '<div class="comment-body" data-placeholder="cmt-body">' +
+'                    '<span class="comment-author" data-placeholder="cmt-author"></span>' +
+'                    '<p class="comment-text" data-placeholder="cmt-text"></p>' +
+'                    '<div class="comment-meta" data-placeholder="cmt-meta">' +
+'                      '<span class="comment-time" data-placeholder="cmt-time"></span>' +
+'                      '<button type="button" class="comment-like-btn" data-action="like-comment" data-placeholder="cmt-like-btn"><span aria-hidden="true">&#10084;</span><span data-placeholder="cmt-like-count">0</span></button>' +
+'                      '<button type="button" class="comment-reply-btn" data-action="reply-comment" data-placeholder="cmt-reply-btn">Reply</button>' +
+'                    '</div>' +
+'                  '</div>' +
+'                '</li>' +
+'              '</ul>' +
+'              '<form class="comment-form" novalidate data-placeholder="comment-form">' +
+'                '<input type="text" class="comment-input" placeholder="Write a comment..." autocomplete="off" data-placeholder="comment-input" />' +
+'                '<button type="button" class="btn btn-primary btn-sm" data-action="submit-comment" data-placeholder="submit-cmt-btn">Send</button>' +
+'              '</form>' +
+'            '</section>' +
+'          '</article>' +
+'' +
+'          <!-- Empty State -->' +
+'          '<div class="feed-empty" data-placeholder="feed-empty">' +
+'            '<span class="empty-icon" aria-hidden="true" data-placeholder="empty-icon">&#128172;</span>' +
+'            '<p class="empty-title" data-placeholder="empty-title">No Posts Yet</p>' +
+'            '<p class="empty-desc" data-placeholder="empty-desc">Be the first to share something with the community!</p>' +
+'          '</div>' +
+'' +
+'          <!-- Load More -->' +
+'          '<div class="feed-load-more" data-placeholder="load-more">' +
+'            '<button type="button" class="btn btn-outline btn-block" data-action="load-more-posts" data-placeholder="load-more-btn">Load More Posts</button>' +
+'          '</div>' +
+'        '</div>' +
+'      </main>' +
+'' +
+'      <!-- Sidebar -->' +
+'      <aside class="feed-sidebar" data-placeholder="feed-sidebar" role="complementary" aria-label="Feed sidebar">' +
+'        <!-- Trending Topics -->' +
+'        '<section class="sidebar-section trending-section" data-placeholder="trending-section">' +
+'          '<h3 class="sidebar-title" data-placeholder="trending-title">Trending Topics</h3>' +
+'          '<ul class="trending-list" data-placeholder="trending-list">' +
+'            '<li class="trending-item template hidden" data-placeholder="trending-template">' +
+'              '<a href="#" class="trending-link" data-topic="" data-placeholder="trending-link"><span class="trending-hashtag" data-placeholder="hashtag"></span><span class="trending-count" data-placeholder="trend-count">0 posts</span></a>' +
+'            '</li>' +
+'          '</ul>' +
+'        '</section>' +
+'' +
+'        <!-- Suggested Users -->' +
+'        '<section class="sidebar-section suggested-section" data-placeholder="suggested-section">' +
+'          '<h3 class="sidebar-title" data-placeholder="suggested-title">People to Follow</h3>' +
+'          '<ul class="suggested-users-list" data-placeholder="suggested-list">' +
+'            '<li class="suggested-user user-template hidden" data-user-id="" data-placeholder="user-template">' +
+'              '<span class="su-avatar" data-placeholder="su-avatar"></span>' +
+'              '<div class="su-info" data-placeholder="su-info">' +
+'                '<span class="su-name" data-placeholder="su-name"></span>' +
+'                '<span class="su-level badge" data-placeholder="su-level"></span>' +
+'              '</div>' +
+'              '<button type="button" class="btn btn-sm btn-outline follow-btn" data-action="follow-user" data-placeholder="follow-btn">Follow</button>' +
+'            '</li>' +
+'          '</ul>' +
+'        '</section>' +
+'' +
+'        <!-- Active Groups Preview -->' +
+'        '<section class="sidebar-section groups-preview" data-placeholder="groups-preview">' +
+'          '<h3 class="sidebar-title" data-placeholder="groups-preview-title">Active Groups</h3>' +
+'          '<ul class="groups-mini-list" data-placeholder="groups-mini-list">' +
+'            '<li class="group-mini-item template hidden" data-group-id="" data-placeholder="group-mini-template">' +
+'              '<a href="#/groups/" class="group-mini-link" data-placeholder="group-mini-link">' +
+'                '<span class="group-mini-icon" aria-hidden="true" data-placeholder="group-icon">&#128101;</span>' +
+'                '<span class="group-mini-name" data-placeholder="group-name"></span>' +
+'                '<span class="group-mini-members" data-placeholder="group-members">0 members</span>' +
+'              '</a>' +
+'            '</li>' +
+'          '</ul>' +
+'          '<a href="#/groups" class="view-all-link" data-placeholder="view-all-groups">View All Groups &rarr;</a>' +
+'        '</section>' +
+'      '</aside>' +
+'    </div>' +
+'  </div>' +
+'</div>';

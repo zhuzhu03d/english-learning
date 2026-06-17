@@ -1,0 +1,476 @@
+/* ==========================================================================
+   Toast Components - English Learning App
+   Version: 1.0.0
+   Description: Toast notification system with success, warning, error, info,
+                and XP toast types. Includes positioning and animations.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. TOAST CONTAINER (Positioning wrapper)
+   -------------------------------------------------------------------------- */
+.toast-container {
+  position: fixed;
+  z-index: var(--z-toast, 1200);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm, 8px);
+  max-width: 400px;
+  width: calc(100% - var(--space-lg, 48px));
+  pointer-events: none;
+}
+
+/* Position variants */
+.toast-container--top-right {
+  top: var(--space-lg, 24px);
+  right: var(--space-lg, 24px);
+}
+
+.toast-container--top-left {
+  top: var(--space-lg, 24px);
+  left: var(--space-lg, 24px);
+}
+
+.toast-container--bottom-right {
+  bottom: var(--space-lg, 24px);
+  right: var(--space-lg, 24px);
+}
+
+.toast-container--bottom-left {
+  bottom: var(--space-lg, 24px);
+  left: var(--space-lg, 24px);
+}
+
+.toast-container--top-center {
+  top: var(--space-lg, 24px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.toast-container--bottom-center {
+  bottom: var(--space-lg, 24px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* Stack direction for different positions */
+.toast-container--top-right,
+.toast-container--top-left,
+.toast-container--top-center {
+  flex-direction: column-reverse;
+}
+
+/* --------------------------------------------------------------------------
+   2. BASE TOAST
+   -------------------------------------------------------------------------- */
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm, 12px);
+  padding: var(--space-md, 14px) var(--space-lg, 20px);
+  background-color: var(--text-primary, #111827);
+  color: var(--bg-primary, #ffffff);
+  border-radius: var(--border-radius-xl, 16px);
+  box-shadow: var(--shadow-xl, 0 20px 25px rgba(0, 0, 0, 0.08), 0 10px 10px rgba(0, 0, 0, 0.04));
+  font-size: var(--font-size-sm, 0.875rem);
+  font-weight: var(--font-weight-medium, 500);
+  line-height: var(--line-height-normal, 1.5);
+  position: relative;
+  overflow: hidden;
+  animation: toastSlideIn 0.35s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  transition:
+    opacity var(--transition-normal, 250ms ease),
+    transform var(--transition-normal, 250ms ease),
+    filter var(--transition-normal, 250ms ease);
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(100%) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+/* Exit animation */
+.toast.is-exiting {
+  animation: toastSlideOut 0.25s ease-in forwards;
+}
+
+@keyframes toastSlideOut {
+  from {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%) scale(0.95);
+  }
+}
+
+/* Slide in from left for left-positioned containers */
+.toast-container--top-left .toast,
+.toast-container--bottom-left .toast {
+  animation-name: toastSlideInLeft;
+}
+
+@keyframes toastSlideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-100%) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.toast-container--top-left .toast.is-exiting,
+.toast-container--bottom-left .toast.is-exiting {
+  animation-name: toastSlideOutLeft;
+}
+
+@keyframes toastSlideOutLeft {
+  from {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-100%) scale(0.95);
+  }
+}
+
+/* Slide up for bottom containers */
+.toast-container--bottom-right .toast,
+.toast-container--bottom-left .toast,
+.toast-container--bottom-center .toast {
+  animation-name: toastSlideUp;
+}
+
+@keyframes toastSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.toast-container--bottom-right .toast.is-exiting,
+.toast-container--bottom-left .toast.is-exiting,
+.toast-container--bottom-center .toast.is-exiting {
+  animation-name: toastSlideDown;
+}
+
+@keyframes toastSlideDown {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(30px) scale(0.95);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. TOAST PARTS
+   -------------------------------------------------------------------------- */
+
+/* Icon area */
+.toast__icon {
+  flex-shrink: 0;
+  font-size: var(--font-size-lg, 1.125rem);
+  line-height: 1;
+  margin-top: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+}
+
+/* Content area */
+.toast__content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Title */
+.toast__title {
+  font-weight: var(--font-weight-semibold, 600);
+  margin-bottom: 2px;
+  line-height: var(--line-height-tight, 1.25);
+}
+
+/* Message body */
+.toast__message {
+  opacity: 0.88;
+  font-size: var(--font-size-xs, 0.8125rem);
+  font-weight: var(--font-weight-normal, 400);
+  line-height: var(--line-height-relaxed, 1.5);
+  word-break: break-word;
+}
+
+/* Close button */
+.toast__close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  border-radius: var(--border-radius-sm, 4px);
+  padding: 2px;
+  font-size: var(--font-size-base, 1rem);
+  transition:
+    color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease);
+  margin-top: -2px;
+  margin-right: -4px;
+}
+
+.toast__close:hover {
+  color: rgba(255, 255, 255, 1);
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+/* Action link inside toast */
+.toast__action {
+  display: inline-block;
+  margin-top: var(--space-xs, 6px);
+  color: inherit;
+  font-weight: var(--font-weight-semibold, 600);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  font-size: var(--font-size-xs, 0.8125rem);
+  transition: opacity var(--transition-fast, 150ms ease);
+}
+
+.toast__action:hover {
+  opacity: 0.8;
+}
+
+/* Progress bar (auto-dismiss timer) */
+.toast__progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.7));
+  border-radius: 0 0 var(--border-radius-xl, 16px) var(--border-radius-xl, 16px);
+  animation: toastProgressLinear forwards linear;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   4. TOAST COLOR VARIANTS
+   -------------------------------------------------------------------------- */
+
+/* Success toast - green gradient */
+.toast--success {
+  background: linear-gradient(135deg, var(--color-success, #10b981), #34d399);
+  color: #ffffff;
+}
+
+.toast--success .toast__icon {
+  color: #ffffff;
+}
+
+/* Error/Danger toast - red gradient */
+.toast--error,
+.toast--danger {
+  background: linear-gradient(135deg, var(--color-danger, #ef4444), #f87171);
+  color: #ffffff;
+}
+
+.toast--error .toast__icon,
+.toast--danger .toast__icon {
+  color: #ffffff;
+}
+
+/* Warning toast - amber gradient */
+.toast--warning {
+  background: linear-gradient(135deg, var(--color-warning, #f59e0b), #fbbf24);
+  color: #1c1917;
+}
+
+.toast--warning .toast__icon {
+  color: #1c1917;
+}
+
+.toast--warning .toast__close {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.toast--warning .toast__close:hover {
+  color: rgba(0, 0, 0, 0.8);
+  background-color: rgba(0, 0, 0, 0.1);
+}
+
+/* Info toast - blue gradient */
+.toast--info {
+  background: linear-gradient(135deg, var(--color-info, #3b82f6), #60a5fa);
+  color: #ffffff;
+}
+
+.toast--info .toast__icon {
+  color: #ffffff;
+}
+
+/* XP toast - purple/indigo gradient (special for gamification) */
+.toast--xp {
+  background: linear-gradient(135deg, var(--color-primary, #4f46e5), var(--color-purple, #a78bfa));
+  color: #ffffff;
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.toast--xp .toast__icon {
+  font-size: var(--font-size-xl, 1.25rem);
+}
+
+/* XP amount highlight */
+.toast--xp .toast__title {
+  font-size: var(--font-size-base, 1.05rem);
+  font-weight: var(--font-weight-bold, 700);
+}
+
+/* Streak toast - orange/gold gradient */
+.toast--streak {
+  background: linear-gradient(135deg, #ea580c, #f97316);
+  color: #ffffff;
+}
+
+/* Level up toast - rainbow-like gradient */
+.toast--levelup {
+  background: linear-gradient(135deg, #ec4899, #8b5cf6, #3b82f6);
+  color: #ffffff;
+  font-weight: var(--font-weight-bold, 700);
+}
+
+/* Default/dark toast */
+.toast--default {
+  background-color: var(--text-primary, #111827);
+  color: var(--bg-primary, #ffffff);
+}
+
+/* --------------------------------------------------------------------------
+   5. TOAST SIZE VARIANTS
+   -------------------------------------------------------------------------- */
+
+/* Small/compact toast */
+.toast--sm {
+  padding: var(--space-sm, 10px) var(--space-md, 16px);
+  font-size: var(--font-size-xs, 0.8125rem);
+  gap: var(--space-sm, 8px);
+}
+
+.toast--sm .toast__icon {
+  width: 18px;
+  height: 18px;
+  font-size: var(--font-size-sm, 0.875rem);
+}
+
+.toast--sm .toast__close {
+  width: 18px;
+  height: 18px;
+}
+
+/* Large/prominent toast */
+.toast--lg {
+  padding: var(--space-lg, 18px) var(--space-xl, 24px);
+  font-size: var(--font-size-base, 1rem);
+  gap: var(--space-md, 14px);
+  max-width: 480px;
+}
+
+.toast--lg .toast__icon {
+  width: 28px;
+  height: 28px;
+  font-size: var(--font-size-xl, 1.25rem);
+}
+
+/* --------------------------------------------------------------------------
+   6. TOAST WITH IMAGE/AVATAR
+   -------------------------------------------------------------------------- */
+.toast__avatar {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+.toast--lg .toast__avatar {
+  width: 44px;
+  height: 44px;
+}
+
+/* --------------------------------------------------------------------------
+   7. STACKING BEHAVIOR
+   -------------------------------------------------------------------------- */
+
+/* When multiple toasts stack, add subtle offset */
+.toast-container .toast + .toast {
+  animation-delay: 0.05s;
+}
+
+/* Maximum visible toasts before hiding older ones */
+.toast-container .toast:nth-child(n+5) {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   8. RESPONSIVE
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .toast-container {
+    width: calc(100% - var(--space-md, 32px));
+    left: var(--space-md, 16px);
+    right: var(--space-md, 16px);
+    max-width: none;
+  }
+
+  .toast-container--top-right,
+  .toast-container--top-left,
+  .toast-container--bottom-right,
+  .toast-container--bottom-left {
+    left: var(--space-md, 16px);
+    right: var(--space-md, 16px);
+    transform: none;
+  }
+
+  .toast-container--top-center,
+  .toast-container--bottom-center {
+    left: var(--space-md, 16px);
+    right: var(--space-md, 16px);
+    transform: none;
+    width: auto;
+  }
+
+  .toast {
+    padding: var(--space-md, 12px) var(--space-md, 16px);
+    font-size: var(--font-size-sm, 0.8125rem);
+    border-radius: var(--border-radius-lg, 12px);
+  }
+
+  .toast--lg {
+    padding: var(--space-md, 14px) var(--space-md, 16px);
+  }
+
+  .toast__message {
+    display: none; /* Hide message on mobile to save space */
+  }
+}

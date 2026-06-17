@@ -1,0 +1,254 @@
+var SpeakingTemplate = '<div class="page speaking-page" role="main" aria-label="Speaking Practice Page">' +
+'  <div class="speaking-container" data-placeholder="speaking-container">' +
+'    <!-- Page Header -->' +
+'    <header class="speaking-header" data-placeholder="speaking-header">' +
+'      <div class="header-left" data-placeholder="header-left">' +
+'        <button type="button" class="btn btn-icon btn-sm" data-action="go-back" aria-label="Go back" data-placeholder="back-btn">' +
+'          <span aria-hidden="true">&larr;</span>' +
+'        '</button>' +
+'        <h1 class="page-title" data-placeholder="page-title">Speaking Practice</h1>' +
+'      </div>' +
+'      <div class="header-right" data-placeholder="header-right">' +
+'        <select id="speakingModeSelect" class="form-select mode-select" aria-label="Select speaking mode" data-placeholder="mode-select">' +
+'          '<option value="read-aloud">Read Aloud</option>' +
+'          '<option value="picture-description">Picture Description</option>' +
+'          '<option value="answer-question">Answer Questions</option>' +
+'          '<option value="free-talk">Free Talk</option>' +
+'          '<option value="role-play">Role Play</option>' +
+'        '</select>' +
+'        <select id="speakingLevelSelect" class="form-select level-select" aria-label="Select difficulty level" data-placeholder="level-select">' +
+'          '<option value="A2">A2 - Elementary</option>' +
+'          '<option value="B1" selected>B1 - Intermediate</option>' +
+'          '<option value="B2">B2 - Upper Intermediate</option>' +
+'          '<option value="C1">C1 - Advanced</option>' +
+'        '</select>' +
+'      </div>' +
+'    </header>' +
+'' +
+'    <!-- Main Content -->' +
+'    <main class="speaking-main" data-placeholder="speaking-main">' +
+'' +
+'      <!-- Prompt Display Area -->' +
+'      <section class="prompt-section" id="promptSection" aria-label="Speaking prompt" data-placeholder="prompt-section">' +
+'        <div class="prompt-card" data-placeholder="prompt-card">' +
+'          <div class="prompt-header" data-placeholder="prompt-header">' +
+'            '<span class="prompt-mode-badge badge-read-aloud" data-placeholder="mode-badge">Read Aloud</span>' +
+'            '<span class="prompt-number" data-placeholder="prompt-number">Prompt 1 / 10</span>' +
+'          </div>' +
+'' +
+'          <!-- Prompt Content: Read Aloud Mode -->' +
+'          '<div class="prompt-content prompt-read-aloud" id="promptContent" data-placeholder="prompt-content">' +
+'            '<h3 class="prompt-instruction" data-placeholder="prompt-instruction">Read the following passage aloud clearly and at a natural pace:</h3>' +
+'            '<div class="prompt-text-display" id="promptTextDisplay" lang="en" data-placeholder="prompt-text">' +
+'              '<p>Technology has revolutionized the way we communicate with each other. ' +
+'              'In the past, people relied on letters and telephone calls to stay in touch, ' +
+'              'but today, instant messaging and video conferencing have made communication faster and more convenient than ever before.</p>' +
+'            '</div>' +
+'          '</div>' +
+'' +
+'          <!-- Picture Description (Hidden by default) -->' +
+'          '<div class="prompt-content prompt-picture hidden" id="promptPicture" data-placeholder="prompt-picture">' +
+'            '<h3 class="prompt-instruction" data-placeholder="pic-instruction">Describe what you see in the image below. Speak for 60-90 seconds:</h3>' +
+'            '<div class="picture-display" data-placeholder="picture-display">' +
+'              '<img src="" alt="Description picture" class="picture-image" data-placeholder="picture-image" />' +
+'              '<p class="picture-fallback" data-placeholder="picture-fallback">[Image will be displayed here]</p>' +
+'            '</div>' +
+'            '<ul class="picture-hints" data-placeholder="picture-hints">' +
+'              '<li>Talk about the setting and main subjects</li>' +
+'              '<li>Describe actions, emotions, and relationships</li>' +
+'              '<li>Share your personal interpretation or feelings</li>' +
+'            '</ul>' +
+'          '</div>' +
+'' +
+'          <!-- Question Answer (Hidden by default) -->' +
+'          '<div class="prompt-content prompt-question hidden" id="promptQuestion" data-placeholder="prompt-question">' +
+'            '<h3 class="prompt-instruction" data-placeholder="q-instruction">Listen to the question and give your answer. You have 45 seconds to respond:</h3>' +
+'            '<div class="question-display" data-placeholder="q-display">' +
+'              '<p class="question-text" lang="en" data-placeholder="q-text">What do you think is the most important skill for success in today\'s world? Explain your reasons.</p>' +
+'            '</div>' +
+'            '<button type="button" class="btn btn-outline btn-sm play-question-btn" data-action="play-question-audio" data-placeholder="play-q-btn">&#128266; Play Question Audio</button>' +
+'          '</div>' +
+'' +
+'          <!-- Prompt Actions -->' +
+'          '<div class="prompt-actions" data-placeholder="prompt-actions">' +
+'            '<button type="button" class="btn btn-sm btn-outline" data-action="play-prompt-tts" data-placeholder="play-tts-btn">&#128266; Listen to Example</button>' +
+'            '<button type="button" class="btn btn-sm btn-outline" data-action="skip-prompt" data-placeholder="skip-prompt-btn">Skip &rarr;</button>' +
+'          '</div>' +
+'        '</div>' +
+'      </section>' +
+'' +
+'      <!-- Recording Area -->' +
+'      <section class="recording-section" id="recordingSection" aria-label="Recording area" data-placeholder="recording-section">' +
+'        <div class="recording-interface" data-placeholder="recording-interface">' +
+'' +
+'          <!-- Record Button (Center) -->' +
+'          '<div class="record-button-area" data-placeholder="record-button-area">' +
+'            '<button type="button"' +
+'                    'class="btn-record"' +
+'                    'id="btnRecord"' +
+'                    'data-action="toggle-recording"' +
+'                    'aria-label="Start recording"' +
+'                    'aria-pressed="false"' +
+'                    'data-placeholder="record-btn">' +
+'              '<span class="record-icon-record" aria-hidden="true" data-placeholder="icon-record">&#9679;</span>' +
+'              '<span class="record-icon-stop hidden" aria-hidden="true" data-placeholder="icon-stop">&#9632;</span>' +
+'            '</button>' +
+'            '<p class="record-status-text" id="recordStatusText" data-placeholder="record-status">Tap to Start Recording</p>' +
+'          '</div>' +
+'' +
+'          <!-- Recording Timer -->' +
+'          '<div class="recording-timer" role="timer" aria-live="polite" data-placeholder="recording-timer">' +
+'            '<span class="timer-value" id="recordingTimerValue" data-placeholder="timer-value">00:00</span>' +
+'            '<span class="timer-max" data-placeholder="timer-max">/ 01:30</span>' +
+'          '</div>' +
+'' +
+'          <!-- Waveform Visualization -->' +
+'          '<div class="waveform-display" id="waveformDisplay" aria-hidden="true" data-placeholder="waveform-display">' +
+'            '<canvas id="waveformCanvas" width="600" height="100" data-placeholder="waveform-canvas"></canvas>' +
+'          '</div>' +
+'' +
+'          <!-- Recording Controls -->' +
+'          '<div class="recording-controls" data-placeholder="recording-controls">' +
+'            '<button type="button" class="btn btn-control" data-action="cancel-recording" disabled data-placeholder="cancel-record-btn">' +
+'              '<span aria-hidden="true">&#8634;</span> Cancel' +
+'            '</button>' +
+'            '<button type="button" class="btn btn-control" data-action="pause-recording" disabled data-placeholder="pause-record-btn">' +
+'              '<span aria-hidden="true">&#10074;&#10074;</span> Pause' +
+'            '</button>' +
+'            '<button type="button" class="btn btn-control btn-primary" data-action="finish-recording" disabled data-placeholder="finish-record-btn">' +
+'              '<span aria-hidden="true">&#9989;</span> Finish' +
+'            '</button>' +
+'          '</div>' +
+'        '</div>' +
+'      </section>' +
+'' +
+'      <!-- Playback Area -->' +
+'      <section class="playback-section hidden" id="playbackSection" aria-label="Playback area" data-placeholder="playback-section">' +
+'        '<div class="playback-card" data-placeholder="playback-card">' +
+'          '<h3 class="playback-title" data-placeholder="playback-title">Your Recording</h3>' +
+'          '<audio id="recordedAudio" controls class="audio-player-element" data-placeholder="audio-element"></audio>' +
+'          '<div class="playback-waveform" data-placeholder="playback-waveform">' +
+'            '<canvas id="playbackWaveformCanvas" width="600" height="80" data-placeholder="playback-canvas"></canvas>' +
+'          '</div>' +
+'          '<div class="playback-actions" data-placeholder="playback-actions">' +
+'            '<button type="button" class="btn btn-outline btn-sm" data-action="re-record" data-placeholder="rerecord-btn">&#8634; Record Again</button>' +
+'            '<button type="button" class="btn btn-primary btn-sm" data-action="analyze-pronunciation" data-placeholder="analyze-btn">&#128270; Analyze Pronunciation</button>' +
+'          '</div>' +
+'        '</div>' +
+'      </section>' +
+'' +
+'      <!-- Pronunciation Score Panel -->' +
+'      <section class="pronunciation-score-panel hidden" id="pronScorePanel" aria-label="Pronunciation analysis results" data-placeholder="pron-panel">' +
+'        '<div class="pron-header" data-placeholder="pron-header">' +
+'          '<h3 class="pron-title" data-placeholder="pron-title">Pronunciation Analysis</h3>' +
+'          '<span class="overall-score-badge" data-placeholder="overall-score-badge">Score: --/100</span>' +
+'        '</div>' +
+'' +
+'        '<div class="pron-overall-display" data-placeholder="pron-overall">' +
+'          '<div class="score-gauge" data-placeholder="score-gauge">' +
+'            '<svg viewBox="0 0 200 120" data-placeholder="gauge-svg">' +
+'              '<path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#e8e8e8" stroke-width="12" stroke-linecap="round"/>' +
+'              '<path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#4A90D9" stroke-width="12" stroke-linecap="round"' +
+'                    'stroke-dasharray="251.327" stroke-dashoffset="251.327" class="gauge-fill" data-placeholder="gauge-fill"/>' +
+'              '<text x="100" y="85" text-anchor="middle" class="gauge-score" data-placeholder="gauge-score">--</text>' +
+'            '</svg>' +
+'          '</div>' +
+'          '<div class="pron-assessment" data-placeholder="pron-assessment">' +
+'            '<div class="assessment-item" data-placeholder="assess-accuracy">' +
+'              '<span class="assess-label">Accuracy</span>' +
+'              '<div class="assess-bar"><div class="assess-fill" style="width:0%;" data-placeholder="assess-fill-accuracy"></div></div>' +
+'              '<span class="assess-value" data-placeholder="assess-val-accuracy">--%</span>' +
+'            '</div>' +
+'            '<div class="assessment-item" data-placeholder="assess-fluency">' +
+'              '<span class="assess-label">Fluency</span>' +
+'              '<div class="assess-bar"><div class="assess-fill" style="width:0%;" data-placeholder="assess-fill-fluency"></div></div>' +
+'              '<span class="assess-value" data-placeholder="assess-val-fluency">--%</span>' +
+'            '</div>' +
+'            '<div class="assessment-item" data-placeholder="assess-completeness">' +
+'              '<span class="assess-label">Completeness</span>' +
+'              '<div class="assess-bar"><div class="assess-fill" style="width:0%;" data-placeholder="assess-fill-complete"></div></div>' +
+'              '<span class="assess-value" data-placeholder="assess-val-complete">--%</span>' +
+'            '</div>' +
+'            '<div class="assessment-item" data-placeholder="assess-prosody">' +
+'              '<span class="assess-label">Prosody (Intonation)</span>' +
+'              '<div class="assess-bar"><div class="assess-fill" style="width:0%;" data-placeholder="assess-fill-prosody"></div></div>' +
+'              '<span class="assess-value" data-placeholder="assess-val-prosody">--%</span>' +
+'            '</div>' +
+'          '</div>' +
+'        '</div>' +
+'' +
+'        <!-- Word-by-word Score -->' +
+'        '<div class="word-by-word-analysis" data-placeholder="word-by-word">' +
+'          '<h4 class="wbw-heading" data-placeholder="wbw-heading">Word-by-Word Breakdown</h4>' +
+'          '<div class="wbw-text-display" data-placeholder="wbw-display">' +
+'            '<!-- Words will be dynamically populated with color-coded scores -->' +
+'            '<span class="wbw-word wbw-excellent" data-placeholder="wbw-word-1">Technology</span> ' +
+'            '<span class="wbw-word wbw-good" data-placeholder="wbw-word-2">has</span> ' +
+'            '<span class="wbw-word wbw-excellent" data-placeholder="wbw-word-3">revolutionized</span> ' +
+'            '<span class="wbw-word wbw-good" data-placeholder="wbw-word-4">the</span> ' +
+'            '<span class="wbw-word wbw-fair" data-placeholder="wbw-word-5">way</span> ' +
+'            '<span class="wbw-word wbw-excellent" data-placeholder="wbw-word-6">we</span> ' +
+'            '<span class="wbw-word wbw-excellent" data-placeholder="wbw-word-7">communicate</span>' +
+'          '</div>' +
+'          '<div class="wbw-legend" data-placeholder="wbw-legend">' +
+'            '<span class="legend-item"><span class="legend-dot dot-excellent"></span> Excellent (90+)</span>' +
+'            '<span class="legend-item"><span class="legend-dot dot-good"></span> Good (70-89)</span>' +
+'            '<span class="legend-item"><span class="legend-dot dot-fair"></span> Fair (50-69)</span>' +
+'            '<span class="legend-item"><span class="legend-dot dot-poor"></span> Needs Work (&lt;50)</span>' +
+'          '</div>' +
+'        '</div>' +
+'' +
+'        <!-- Transcript Comparison -->' +
+'        '<div class="transcript-comparison" data-placeholder="transcript-comparison">' +
+'          '<h4 class="tc-heading" data-placeholder="tc-heading">Transcript Comparison</h4>' +
+'          '<div class="comparison-columns" data-placeholder="comparison-cols">' +
+'            '<div class="comparison-col col-original" data-placeholder="col-original">' +
+'              '<h5 class="col-title" data-placeholder="col-title-original">Original Text</h5>' +
+'              '<p class="comparison-text" lang="en" data-placeholder="original-text">Technology has revolutionized the way we communicate with each other.</p>' +
+'            '</div>' +
+'            '<div class="comparison-divider" aria-hidden="true" data-placeholder="comp-divider">VS</div>' +
+'            '<div class="comparison-col col-spoken" data-placeholder="col-spoken">' +
+'              '<h5 class="col-title" data-placeholder="col-title-spoken">Your Speech (ASR)</h5>' +
+'              '<p class="comparison-text" data-placeholder="spoken-text">Technology has revolutionized the way we communicate with each other.</p>' +
+'            '</div>' +
+'          '</div>' +
+'          '<div class="diff-highlight" data-placeholder="diff-highlight"></div>' +
+'        '</div>' +
+'' +
+'        '<div class="pron-actions" data-placeholder="pron-actions">' +
+'          '<button type="button" class="btn btn-outline" data-action="try-again" data-placeholder="try-again-btn">Try Again</button>' +
+'          '<button type="button" class="btn btn-primary" data-action="next-prompt" data-placeholder="next-prompt-btn">Next Prompt &rarr;</button>' +
+'        '</div>' +
+'      '</section>' +
+'' +
+'      <!-- Session Summary -->' +
+'      '<section class="session-summary hidden" id="sessionSummary" data-placeholder="session-summary">' +
+'        '<div class="summary-card" data-placeholder="summary-card">' +
+'          '<h2 class="summary-title" data-placeholder="summary-title">Session Complete!</h2>' +
+'          '<div class="summary-stats" data-placeholder="summary-stats">' +
+'            '<div class="summary-stat" data-placeholder="stat-prompts">' +
+'              '<span class="stat-value" data-placeholder="stat-prompts-val">0</span>' +
+'              '<span class="stat-label">Prompts Completed</span>' +
+'            '</div>' +
+'            '<div class="summary-stat" data-placeholder="stat-avg-score">' +
+'              '<span class="stat-value" data-placeholder="stat-avg-val">--</span>' +
+'              '<span class="stat-label">Avg. Pronunciation Score</span>' +
+'            '</div>' +
+'            '<div class="summary-stat" data-placeholder="stat-time">' +
+'              '<span class="stat-value" data-placeholder="stat-time-val">00:00</span>' +
+'              '<span class="stat-label">Total Time Spent</span>' +
+'            '</div>' +
+'            '<div class="summary-stat" data-placeholder="stat-xp">' +
+'              '<span class="stat-value" data-placeholder="stat-xp-val">+0 XP</span>' +
+'              '<span class="stat-label">XP Earned</span>' +
+'            '</div>' +
+'          '</div>' +
+'          '<div class="summary-actions" data-placeholder="summary-actions">' +
+'            '<button type="button" class="btn btn-outline" data-action="review-session" data-placeholder="review-session-btn">Review Session</button>' +
+'            '<button type="button" class="btn btn-primary" data-action="new-session" data-placeholder="new-session-btn">New Session</button>' +
+'          '</div>' +
+'        '</div>' +
+'      '</section>' +
+'    </main>' +
+'  </div>' +
+'</div>';

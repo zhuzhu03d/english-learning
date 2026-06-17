@@ -1,0 +1,221 @@
+var WordQuizTemplate = '<div class="page word-quiz-page" role="main" aria-label="Word Quiz Game Page">' +
+'  <div class="game-container" data-placeholder="game-container">' +
+'    <!-- Page Header -->' +
+'    <header class="game-header" data-placeholder="game-header">' +
+'      <h1 class="page-title" data-placeholder="page-title">Word Quiz</h1>' +
+'      <div class="header-actions" data-placeholder="header-actions">' +
+'        <button type="button" class="btn btn-icon btn-sm" data-action="game-rules" aria-label="Game rules" data-placeholder="rules-btn">' +
+'          <span aria-hidden="true">&#8505;</span>' +
+'        </button>' +
+'        <button type="button" class="btn btn-icon btn-sm" data-action="game-settings" aria-label="Game settings" data-placeholder="settings-btn">' +
+'          <span aria-hidden="true">&#9881;</span>' +
+'        </button>' +
+'      </div>' +
+'    </header>' +
+'' +
+'    <!-- Game Info Bar -->' +
+'    <div class="game-info-bar" data-placeholder="game-info-bar" aria-label="Game statistics">' +
+'      <div class="info-item info-score" data-placeholder="info-score">' +
+'        '<span class="info-label">Score</span>' +
+'        '<span class="info-value" id="quizScore" data-placeholder="score-value">0</span>' +
+'      </div>' +
+'      <div class="info-item info-question" data-placeholder="info-question">' +
+'        '<span class="info-label">Question</span>' +
+'        '<span class="info-value" id="quizQuestionNum" data-placeholder="question-value">1 / 10</span>' +
+'      </div>' +
+'      <div class="info-item info-correct" data-placeholder="info-correct">' +
+'        '<span class="info-label">Correct</span>' +
+'        '<span class="info-value" id="quizCorrect" data-placeholder="correct-value">0</span>' +
+'      </div>' +
+'      <div class="info-item info-timer" data-placeholder="info-timer">' +
+'        '<span class="info-label">Time</span>' +
+'        '<span class="info-value" id="quizTimer" data-placeholder="timer-value">&#9202; --:--</span>' +
+'      </div>' +
+'      <div class="info-item info-combo" data-placeholder="info-combo">' +
+'        '<span class="info-label">Combo</span>' +
+'        '<span class="info-value" id="quizCombo" data-placeholder="combo-value">x1</span>' +
+'      </div>' +
+'    </div>' +
+'' +
+'    <!-- Game Setup -->' +
+'    <div class="game-setup" id="gameSetup" data-placeholder="game-setup">' +
+'      <div class="setup-card" data-placeholder="setup-card">' +
+'        '<h2 class="setup-title" data-placeholder="setup-title">Test Your Vocabulary Knowledge!</h2>' +
+'        '<p class="setup-desc" data-placeholder="setup-desc">Answer multiple-choice questions about English words, meanings, synonyms, antonyms, and usage. How many can you get right?</p>' +
+'' +
+'        <!-- Quiz Type Selection -->' +
+'        '<fieldset class="quiz-type-selector" data-placeholder="quiz-type-selector">' +
+'          '<legend class="sr-only">Select quiz type</legend>' +
+'          '<div class="quiz-type-options" data-placeholder="quiz-type-options">' +
+'            "<label class=\"quiz-type-option\" data-quiz-type=\"meaning\"><input type=\"radio\" name=\"quizType\" value=\"meaning\" checked /><span class=\"type-card\"><span class=\"type-icon\">&#128218;</span><span class=\"type-name\">Meaning Match</span><span class=\"type-detail\">Match words with meanings</span></span></label>" +
+'            "<label class=\"quiz-type-option\" data-quiz-type=\"synonym\"><input type=\"radio\" name=\"quizType\" value=\"synonym\" /><span class=\"type-card\"><span class=\"type-icon\">&#8614;</span><span class=\"type-name\">Synonyms</span><span class=\"type-detail\">Find the synonym</span></span></label>" +
+'            "<label class=\"quiz-type-option\" data-quiz-type=\"antonym\"><input type=\"radio\" name=\"quizType\" value=\"antonym\" /><span class=\"type-card\"><span class=\"type-icon\">&#8596;</span><span class=\"type-name\">Antonyms</span><span class=\"type-detail\">Find the antonym</span></span></label>" +
+'            "<label class=\"quiz-type-option\" data-quiz-type=\"sentence\"><input type=\"radio\" name=\"quizType\" value=\"sentence\" /><span class=\"type-card\"><span class=\"type-icon\">&#128221;</span><span class=\"type-name\">Fill in Blank</span><span class=\"type-detail\">Complete the sentence</span></span></label>" +
+'            "<label class=\"quiz-type-option\" data-quiz-type=\"definition\"><input type=\"radio\" name=\"quizType\" value=\"definition\" /><span class=\"type-card\"><span class=\"type-icon\">&#128214;</span><span class=\"type-name\">Definition</span><span class=\"type-detail\">Guess from definition</span></span></label>" +
+'            "<label class=\"quiz-type-option\" data-quiz-type=\"mixed\"><input type=\"radio\" name=\"quizType\" value=\"mixed\" /><span class=\"type-card\"><span class=\"type-icon\">&#127923;</span><span class=\"type-name\">Mixed Quiz</span><span class=\"type-detail\">Random question types</span></span></label>" +
+'          '</div>' +
+'        '</fieldset>' +
+'' +
+'        <!-- Difficulty Selection -->' +
+'        '<fieldset class="difficulty-selector" data-placeholder="difficulty-selector">' +
+'          '<legend class="sr-only">Select difficulty level</legend>' +
+'          '<div class="difficulty-options" data-placeholder="diff-options">' +
+'            "<label class=\"diff-option\" data-difficulty=\"easy\"><input type=\"radio\" name=\"quizDifficulty\" value=\"easy\" checked /><span class=\"diff-card\"><span class=\"diff-icon\">&#11088;</span><span class=\"diff-name\">Easy</span><span class=\"diff-detail\">4 options, generous time</span></span></label>" +
+'            "<label class=\"diff-option\" data-difficulty=\"medium\"><input type=\"radio\" name=\"quizDifficulty\" value=\"medium\" /><span class=\"diff-card\"><span class=\"diff-icon\">&#11089;</span><span class=\"diff-name\">Medium</span><span class=\"diff-detail\">4 options, normal time</span></span></label>" +
+'            "<label class=\"diff-option\" data-difficulty=\"hard\"><input type=\"radio\" name=\"quizDifficulty\" value=\"hard\" /><span class=\"diff-card\"><span class=\"diff-icon\">&#11090;</span><span class=\"diff-name\">Hard</span><span class=\"diff-detail\">4 options, tight time limit</span></span></label>" +
+'          '</div>' +
+'        '</fieldset>' +
+'' +
+'        <!-- Question Count & Category -->' +
+'        '<div class="quiz-config-row" data-placeholder="config-row">' +
+'          '<div class="config-item" data-placeholder="config-count">' +
+'            '<label for="quizCount" class="form-label">Questions</label>' +
+'            '<select id="quizCount" class="form-select" data-placeholder="count-select">' +
+'              "<option value=\"5\">5 Questions</option>" +
+'              "<option value=\"10\" selected>10 Questions</option>" +
+'              "<option value=\"15\">15 Questions</option>" +
+'              "<option value=\"20\">20 Questions</option>" +
+'              "<option value=\"30\">30 Questions</option>" +
+'            '</select>' +
+'          '</div>' +
+'          '<div class="config-item" data-placeholder="config-category">' +
+'            '<label for="quizCategory" class="form-label">Category</label>' +
+'            '<select id="quizCategory" class="form-select" data-placeholder="category-select">' +
+'              "<option value=\"mixed\">Mixed Categories</option>" +
+'              "<option value=\"beginner\">Beginner (A1-A2)</option>" +
+'              "<option value=\"intermediate\">Intermediate (B1-B2)</option>" +
+'              "<option value=\"advanced\">Advanced (C1-C2)</option>" +
+'              "<option value=\"daily\">Daily Life</option>" +
+'              "<option value=\"business\">Business</option>" +
+'              "<option value=\"academic\">Academic</option>" +
+'            '</select>' +
+'          '</div>' +
+'        '</div>' +
+'' +
+'        '<button type="button" class="btn btn-primary btn-lg btn-block" data-action="start-game" data-placeholder="start-game-btn">' +
+'          '<span aria-hidden="true">&#9654;</span> Start Quiz' +
+'        '</button>' +
+'      '</div>' +
+'    '</div>' +
+'' +
+'    <!-- Game Play Area -->' +
+'    '<main class="quiz-play-area hidden" id="quizPlayArea" data-placeholder="play-area">' +
+'      <!-- Progress Bar -->' +
+'      '<div class="game-progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-label="Quiz progress" data-placeholder="game-progress">' +
+'        '<div class="progress-track"><div class="progress-fill" style="width: 0%;" id="quizProgressFill" data-placeholder="progress-fill"></div></div>' +
+'        '<span class="progress-text" data-placeholder="progress-text">Question 1 of 10</span>' +
+'      </div>' +
+'' +
+'      <!-- Question Timer Ring -->' +
+'      '<div class="question-timer-ring hidden" id="questionTimerRing" data-placeholder="timer-ring" role="timer" aria-live="off">' +
+'        '<svg class="timer-svg" viewBox="0 0 120 120" data-placeholder="timer-svg"><circle class="timer-bg" cx="60" cy="60" r="54"/><circle class="timer-progress" cx="60" cy="60" r="54" id="timerCircle"/></svg>' +
+'        '<span class="timer-text" id="timerText" data-placeholder="timer-text">15</span>' +
+'      '</div>' +
+'' +
+'      <!-- Question Card -->' +
+'      '<article class="quiz-question-card" id="quizQuestionCard" data-placeholder="question-card">' +
+'        '<div class="question-header" data-placeholder="question-header">' +
+'          '<span class="question-type-badge" id="quizQuestionType" data-placeholder="q-type-badge">Meaning Match</span>' +
+'          '<span class="question-number" id="quizQNumber" data-placeholder="q-number">Q1</span>' +
+'          '<button type="button" class="btn btn-icon btn-xs" data-action="skip-question" aria-label="Skip this question" data-placeholder="skip-q-btn"><span aria-hidden="true">&#8635;</span></button>' +
+'        '</div>' +
+'' +
+'        '<div class="question-body" data-placeholder="question-body">' +
+'          '<p class="question-prompt" id="quizPrompt" lang="en" data-placeholder="q-prompt"></p>' +
+'          '<p class="question-context hidden" id="quizContext" lang="en" data-placeholder="q-context"></p>' +
+'        '</div>' +
+'' +
+'        <!-- Answer Options -->' +
+'        '<fieldset class="answer-options" id="quizAnswerOptions" data-placeholder="answer-options">' +
+'          '<legend class="sr-only">Select your answer</legend>' +
+'          '<label class="quiz-option option-a" data-option="A" data-placeholder="opt-A">' +
+'            '<span class="option-letter">A</span>' +
+'            '<span class="option-text" data-placeholder="opt-text-A"></span>' +
+'            '<span class="option-feedback" aria-hidden="true" data-placeholder="opt-feedback-A"></span>' +
+'          '</label>' +
+'          '<label class="quiz-option option-b" data-option="B" data-placeholder="opt-B">' +
+'            '<span class="option-letter">B</span>' +
+'            '<span class="option-text" data-placeholder="opt-text-B"></span>' +
+'            '<span class="option-feedback" aria-hidden="true" data-placeholder="opt-feedback-B"></span>' +
+'          '</label>' +
+'          '<label class="quiz-option option-c" data-option="C" data-placeholder="opt-C">' +
+'            '<span class="option-letter">C</span>' +
+'            '<span class="option-text" data-placeholder="opt-text-C"></span>' +
+'            '<span class="option-feedback" aria-hidden="true" data-placeholder="opt-feedback-C"></span>' +
+'          '</label>' +
+'          '<label class="quiz-option option-d" data-option="D" data-placeholder="opt-D">' +
+'            '<span class="option-letter">D</span>' +
+'            '<span class="option-text" data-placeholder="opt-text-D"></span>' +
+'            '<span class="option-feedback" aria-hidden="true" data-placeholder="opt-feedback-D"></span>' +
+'          '</label>' +
+'        '</fieldset>' +
+'' +
+'        <!-- 50/50 Lifeline -->' +
+'        '<div class="lifelines-bar" data-placeholder="lifelines-bar">' +
+'          '<button type="button" class="lifeline-btn" data-action="use-lifeline-5050" disabled data-placeholder="lifeline-5050" title="Remove two wrong answers">' +
+'            '<span aria-hidden="true">50/50</span> (<span id="lifeline5050Left">1</span>)' +
+'          '</button>' +
+'          '<button type="button" class="lifeline-btn" data-action="use-lifeline-hint" disabled data-placeholder="lifeline-hint" title="Get a hint">' +
+'            '<span aria-hidden="true">&#128161;</span> Hint (<span id="lifelineHintLeft">2</span>)' +
+'          '</button>' +
+'        '</div>' +
+'      '</article>' +
+'' +
+'      <!-- Feedback Panel -->' +
+'      '<section class="quiz-feedback hidden" id="quizFeedback" data-placeholder="feedback-panel" role="status" aria-live="polite">' +
+'        '<div class="feedback-correct" id="feedbackCorrect" data-placeholder="feedback-correct" hidden>' +
+'          '<span class="feedback-icon" aria-hidden="true" data-placeholder="fb-correct-icon">&#9989;</span>' +
+'          '<h3 class="feedback-title" data-placeholder="fb-correct-title">Correct!</h3>' +
+'          '<p class="feedback-explanation" data-placeholder="fb-explanation" id="correctExplanation"></p>' +
+'          '<div class="feedback-xp" data-placeholder="fb-xp">+<span id="xpEarned" data-placeholder="xp-earned">0</span> XP</div>' +
+'        '</div>' +
+'        '<div class="feedback-wrong" id="feedbackWrong" data-placeholder="feedback-wrong" hidden>' +
+'          '<span class="feedback-icon" aria-hidden="true" data-placeholder="fb-wrong-icon">&#10060;</span>' +
+'          '<h3 class="feedback-title" data-placeholder="fb-wrong-title">Incorrect</h3>' +
+'          '<p class="feedback-your-answer" data-placeholder="fb-your-answer">Your answer: <strong id="wrongAnswer" data-placeholder="wrong-answer"></strong></p>' +
+'          '<p class="feedback-correct-answer" data-placeholder="fb-correct-answer">Correct answer: <strong id="rightAnswer" data-placeholder="right-answer"></strong></p>' +
+'          '<p class="feedback-explanation" data-placeholder="fb-wrong-explanation" id="wrongExplanation"></p>' +
+'        '</div>' +
+'        '<button type="button" class="btn btn-primary" data-action="next-question" data-placeholder="next-q-btn">Next Question &rarr;</button>' +
+'      '</section>' +
+'    '</main>' +
+'' +
+'    <!-- Game Result Panel -->' +
+'    '<section class="game-result-panel hidden" id="gameResultPanel" data-placeholder="result-panel" role="region" aria-label="Quiz results">' +
+'      '<div class="result-illustration" aria-hidden="true" data-placeholder="result-illustration">' +
+'        '<span class="result-icon" data-placeholder="result-icon">&#127891;</span>' +
+'      '</div>' +
+'      '<h2 class="result-title" data-placeholder="result-title">Quiz Complete!</h2>' +
+'      '<div class="result-stars" data-placeholder="result-stars" aria-label="Star rating">' +
+'        '<span class="star star-empty" aria-hidden="true" data-placeholder="star-1">&#9734;</span>' +
+'        '<span class="star star-empty" aria-hidden="true" data-placeholder="star-2">&#9734;</span>' +
+'        '<span class="star star-empty" aria-hidden="true" data-placeholder="star-3">&#9734;</span>' +
+'      '</div>' +
+'      '<div class="result-stats" data-placeholder="result-stats">' +
+'        '<div class="result-stat" data-placeholder="res-stat-score"><span class="res-stat-label">Final Score</span><span class="res-stat-value" id="resultScore" data-placeholder="res-score-val">0</span></div>' +
+'        '<div class="result-stat" data-placeholder="res-stat-correct"><span class="res-stat-label">Correct Answers</span><span class="res-stat-value" id="resultCorrect" data-placeholder="res-correct-val">0 / 10</span></div>' +
+'        '<div class="result-stat" data-placeholder="res-stat-accuracy"><span class="res-stat-label">Accuracy</span><span class="res-stat-value" id="resultAccuracy" data-placeholder="res-accuracy-val">0%</span></div>' +
+'        '<div class="result-stat" data-placeholder="res-stat-time"><span class="res-stat-label">Total Time</span><span class="res-stat-value" id="resultTime" data-placeholder="res-time-val">0:00</span></div>' +
+'        '<div class="result-stat" data-placeholder="res-stat-xp"><span class="res-stat-label">XP Earned</span><span class="res-stat-value" id="resultXP" data-placeholder="res-xp-val">+0 XP</span></div>' +
+'      '</div>' +
+'      '<!-- Answer Review Grid -->' +
+'      '<div class="answer-review" data-placeholder="answer-review">' +
+'        '<h3 class="review-title" data-placeholder="review-title">Answer Review</h3>' +
+'        '<div class="review-grid" id="answerReviewGrid" data-placeholder="review-grid">' +
+'          '<div class="review-item review-template hidden" data-placeholder="review-template">' +
+'            '<span class="review-q-num" data-placeholder="rev-q-num">Q1</span>' +
+'            '<span class="review-status" data-placeholder="rev-status"></span>' +
+'            '<span class="review-q-text" data-placeholder="rev-q-text"></span>' +
+'            '<span class="review-your-answer" data-placeholder="rev-your-answer"></span>' +
+'            '<span class="review-correct-answer" data-placeholder="rev-correct-answer"></span>' +
+'          '</div>' +
+'        '</div>' +
+'      '</div>' +
+'      '<div class="result-actions" data-placeholder="result-actions">' +
+'        '<button type="button" class="btn btn-outline" data-action="share-result" data-placeholder="share-btn"><span aria-hidden="true">&#128279;</span> Share</button>' +
+'        '<button type="button" class="btn btn-primary" data-action="play-again" data-placeholder="play-again-btn"><span aria-hidden="true">&#8635;</span> Play Again</button>' +
+'        '<button type="button" class="btn btn-primary" data-action="review-mistakes" data-placeholder="review-mistakes-btn">Review Mistakes</button>' +
+'      '</div>' +
+'    '</section>' +
+'  </div>' +
+'</div>';

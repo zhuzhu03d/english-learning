@@ -1,0 +1,40 @@
+{
+  "env": {
+    "browser": true,
+    "node": true,
+    "es6": false
+  },
+  "parserOptions": {
+    "ecmaVersion": 5
+  },
+  "globals": {
+    "AppState": "readonly",
+    "EventBus": "readonly",
+    "I18n": "readonly",
+    "AppRouter": "readonly",
+    "AppConfig": "readonly",
+    "Storage": "readonly",
+    "apiAdapter": "readonly",
+    "state": "writable"
+  },
+  "rules": {
+    "no-undef": "warn",
+    "no-unused-vars": ["warn", { "args": "none" }],
+    "no-console": "off",
+    "eqeqeq": ["warn", "smart"],
+    "no-dupe-keys": "error",
+    "no-duplicate-case": "error",
+    "no-unreachable": "error",
+    "no-constant-condition": "warn",
+    "no-empty": "warn",
+    "no-extra-semi": "warn",
+    "no-unexpected-multiline": "error",
+    "curly": ["warn", "multi-line"],
+    "no-redeclare": "warn",
+    "no-shadow": "warn",
+    "semi": ["warn", "always"],
+    "no-trailing-spaces": "warn",
+    "no-mixed-spaces-and-tabs": "warn",
+    "indent": ["warn", 2, { "SwitchCase": 1 }]
+  }
+}

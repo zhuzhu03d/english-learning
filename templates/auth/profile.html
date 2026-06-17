@@ -1,0 +1,377 @@
+var ProfileTemplate = '<div class="page profile-page" role="main" aria-label="User Profile Page">' +
+'  <div class="profile-container" data-placeholder="profile-container">' +
+'    <!-- Page Header -->' +
+'    <header class="profile-header" data-placeholder="profile-header">' +
+'      <h1 class="page-title" data-placeholder="page-title">My Profile</h1>' +
+'      <p class="page-subtitle" data-placeholder="page-subtitle">Manage your account settings and preferences</p>' +
+'    </header>' +
+'' +
+'    <!-- Profile Navigation Tabs -->' +
+'    <nav class="profile-tabs" role="tablist" aria-label="Profile sections" data-placeholder="profile-tabs">' +
+'      <button type="button" role="tab" class="tab-btn tab-active" id="tab-basic" aria-selected="true" aria-controls="panel-basic" data-tab="basic" data-placeholder="tab-basic">' +
+'        <span class="tab-icon" aria-hidden="true">&#128100;</span>Basic Info' +
+'      </button>' +
+'      <button type="button" role="tab" class="tab-btn" id="tab-security" aria-selected="false" aria-controls="panel-security" data-tab="security" data-placeholder="tab-security">' +
+'        <span class="tab-icon" aria-hidden="true">&#128274;</span>Security' +
+'      </button>' +
+'      <button type="button" role="tab" class="tab-btn" id="tab-preferences" aria-selected="false" aria-controls="panel-preferences" data-tab="preferences" data-placeholder="tab-preferences">' +
+'        <span class="tab-icon" aria-hidden="true">&#9881;</span>Preferences' +
+'      </button>' +
+'      <button type="button" role="tab" class="tab-btn" id="tab-privacy" aria-selected="false" aria-controls="panel-privacy" data-tab="privacy" data-placeholder="tab-privacy">' +
+'        <span class="tab-icon" aria-hidden="true">&#128065;</span>Privacy' +
+'      </button>' +
+'    </nav>' +
+'' +
+'    <!-- Tab Panels -->' +
+'    <div class="profile-panels" data-placeholder="profile-panels">' +
+'' +
+'      <!-- Panel: Basic Info -->' +
+'      <section class="tab-panel panel-active" id="panel-basic" role="tabpanel" aria-labelledby="tab-basic" data-placeholder="panel-basic">' +
+'        <!-- Avatar Section -->' +
+'        <div class="profile-section avatar-section" data-placeholder="avatar-section">' +
+'          <h2 class="section-title">Profile Picture</h2>' +
+'          <div class="avatar-upload-area" data-placeholder="avatar-area">' +
+'            <div class="avatar-preview" role="img" aria-label="Profile avatar preview" data-placeholder="avatar-preview">' +
+'              <img src="" alt="User avatar" class="avatar-image" data-placeholder="avatar-image" />' +
+'              <span class="avatar-placeholder" data-placeholder="avatar-placeholder">&#128100;</span>' +
+'            </div>' +
+'            <div class="avatar-actions" data-placeholder="avatar-actions">' +
+'              <label for="avatar-upload" class="btn btn-outline btn-sm" data-placeholder="upload-avatar-btn">' +
+'                Change Avatar' +
+'              </label>' +
+'              <input type="file" id="avatar-upload" name="avatar" accept="image/*" hidden data-placeholder="avatar-file-input" />' +
+'              <button type="button" class="btn btn-text btn-sm btn-danger" data-action="remove-avatar" data-placeholder="remove-avatar-btn">Remove</button>' +
+'            </div>' +
+'            <p class="field-hint" data-placeholder="avatar-hint">JPG, PNG or GIF. Max 2MB. Recommended: 200x200px.</p>' +
+'          </div>' +
+'        </div>' +
+'' +
+'        <!-- Nickname Section -->' +
+'        <div class="profile-section nickname-section" data-placeholder="nickname-section">' +
+'          <h2 class="section-title">Display Name</h2>' +
+'          <form class="nickname-form" id="nicknameForm" novalidate data-placeholder="nickname-form">' +
+'            <div class="form-group" data-placeholder="nickname-group">' +
+'              <label for="profile-nickname" class="form-label">Nickname</label>' +
+'              <div class="input-wrapper">' +
+'                <input type="text"' +
+'                       id="profile-nickname"' +
+'                       name="nickname"' +
+'                       class="form-input"' +
+'                       placeholder="Your display name"' +
+'                       maxlength="30"' +
+'                       data-placeholder="nickname-input" />' +
+'              </div>' +
+'            </div>' +
+'            <button type="submit" class="btn btn-primary btn-sm" data-action="save-nickname" data-placeholder="save-nickname-btn">Save Changes</button>' +
+'          </form>' +
+'        </div>' +
+'' +
+'        <!-- Email Binding Section -->' +
+'        <div class="profile-section email-section" data-placeholder="email-section">' +
+'          <h2 class="section-title">Email Address</h2>' +
+'          <div class="info-row" data-placeholder="email-info-row">' +
+'            <div class="info-content">' +
+'              <p class="info-value" data-placeholder="current-email">user@example.com</p>' +
+'              <p class="info-status email-status" data-placeholder="email-status"><span class="status-badge status-verified">Verified</span></p>' +
+'            </div>' +
+'            <button type="button" class="btn btn-outline btn-sm" data-action="change-email" data-placeholder="change-email-btn">Change Email</button>' +
+'          </div>' +
+'          <form class="email-change-form" id="emailChangeForm" hidden novalidate data-placeholder="email-change-form">' +
+'            <div class="form-group" data-placeholder="new-email-group">' +
+'              <label for="new-email" class="form-label">New Email</label>' +
+'              <input type="email" id="new-email" name="newEmail" class="form-input" placeholder="Enter new email address" required autocomplete="email" data-placeholder="new-email-input" />' +
+'            </div>' +
+'            <div class="form-group" data-placeholder="email-password-group">' +
+'              <label for="email-confirm-password" class="form-label">Confirm Password</label>' +
+'              <input type="password" id="email-confirm-password" name="confirmPassword" class="form-input" placeholder="Enter current password" required autocomplete="current-password" data-placeholder="email-password-input" />' +
+'            </div>' +
+'            <div class="form-actions" data-placeholder="email-form-actions">' +
+'              <button type="submit" class="btn btn-primary btn-sm" data-action="confirm-email-change" data-placeholder="confirm-email-btn">Confirm Change</button>' +
+'              <button type="button" class="btn btn-text btn-sm" data-action="cancel-email-change" data-placeholder="cancel-email-btn">Cancel</button>' +
+'            </div>' +
+'          </form>' +
+'        </div>' +
+'      </section>' +
+'' +
+'      <!-- Panel: Security -->' +
+'      <section class="tab-panel" id="panel-security" role="tabpanel" aria-labelledby="tab-security" hidden data-placeholder="panel-security">' +
+'        <!-- Password Change -->' +
+'        <div class="profile-section password-section" data-placeholder="password-section">' +
+'          <h2 class="section-title">Change Password</h2>' +
+'          <form class="password-form" id="passwordChangeForm" novalidate autocomplete="on" data-placeholder="password-form">' +
+'            <div class="form-group" data-placeholder="current-pwd-group">' +
+'              <label for="current-password" class="form-label">Current Password</label>' +
+'              <div class="input-wrapper">' +
+'                <input type="password"' +
+'                       id="current-password"' +
+'                       name="currentPassword"' +
+'                       class="form-input"' +
+'                       placeholder="Enter current password"' +
+'                       required' +
+'                       autocomplete="current-password"' +
+'                       data-placeholder="current-pwd-input" />' +
+'                <button type="button" class="toggle-password" aria-label="Toggle visibility" data-action="toggle-password">' +
+'                  <span class="eye-icon" aria-hidden="true">&#128065;</span>' +
+'                </button>' +
+'              </div>' +
+'            </div>' +
+'            <div class="form-group" data-placeholder="new-pwd-group">' +
+'              <label for="profile-new-password" class="form-label">New Password</label>' +
+'              <div class="input-wrapper">' +
+'                <input type="password"' +
+'                       id="profile-new-password"' +
+'                       name="newPassword"' +
+'                       class="form-input"' +
+'                       placeholder="Enter new password (8+ characters)"' +
+'                       required' +
+'                       minlength="8"' +
+'                       autocomplete="new-password"' +
+'                       data-placeholder="new-pwd-input" />' +
+'                <button type="button" class="toggle-password" aria-label="Toggle visibility" data-action="toggle-password">' +
+'                  <span class="eye-icon" aria-hidden="true">&#128065;</span>' +
+'                </button>' +
+'              </div>' +
+'              <div class="strength-meter" data-placeholder="pwd-strength-meter">' +
+'                <div class="strength-bar"><span class="strength-segment"></span><span class="strength-segment"></span><span class="strength-segment"></span><span class="strength-segment"></span></div>' +
+'                <span class="strength-text" data-placeholder="pwd-strength-text"></span>' +
+'              </div>' +
+'            </div>' +
+'            <div class="form-group" data-placeholder="confirm-new-pwd-group">' +
+'              <label for="profile-confirm-new-password" class="form-label">Confirm New Password</label>' +
+'              <div class="input-wrapper">' +
+'                <input type="password"' +
+'                       id="profile-confirm-new-password"' +
+'                       name="confirmNewPassword"' +
+'                       class="form-input"' +
+'                       placeholder="Re-enter new password"' +
+'                       required' +
+'                       minlength="8"' +
+'                       autocomplete="new-password"' +
+'                       data-placeholder="confirm-new-pwd-input" />' +
+'                <button type="button" class="toggle-password" aria-label="Toggle visibility" data-action="toggle-password">' +
+'                  <span class="eye-icon" aria-hidden="true">&#128065;</span>' +
+'                </button>' +
+'              </div>' +
+'            </div>' +
+'            <button type="submit" class="btn btn-primary" data-action="change-password" data-placeholder="change-pwd-btn">Update Password</button>' +
+'          </form>' +
+'        </div>' +
+'' +
+'        <!-- Two-Factor Authentication -->' +
+'        <div class="profile-section twofa-section" data-placeholder="twofa-section">' +
+'          <h2 class="section-title">Two-Factor Authentication</h2>' +
+'          <div class="info-row" data-placeholder="twofa-info-row">' +
+'            <div class="info-content">' +
+'              <p class="info-description" data-placeholder="twofa-desc">Add an extra layer of security to your account</p>' +
+'              <p class="info-status"><span class="status-badge status-disabled" data-placeholder="twofa-status">Disabled</span></p>' +
+'            </div>' +
+'            <button type="button" class="btn btn-outline btn-sm" data-action="enable-twofa" data-placeholder="enable-twofa-btn">Enable 2FA</button>' +
+'          </div>' +
+'        </div>' +
+'' +
+'        <!-- Active Sessions -->' +
+'        <div class="profile-section sessions-section" data-placeholder="sessions-section">' +
+'          <h2 class="section-title">Active Sessions</h2>' +
+'          <div class="sessions-list" data-placeholder="sessions-list" role="list" aria-label="Active login sessions">' +
+'            <div class="session-item session-current" role="listitem" data-placeholder="session-current">' +
+'              <div class="session-device" aria-hidden="true">&#128187;</div>' +
+'              <div class="session-info">' +
+'                <p class="session-name" data-placeholder="session-name-current">This Device - Chrome on Windows</p>' +
+'                <p class="session-location" data-placeholder="session-location-current">Beijing, China &middot; Current session</p>' +
+'              </div>' +
+'              <span class="session-badge badge-current">Current</span>' +
+'            </div>' +
+'          </div>' +
+'          <button type="button" class="btn btn-text btn-danger btn-sm" data-action="logout-all" data-placeholder="logout-all-btn">Log Out All Other Devices</button>' +
+'        </div>' +
+'      </section>' +
+'' +
+'      <!-- Panel: Preferences -->' +
+'      <section class="tab-panel" id="panel-preferences" role="tabpanel" aria-labelledby="tab-preferences" hidden data-placeholder="panel-preferences">' +
+'        <!-- Theme Settings -->' +
+'        <div class="profile-section theme-section" data-placeholder="theme-section">' +
+'          <h2 class="section-title">Appearance</h2>' +
+'          <div class="setting-row" data-placeholder="theme-setting">' +
+'            <div class="setting-info">' +
+'              <p class="setting-label">Theme</p>' +
+'              <p class="setting-desc">Choose how the app looks</p>' +
+'            </div>' +
+'            <div class="theme-options" role="radiogroup" aria-label="Theme selection" data-placeholder="theme-options">' +
+'              <button type="button" class="theme-option theme-light active" data-theme="light" aria-pressed="true" data-placeholder="theme-light">' +
+'                <span class="theme-preview light-preview" aria-hidden="true"></span>' +
+'                <span class="theme-name">Light</span>' +
+'              </button>' +
+'              <button type="button" class="theme-option theme-dark" data-theme="dark" aria-pressed="false" data-placeholder="theme-dark">' +
+'                <span class="theme-preview dark-preview" aria-hidden="true"></span>' +
+'                <span class="theme-name">Dark</span>' +
+'              </button>' +
+'              <button type="button" class="theme-option theme-auto" data-theme="auto" aria-pressed="false" data-placeholder="theme-auto">' +
+'                <span class="theme-preview auto-preview" aria-hidden="true"></span>' +
+'                <span class="theme-name">Auto</span>' +
+'              </button>' +
+'            </div>' +
+'          </div>' +
+'          <div class="setting-row" data-placeholder="accent-color-setting">' +
+'            <div class="setting-info">' +
+'              <p class="setting-label">Accent Color</p>' +
+'              <p class="setting-desc">Customize the primary color</p>' +
+'            </div>' +
+'            <div class="color-options" role="group" aria-label="Accent color selection" data-placeholder="color-options">' +
+'              <button type="button" class="color-swatch active" style="background:#4A90D9;" data-color="#4A90D9" aria-label="Blue" aria-pressed="true" data-placeholder="color-blue"></button>' +
+'              <button type="button" class="color-swatch" style="background:#50C878;" data-color="#50C878" aria-label="Green" aria-pressed="false" data-placeholder="color-green"></button>' +
+'              <button type="button" class="color-swatch" style="background:#FF6B6B;" data-color="#FF6B6B" aria-label="Red" aria-pressed="false" data-placeholder="color-red"></button>' +
+'              <button type="button" class="color-swatch" style="background:#FFB347;" data-color="#FFB347" aria-label="Orange" aria-pressed="false" data-placeholder="color-orange"></button>' +
+'              <button type="button" class="color-swatch" style="background:#9B59B6;" data-color="#9B59B6" aria-label="Purple" aria-pressed="false" data-placeholder="color-purple"></button>' +
+'              <button type="button" class="color-swatch" style="background:#1ABC9C;" data-color="#1ABC9C" aria-label="Teal" aria-pressed="false" data-placeholder="color-teal"></button>' +
+'            </div>' +
+'          </div>' +
+'        </div>' +
+'' +
+'        <!-- Speech Settings -->' +
+'        <div class="profile-section speech-section" data-placeholder="speech-section">' +
+'          <h2 class="section-title">Speech & Audio</h2>' +
+'          <div class="setting-row" data-placeholder="speech-rate-setting">' +
+'            <div class="setting-info">' +
+'              <p class="setting-label">Speech Rate</p>' +
+'              <p class="setting-desc">Speed of text-to-speech playback</p>' +
+'            </div>' +
+'            <div class="slider-control" data-placeholder="speech-rate-slider">' +
+'              <input type="range" id="speech-rate" min="0.5" max="2" step="0.1" value="1" class="range-slider" aria-label="Speech rate" data-placeholder="speech-rate-input" />' +
+'              <span class="slider-value" data-placeholder="speech-rate-value">1.0x</span>' +
+'            </div>' +
+'          </div>' +
+'          <div class="setting-row" data-placeholder="voice-setting">' +
+'            <div class="setting-info">' +
+'              <p class="setting-label">Voice</p>' +
+'              <p class="setting-desc">Select TTS voice preference</p>' +
+'            </div>' +
+'            <select id="voice-select" class="form-select" aria-label="Voice selection" data-placeholder="voice-select">' +
+'              <option value="default">Default (System)</option>' +
+'              <option value="male-us">Male - US English</option>' +
+'              <option value="female-us">Female - US English</option>' +
+'              <option value="male-uk">Male - UK English</option>' +
+'              <option value="female-uk">Female - UK English</option>' +
+'            </select>' +
+'          </div>' +
+'          <div class="setting-row" data-placeholder="auto-play-setting">' +
+'            <div class="setting-info">' +
+'              <p class="setting-label">Auto-Play Pronunciation</p>' +
+'              <p class="setting-desc">Automatically play word pronunciation when viewing</p>' +
+'            </div>' +
+'            <label class="toggle-switch" data-placeholder="auto-play-toggle">' +
+'              <input type="checkbox" id="auto-play-pronunciation" checked data-placeholder="auto-play-checkbox" />' +
+'              <span class="toggle-slider" aria-hidden="true"></span>' +
+'            </label>' +
+'          </div>' +
+'        </div>' +
+'' +
+'        <!-- Language Settings -->' +
+'        <div class="profile-section language-section" data-placeholder="language-section">' +
+'          <h2 class="section-title">Language</h2>' +
+'          <div class="setting-row" data-placeholder="interface-lang-setting">' +
+'            <div class="setting-info">' +
+'              <p class="setting-label">Interface Language</p>' +
+'              <p class="setting-desc">Language for app interface and instructions</p>' +
+'            </div>' +
+'            <select id="interface-lang" class="form-select" aria-label="Interface language" data-placeholder="interface-lang-select">' +
+'              <option value="zh-CN" selected>Simplified Chinese</option>' +
+'              <option value="zh-TW">Traditional Chinese</option>' +
+'              <option value="en">English</option>' +
+'              <option value="ja">Japanese</option>' +
+'              <option value="ko">Korean</option>' +
+'            </select>' +
+'          </div>' +
+'        </div>' +
+'      </section>' +
+'' +
+'      <!-- Panel: Privacy / Danger Zone -->' +
+'      <section class="tab-panel" id="panel-privacy" role="tabpanel" aria-labelledby="tab-privacy" hidden data-placeholder="panel-privacy">' +
+'        <!-- Privacy Settings -->' +
+'        <div class="profile-section privacy-settings-section" data-placeholder="privacy-settings">' +
+'          <h2 class="section-title">Privacy Settings</h2>' +
+'          <div class="setting-row" data-placeholder="profile-visibility-setting">' +
+'            <div class="setting-info">' +
+'              <p class="setting-label">Profile Visibility</p>' +
+'              <p class="setting-desc">Who can see your profile and activity</p>' +
+'            </div>' +
+'            <select id="profile-visibility" class="form-select" aria-label="Profile visibility" data-placeholder="visibility-select">' +
+'              <option value="public">Public</option>' +
+'              <option value="friends">Friends Only</option>' +
+'              <option value="private" selected>Private</option>' +
+'            </select>' +
+'          </div>' +
+'          <div class="setting-row" data-placeholder="activity-feed-setting">' +
+'            <div class="setting-info">' +
+'              <p class="setting-label">Show in Leaderboard</p>' +
+'              <p class="setting-desc">Display your rank on public leaderboards</p>' +
+'            </div>' +
+'            <label class="toggle-switch" data-placeholder="leaderboard-toggle">' +
+'              <input type="checkbox" id="show-leaderboard" checked data-placeholder="leaderboard-checkbox" />' +
+'              <span class="toggle-slider" aria-hidden="true"></span>' +
+'            </label>' +
+'          </div>' +
+'          <div class="setting-row" data-placeholder="activity-status-setting">' +
+'            <div class="setting-info">' +
+'              <p class="setting-label">Online Status</p>' +
+'              <p class="setting-desc">Show when you are online to friends</p>' +
+'            </div>' +
+'            <label class="toggle-switch" data-placeholder="online-status-toggle">' +
+'              <input type="checkbox" id="show-online-status" checked data-placeholder="online-status-checkbox" />' +
+'              <span class="toggle-slider" aria-hidden="true"></span>' +
+'            </label>' +
+'          </div>' +
+'          <div class="setting-row" data-placeholder="learning-data-setting">' +
+'            <div class="setting-info">' +
+'              <p class="setting-label">Learning Analytics</p>' +
+'              <p class="setting-desc">Allow collection of anonymous usage data to improve the app</p>' +
+'            </div>' +
+'            <label class="toggle-switch" data-placeholder="analytics-toggle">' +
+'              <input type="checkbox" id="allow-analytics" checked data-placeholder="analytics-checkbox" />' +
+'              <span class="toggle-slider" aria-hidden="true"></span>' +
+'            </label>' +
+'          </div>' +
+'        </div>' +
+'' +
+'        <!-- Danger Zone -->' +
+'        <div class="profile-section danger-zone" data-placeholder="danger-zone">' +
+'          <h2 class="section-title danger-title">Danger Zone</h2>' +
+'          <div class="danger-item" data-placeholder="danger-clear-data">' +
+'            <div class="danger-info">' +
+'              <h3 class="danger-heading">Clear All Learning Data</h3>' +
+'              <p class="danger-desc">Permanently delete all your learning progress, vocabulary records, and statistics. This action cannot be undone.</p>' +
+'            </div>' +
+'            <button type="button" class="btn btn-danger btn-sm" data-action="clear-data" data-placeholder="clear-data-btn">Clear Data</button>' +
+'          </div>' +
+'          <div class="danger-item danger-delete-account" data-placeholder="danger-delete-account">' +
+'            <div class="danger-info">' +
+'              <h3 class="danger-heading">Delete Account</h3>' +
+'              <p class="danger-desc">Permanently delete your account and all associated data. This action is irreversible.</p>' +
+'            </div>' +
+'            <button type="button" class="btn btn-danger btn-sm" data-action="delete-account" data-placeholder="delete-account-btn">Delete Account</button>' +
+'          </div>' +
+'        </div>' +
+'' +
+'        <!-- Delete Account Confirmation Modal Trigger Area -->' +
+'        <div class="delete-confirmation-area" id="deleteConfirmationArea" hidden data-placeholder="delete-confirmation-area">' +
+'          <div class="alert alert-warning" role="alert" data-placeholder="delete-warning-alert">' +
+'            <strong>Warning:</strong> This action cannot be undone! Please type your username to confirm.' +
+'          </div>' +
+'          <form class="delete-confirm-form" id="deleteConfirmForm" novalidate data-placeholder="delete-confirm-form">' +
+'            <div class="form-group" data-placeholder="delete-username-group">' +
+'              <label for="delete-confirm-username" class="form-label">Type "<span data-placeholder="username-for-delete"></span>" to confirm</label>' +
+'              <input type="text" id="delete-confirm-username" name="confirmUsername" class="form-input" required autocomplete="off" data-placeholder="delete-username-input" />' +
+'            </div>' +
+'            <div class="form-group" data-placeholder="delete-reason-group">' +
+'              <label for="delete-reason" class="form-label">Reason (optional)</label>' +
+'              <textarea id="delete-reason" name="reason" class="form-textarea" rows="3" placeholder="Tell us why you are leaving..." data-placeholder="delete-reason-textarea"></textarea>' +
+'            </div>' +
+'            <div class="form-actions" data-placeholder="delete-form-actions">' +
+'              <button type="submit" class="btn btn-danger" data-action="confirm-delete" data-placeholder="confirm-delete-btn">Yes, Delete My Account</button>' +
+'              <button type="button" class="btn btn-outline" data-action="cancel-delete" data-placeholder="cancel-delete-btn">Cancel</button>' +
+'            </div>' +
+'          </form>' +
+'        </div>' +
+'      </section>' +
+'    </div>' +
+'  </div>' +
+'</div>';

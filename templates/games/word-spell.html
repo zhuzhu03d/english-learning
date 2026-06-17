@@ -1,0 +1,204 @@
+var WordSpellTemplate = '<div class="page word-spell-page" role="main" aria-label="Word Spelling Game Page">' +
+'  <div class="game-container" data-placeholder="game-container">' +
+'    <!-- Page Header -->' +
+'    <header class="game-header" data-placeholder="game-header">' +
+'      <h1 class="page-title" data-placeholder="page-title">Word Spelling</h1>' +
+'      <div class="header-actions" data-placeholder="header-actions">' +
+'        <button type="button" class="btn btn-icon btn-sm" data-action="game-rules" aria-label="Game rules" data-placeholder="rules-btn">' +
+'          <span aria-hidden="true">&#8505;</span>' +
+'        </button>' +
+'        <button type="button" class="btn btn-icon btn-sm" data-action="game-settings" aria-label="Game settings" data-placeholder="settings-btn">' +
+'          <span aria-hidden="true">&#9881;</span>' +
+'        </button>' +
+'      </div>' +
+'    </header>' +
+'' +
+'    <!-- Game Info Bar -->' +
+'    <div class="game-info-bar" data-placeholder="game-info-bar" aria-label="Game statistics">' +
+'      <div class="info-item info-score" data-placeholder="info-score">' +
+'        <span class="info-label">Score</span>' +
+'        <span class="info-value" id="spellScore" data-placeholder="score-value">0</span>' +
+'      </div>' +
+'      <div class="info-item info-round" data-placeholder="info-round">' +
+'        <span class="info-label">Round</span>' +
+'        <span class="info-value" id="spellRound" data-placeholder="round-value">0 / 10</span>' +
+'      </div>' +
+'      <div class="info-item info-correct" data-placeholder="info-correct">' +
+'        <span class="info-label">Correct</span>' +
+'        <span class="info-value" id="spellCorrect" data-placeholder="correct-value">0</span>' +
+'      </div>' +
+'      <div class="info-item info-wrong" data-placeholder="info-wrong">' +
+'        <span class="info-label">Wrong</span>' +
+'        <span class="info-value" id="spellWrong" data-placeholder="wrong-value">0</span>' +
+'      </div>' +
+'      <div class="info-item info-streak" data-placeholder="info-streak">' +
+'        <span class="info-label">Streak</span>' +
+'        <span class="info-value" id="spellStreak" data-placeholder="streak-value">&#128293; 0</span>' +
+'      </div>' +
+'      <div class="info-item info-lives" data-placeholder="info-lives">' +
+'        <span class="info-label">Lives</span>' +
+'        <span class="info-value lives-display" id="spellLives" data-placeholder="lives-value">&#10084;&#10084;&#10084;</span>' +
+'      </div>' +
+'    </div>' +
+'' +
+'    <!-- Game Setup -->' +
+'    <div class="game-setup" id="gameSetup" data-placeholder="game-setup">' +
+'      <div class="setup-card" data-placeholder="setup-card">' +
+'        <h2 class="setup-title" data-placeholder="setup-title">Spell the Word!</h2>' +
+'        <p class="setup-desc" data-placeholder="setup-desc">Listen to the pronunciation or read the meaning, then spell the English word correctly using the given letters.</p>' +
+'' +
+'        <!-- Difficulty Selection -->' +
+'        <fieldset class="difficulty-selector" data-placeholder="difficulty-selector">' +
+'          <legend class="sr-only">Select difficulty level</legend>' +
+'          '<label class="diff-option" data-difficulty="easy"><input type="radio" name="spellDifficulty" value="easy" checked /><span class="diff-card"><span class="diff-icon">&#11088;</span><span class="diff-name">Easy</span><span class="diff-detail">Short words, hints available</span></span></label>' +
+'          '<label class="diff-option" data-difficulty="medium"><input type="radio" name="spellDifficulty" value="medium" /><span class="diff-card"><span class="diff-icon">&#11089;</span><span class="diff-name">Medium</span><span class="diff-detail">Medium words, fewer hints</span></span></label>' +
+'          '<label class="diff-option" data-difficulty="hard"><input type="radio" name="spellDifficulty" value="hard" /><span class="diff-card"><span class="diff-icon">&#11090;</span><span class="diff-name">Hard</span><span class="diff-detail">Long words, no hints</span></span></label>' +
+'        '</fieldset>' +
+'' +
+'        <!-- Game Mode -->' +
+'        <div class="mode-selector" data-placeholder="mode-selector">' +
+'          <label for="spellMode" class="form-label">Game Mode</label>' +
+'          <select id="spellMode" class="form-select" data-placeholder="mode-select">' +
+'            "<option value=\"meaning\">Chinese Meaning (Read & Spell)</option>" +
+'            "<option value=\"audio\">Audio Only (Listen & Spell)</option>" +
+'            "<option value=\"mixed\">Mixed Mode</option>" +
+'            "<option value=\"fill-blank\">Fill in the Blank</option>" +
+'          '</select>' +
+'        </div>' +
+'' +
+'        <!-- Word Category -->' +
+'        <div class="category-selector" data-placeholder="category-selector">' +
+'          <label for="spellCategory" class="form-label">Word Category</label>' +
+'          <select id="spellCategory" class="form-select" data-placeholder="category-select">' +
+'            '<option value="mixed">Mixed Categories</option>' +
+'            '<option value="beginner">Beginner (A1-A2)</option>' +
+'            '<option value="intermediate">Intermediate (B1-B2)</option>' +
+'            '<option value="advanced">Advanced (C1-C2)</option>' +
+'            '<option value="daily">Daily Life</option>' +
+'            '<option value="academic">Academic</option>' +
+'          '</select>' +
+'        </div>' +
+'' +
+'        <button type="button" class="btn btn-primary btn-lg btn-block" data-action="start-game" data-placeholder="start-game-btn">' +
+'          <span aria-hidden="true">&#9654;</span> Start Spelling' +
+'        </button>' +
+'      </div>' +
+'    </div>' +
+'' +
+'    <!-- Game Play Area -->' +
+'    <main class="spell-play-area hidden" id="spellPlayArea" data-placeholder="play-area">' +
+'      <!-- Progress Bar -->' +
+'      <div class="game-progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-label="Spelling game progress" data-placeholder="game-progress">' +
+'        <div class="progress-track"><div class="progress-fill" style="width: 0%;" id="spellProgressFill" data-placeholder="progress-fill"></div></div>' +
+'        <span class="progress-text" data-placeholder="progress-text">Round 1 of 10</span>' +
+'      </div>' +
+'' +
+'      <!-- Word Display Card -->' +
+'      <article class="spell-word-card" id="spellWordCard" data-placeholder="word-card">' +
+'        <div class="word-prompt-area" data-placeholder="prompt-area">' +
+'          <!-- Audio/Mode-based prompt -->' +
+'          <div class="prompt-meaning hidden" id="promptMeaning" data-placeholder="prompt-meaning">' +
+'            <span class="meaning-label" data-placeholder="meaning-label">Meaning:</span>' +
+'            <span class="meaning-text" lang="zh-CN" data-placeholder="meaning-text"></span>' +
+'          </div>' +
+'          <div class="prompt-audio" id="promptAudio" data-placeholder="prompt-audio">' +
+'            <button type="button" class="btn btn-audio-play" data-action="play-word-audio" aria-label="Listen to word pronunciation" data-placeholder="audio-play-btn">' +
+'              <span class="audio-icon" aria-hidden="true">&#128266;</span> Listen' +
+'            '</button>' +
+'            <span class="audio-plays-left" data-placeholder="audio-plays-left">Plays left: <span id="audioPlaysLeft">3</span></span>' +
+'          </div>' +
+'          <div class="prompt-sentence hidden" id="promptSentence" data-placeholder="prompt-sentence">' +
+'            <span class="sentence-label" data-placeholder="sentence-label">Sentence:</span>' +
+'            <p class="sentence-text" lang="en" data-placeholder="sentence-text"></p>' +
+'          </div>' +
+'          <div class="prompt-hint-row" data-placeholder="hint-row">' +
+'            <button type="button" class="btn btn-outline btn-sm" data-action="show-hint" data-placeholder="hint-btn">' +
+'              <span aria-hidden="true">&#128161;</span> Hint (<span id="spellHintsLeft" data-placeholder="hints-left">3</span>)' +
+'            '</button>' +
+'            <span class="hint-display hidden" id="hintDisplay" data-placeholder="hint-display"></span>' +
+'          </div>' +
+'        </div>' +
+'' +
+'        <!-- Answer Area: Letter Slots -->' +
+'        <div class="answer-slots" id="answerSlots" data-placeholder="answer-slots" aria-label="Letter slots for spelling answer">' +
+'          <!-- Slot template - dynamically generated -->' +
+'          '<div class="letter-slot slot-template hidden" data-slot-index="" data-placeholder="slot-template"><span class="slot-letter" data-placeholder="slot-letter">&nbsp;</span></div>' +
+'        </div>' +
+'' +
+'        <!-- Letter Bank (Scrambled Letters) -->' +
+'        <div class="letter-bank" id="letterBank" data-placeholder="letter-bank" aria-label="Available letters to use">' +
+'          <!-- Letter tile template -->' +
+'          '<button type="button" class="letter-tile tile-template hidden" data-letter="" data-tile-id="" data-action="select-letter" data-placeholder="tile-template"><span class="tile-letter" data-placeholder="tile-letter"></span></button>' +
+'        '</div>' +
+'' +
+'        <!-- Answer Actions -->' +
+'        <div class="answer-actions" data-placeholder="answer-actions">' +
+'          <button type="button" class="btn btn-outline" data-action="clear-answer" data-placeholder="clear-btn">' +
+'            <span aria-hidden="true">&#8634;</span> Clear All' +
+'          </button>' +
+'          <button type="button" class="btn btn-outline" data-action="undo-letter" data-placeholder="undo-btn">' +
+'            <span aria-hidden="true">&#8678;</span> Undo' +
+'          </button>' +
+'          <button type="button" class="btn btn-outline" data-action="skip-word" data-placeholder="skip-btn">' +
+'            Skip &rarr;' +
+'          </button>' +
+'          <button type="button" class="btn btn-primary btn-lg" data-action="submit-spell" disabled data-placeholder="submit-btn">' +
+'            Check &#10003;' +
+'          </button>' +
+'        </div>' +
+'      </article>' +
+'' +
+'      <!-- Feedback Panel -->' +
+'      <section class="spell-feedback hidden" id="spellFeedback" data-placeholder="feedback-panel" role="status" aria-live="polite">' +
+'        <div class="feedback-correct" id="feedbackCorrect" data-placeholder="feedback-correct" hidden>' +
+'          <span class="feedback-icon" aria-hidden="true" data-placeholder="feedback-correct-icon">&#9989;</span>' +
+'          <h3 class="feedback-title" data-placeholder="feedback-correct-title">Correct!</h3>' +
+'          <p class="feedback-word" data-placeholder="feedback-word"><strong id="correctWord" data-placeholder="correct-word"></strong></p>' +
+'          <p class="feedback-phonetic" data-placeholder="feedback-phonetic" id="correctPhonetic"></p>' +
+'          <p class="feedback-meaning" lang="zh-CN" data-placeholder="feedback-meaning" id="correctMeaning"></p>' +
+'          <p class="feedback-example" data-placeholder="feedback-example" id="correctExample"></p>' +
+'          <div class="feedback-xp" data-placeholder="feedback-xp">+<span id="xpEarned" data-placeholder="xp-earned">0</span> XP</div>' +
+'        </div>' +
+'        <div class="feedback-wrong" id="feedbackWrong" data-placeholder="feedback-wrong" hidden>' +
+'          <span class="feedback-icon" aria-hidden="true" data-placeholder="feedback-wrong-icon">&#10060;</span>' +
+'          <h3 class="feedback-title" data-placeholder="feedback-wrong-title">Not Quite Right</h3>' +
+'          <p class="feedback-your-answer" data-placeholder="your-answer">Your answer: <strong id="wrongAnswer" data-placeholder="wrong-answer"></strong></p>' +
+'          <p class="feedback-correct-answer" data-placeholder="correct-answer">Correct: <strong id="rightAnswer" data-placeholder="right-answer"></strong></p>' +
+'          <div class="feedback-xp negative" data-placeholder="feedback-xp-wrong">-1 life</div>' +
+'        </div>' +
+'        <button type="button" class="btn btn-primary" data-action="next-round" data-placeholder="next-round-btn">Next Word &rarr;</button>' +
+'      </section>' +
+'    </main>' +
+'' +
+'    <!-- Game Result Panel -->' +
+'    <section class="game-result-panel hidden" id="gameResultPanel" data-placeholder="result-panel" role="region" aria-label="Spelling game results">' +
+'      <div class="result-illustration" aria-hidden="true" data-placeholder="result-illustration">' +
+'        <span class="result-icon" data-placeholder="result-icon">&#127942;</span>' +
+'      </div>' +
+'      <h2 class="result-title" data-placeholder="result-title">Spelling Complete!</h2>' +
+'      <div class="result-stars" data-placeholder="result-stars" aria-label="Star rating">' +
+'        '<span class="star star-empty" aria-hidden="true" data-placeholder="star-1">&#9734;</span>' +
+'        '<span class="star star-empty" aria-hidden="true" data-placeholder="star-2">&#9734;</span>' +
+'        '<span class="star star-empty" aria-hidden="true" data-placeholder="star-3">&#9734;</span>' +
+'      </div>' +
+'      <div class="result-stats" data-placeholder="result-stats">' +
+'        '<div class="result-stat" data-placeholder="res-stat-score"><span class="res-stat-label">Final Score</span><span class="res-stat-value" id="resultScore" data-placeholder="res-score-val">0</span></div>' +
+'        '<div class="result-stat" data-placeholder="res-stat-correct"><span class="res-stat-label">Words Correct</span><span class="res-stat-value" id="resultCorrect" data-placeholder="res-correct-val">0</span></div>' +
+'        '<div class="result-stat" data-placeholder="res-stat-accuracy"><span class="res-stat-label">Accuracy</span><span class="res-stat-value" id="resultAccuracy" data-placeholder="res-accuracy-val">0%</span></div>' +
+'        '<div class="result-stat" data-placeholder="res-stat-best-streak"><span class="res-stat-label">Best Streak</span><span class="res-stat-value" id="resultBestStreak" data-placeholder="res-best-streak-val">0</span></div>' +
+'        '<div class="result-stat" data-placeholder="res-stat-xp"><span class="res-stat-label">XP Earned</span><span class="res-stat-value" id="resultXP" data-placeholder="res-xp-val">+0 XP</span></div>' +
+'      </div>' +
+'      <div class="result-words-reviewed" data-placeholder="words-reviewed">' +
+'        '<h3 class="reviewed-title" data-placeholder="reviewed-title">Words Practiced</h3>' +
+'        '<ul class="reviewed-word-list" id="reviewedWordList" data-placeholder="reviewed-list">' +
+'          "<li class=\"reviewed-word-item template hidden\" data-placeholder=\"reviewed-item-template\"><span class=\"rw-status\" data-placeholder=\"rw-status\"></span><span class=\"rw-en\" lang=\"en\" data-placeholder=\"rw-en\"></span><span class=\"rw-arrow\">&rarr;</span><span class=\"rw-zh\" lang=\"zh-CN\" data-placeholder=\"rw-zh\"></span></li>" +
+'        '</ul>' +
+'      </div>' +
+'      <div class="result-actions" data-placeholder="result-actions">' +
+'        '<button type="button" class="btn btn-outline" data-action="share-result" data-placeholder="share-btn"><span aria-hidden="true">&#128279;</span> Share</button>' +
+'        '<button type="button" class="btn btn-primary" data-action="play-again" data-placeholder="play-again-btn"><span aria-hidden="true">&#8635;</span> Play Again</button>' +
+'        '<button type="button" class="btn btn-primary" data-action="review-mistakes" data-placeholder="review-mistakes-btn">Review Mistakes</button>' +
+'      </div>' +
+'    </section>' +
+'  </div>' +
+'</div>';

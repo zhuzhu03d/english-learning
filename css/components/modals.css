@@ -1,0 +1,558 @@
+/* ==========================================================================
+   Modal Components - English Learning App
+   Version: 1.0.0
+   Description: Modal dialogs, overlays, drawers, and confirmation dialogs.
+                Uses BEM-like naming convention.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. MODAL OVERLAY (Backdrop)
+   -------------------------------------------------------------------------- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal, 1000);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-lg, 24px);
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity var(--transition-normal, 250ms ease);
+}
+
+.modal-overlay.is-visible,
+.modal-overlay--open {
+  display: flex;
+  opacity: 1;
+}
+
+.modal-overlay--fade-in {
+  animation: modalOverlayIn 0.25s ease forwards;
+}
+
+@keyframes modalOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* --------------------------------------------------------------------------
+   2. MODAL DIALOG
+   -------------------------------------------------------------------------- */
+.modal {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  max-height: calc(100vh - var(--space-3xl, 48px));
+  background-color: var(--bg-card, #ffffff);
+  border-radius: var(--border-radius-xl, 16px);
+  box-shadow: var(--shadow-xl, 0 20px 25px rgba(0, 0, 0, 0.08), 0 10px 10px rgba(0, 0, 0, 0.04));
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: modalSlideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Modal sizes */
+.modal--sm {
+  max-width: 380px;
+}
+
+.modal--lg {
+  max-width: 640px;
+}
+
+.modal--xl {
+  max-width: 860px;
+}
+
+.modal--fullscreen {
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+/* Modal with scrollable body */
+.modal--scrollable .modal__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* --------------------------------------------------------------------------
+   3. MODAL HEADER
+   -------------------------------------------------------------------------- */
+.modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md, 16px);
+  padding: var(--space-lg, 20px) var(--space-lg, 24px);
+  border-bottom: 1px solid var(--border-color, #e5e7eb);
+  flex-shrink: 0;
+}
+
+.modal__title {
+  font-size: var(--font-size-lg, 1.125rem);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--text-primary, #111827);
+  margin: 0;
+  line-height: var(--line-height-tight, 1.25);
+}
+
+.modal__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: none;
+  border: none;
+  color: var(--text-secondary, #6b7280);
+  cursor: pointer;
+  border-radius: var(--border-radius-md, 8px);
+  font-size: var(--font-size-lg, 1.125rem);
+  transition:
+    color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease);
+  flex-shrink: 0;
+  padding: 4px;
+}
+
+.modal__close:hover {
+  color: var(--text-primary, #111827);
+  background-color: var(--bg-secondary, #f9fafb);
+}
+
+.modal__close:focus-visible {
+  box-shadow: var(--focus-ring, 0 0 0 3px rgba(79, 70, 229, 0.3));
+}
+
+/* --------------------------------------------------------------------------
+   4. MODAL BODY
+   -------------------------------------------------------------------------- */
+.modal__body {
+  padding: var(--space-lg, 24px);
+  color: var(--text-secondary, #6b7280);
+  line-height: var(--line-height-relaxed, 1.625);
+  font-size: var(--font-size-base, 1rem);
+  overflow-y: auto;
+  flex: 1;
+}
+
+.modal__body p:last-child {
+  margin-bottom: 0;
+}
+
+/* --------------------------------------------------------------------------
+   5. MODAL FOOTER
+   -------------------------------------------------------------------------- */
+.modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm, 10px);
+  padding: var(--space-md, 16px) var(--space-lg, 24px);
+  border-top: 1px solid var(--border-color, #e5e7eb);
+  background-color: var(--bg-secondary, #f9fafb);
+  flex-shrink: 0;
+}
+
+.modal__footer--centered {
+  justify-content: center;
+}
+
+.modal__footer--spaced {
+  justify-content: space-between;
+}
+
+/* --------------------------------------------------------------------------
+   6. CONFIRMATION DIALOG
+   -------------------------------------------------------------------------- */
+.confirm-dialog {
+  text-align: center;
+  padding: var(--space-xl, 32px) var(--space-lg, 24px);
+}
+
+.confirm-dialog__icon {
+  font-size: var(--font-size-hero, 3rem);
+  margin-bottom: var(--space-md, 16px);
+  display: block;
+}
+
+.confirm-dialog__icon--danger {
+  color: var(--color-danger, #ef4444);
+}
+
+.confirm-dialog__icon--warning {
+  color: var(--color-warning, #f59e0b);
+}
+
+.confirm-dialog__icon--success {
+  color: var(--color-success, #10b981);
+}
+
+.confirm-dialog__icon--info {
+  color: var(--color-info, #3b82f6);
+}
+
+.confirm-dialog__title {
+  font-size: var(--font-size-lg, 1.125rem);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--text-primary, #111827);
+  margin-bottom: var(--space-sm, 8px);
+}
+
+.confirm-dialog__message {
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--font-size-base, 1rem);
+  line-height: var(--line-height-relaxed, 1.625);
+  margin-bottom: var(--space-lg, 24px);
+}
+
+.confirm-dialog__actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-sm, 12px);
+}
+
+/* --------------------------------------------------------------------------
+   7. DRAWER / SIDESHEET
+   -------------------------------------------------------------------------- */
+.drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal, 1000);
+  display: none;
+  background-color: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+.drawer-overlay.is-open {
+  display: block;
+  animation: drawerOverlayFadeIn 0.25s ease forwards;
+}
+
+@keyframes drawerOverlayFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  z-index: calc(var(--z-modal, 1000) + 1);
+  background-color: var(--bg-card, #ffffff);
+  box-shadow: var(--shadow-xl, 0 20px 25px rgba(0, 0, 0, 0.08), 0 10px 10px rgba(0, 0, 0, 0.04));
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Drawer from right */
+.drawer--right {
+  right: 0;
+  width: 360px;
+  transform: translateX(100%);
+  animation: drawerSlideRight 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.drawer--right.is-closing {
+  animation: drawerSlideOutRight 0.25s ease-in forwards;
+}
+
+@keyframes drawerSlideRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes drawerSlideOutRight {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
+/* Drawer from left */
+.drawer--left {
+  left: 0;
+  width: 320px;
+  transform: translateX(-100%);
+  animation: drawerSlideLeft 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.drawer--left.is-closing {
+  animation: drawerSlideOutLeft 0.25s ease-in forwards;
+}
+
+@keyframes drawerSlideLeft {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes drawerSlideOutLeft {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+
+/* Drawer sizes */
+.drawer--sm { width: 280px; }
+.drawer--lg { width: 480px; }
+
+/* Drawer header */
+.drawer__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-lg, 20px) var(--space-lg, 24px);
+  border-bottom: 1px solid var(--border-color, #e5e7eb);
+  flex-shrink: 0;
+}
+
+.drawer__title {
+  font-size: var(--font-size-lg, 1.125rem);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--text-primary, #111827);
+  margin: 0;
+}
+
+.drawer__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: none;
+  border: none;
+  color: var(--text-secondary, #6b7280);
+  cursor: pointer;
+  border-radius: var(--border-radius-md, 8px);
+  font-size: var(--font-size-base, 1rem);
+  padding: 4px;
+  transition:
+    color var(--transition-fast, 150ms ease),
+    background-color var(--transition-fast, 150ms ease);
+}
+
+.drawer__close:hover {
+  color: var(--text-primary, #111827);
+  background-color: var(--bg-secondary, #f9fafb);
+}
+
+/* Drawer body */
+.drawer__body {
+  padding: var(--space-lg, 24px);
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* Drawer footer */
+.drawer__footer {
+  padding: var(--space-md, 16px) var(--space-lg, 24px);
+  border-top: 1px solid var(--border-color, #e5e7eb);
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------
+   8. TOOLTIP
+   -------------------------------------------------------------------------- */
+.tooltip {
+  position: absolute;
+  z-index: var(--z-tooltip, 1100);
+  padding: var(--space-xs, 6px) var(--space-sm, 12px);
+  font-size: var(--font-size-xs, 0.75rem);
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--text-inverse, #ffffff);
+  background-color: var(--text-primary, #111827);
+  border-radius: var(--border-radius-md, 8px);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity var(--transition-faster, 100ms ease),
+    transform var(--transition-faster, 100ms ease);
+  line-height: var(--line-height-normal, 1.5);
+}
+
+.tooltip.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.tooltip::after {
+  content: '';
+  position: absolute;
+  border: 5px solid transparent;
+}
+
+/* Tooltip positions */
+.tooltip--top {
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+}
+
+.tooltip--top.is-visible {
+  transform: translateX(-50%) translateY(0);
+}
+
+.tooltip--top::after {
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-top-color: var(--text-primary, #111827);
+}
+
+.tooltip--bottom {
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-4px);
+}
+
+.tooltip--bottom.is-visible {
+  transform: translateX(-50%) translateY(0);
+}
+
+.tooltip--bottom::after {
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-bottom-color: var(--text-primary, #111827);
+}
+
+.tooltip--left {
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%) translateX(4px);
+}
+
+.tooltip--left.is-visible {
+  transform: translateY(-50%) translateX(0);
+}
+
+.tooltip--left::after {
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  border-left-color: var(--text-primary, #111827);
+}
+
+.tooltip--right {
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px);
+}
+
+.tooltip--right.is-visible {
+  transform: translateY(-50%) translateX(0);
+}
+
+.tooltip--right::after {
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  border-right-color: var(--text-primary, #111827);
+}
+
+/* --------------------------------------------------------------------------
+   9. POPOVER
+   -------------------------------------------------------------------------- */
+.popover {
+  position: absolute;
+  z-index: var(--z-dropdown, 100);
+  min-width: 200px;
+  background-color: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--border-radius-lg, 12px);
+  box-shadow: var(--shadow-lg, 0 10px 15px rgba(0, 0, 0, 0.07), 0 4px 6px rgba(0, 0, 0, 0.03));
+  padding: var(--space-sm, 8px);
+  opacity: 0;
+  transform: scale(0.95);
+  transform-origin: top center;
+  transition:
+    opacity var(--transition-faster, 100ms ease),
+    transform var(--transition-faster, 100ms ease);
+}
+
+.popover.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.popover__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm, 8px);
+  width: 100%;
+  padding: var(--space-sm, 8px) var(--space-md, 12px);
+  font-size: var(--font-size-sm, 0.875rem);
+  color: var(--text-primary, #111827);
+  text-decoration: none;
+  border-radius: var(--border-radius-md, 8px);
+  border: none;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background-color var(--transition-fast, 150ms ease);
+}
+
+.popover__item:hover {
+  background-color: var(--bg-secondary, #f9fafb);
+}
+
+.popover__divider {
+  height: 1px;
+  background-color: var(--border-color, #e5e7eb);
+  margin: var(--space-xs, 4px) 0;
+}
+
+/* --------------------------------------------------------------------------
+   10. RESPONSIVE
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .modal {
+    max-width: 100%;
+    max-height: 100vh;
+    border-radius: var(--border-radius-lg, 12px);
+    margin: var(--space-sm, 8px);
+  }
+
+  .modal--fullscreen {
+    border-radius: 0;
+    margin: 0;
+  }
+
+  .modal__header,
+  .modal__body,
+  .modal__footer {
+    padding-left: var(--space-md, 20px);
+    padding-right: var(--space-md, 20px);
+  }
+
+  .drawer--right,
+  .drawer--left {
+    width: 85vw;
+    max-width: 360px;
+  }
+
+  .confirm-dialog {
+    padding: var(--space-lg, 24px) var(--space-md, 20px);
+  }
+}

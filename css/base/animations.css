@@ -1,0 +1,1357 @@
+/* ==========================================================================
+   Animation System - English Learning App
+   Version: 1.0.0
+   Description: Comprehensive animation library including keyframes, utility
+                classes, and transition helpers for all UI interactions.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. ANIMATION KEYFRAMES - Fade Animations
+   -------------------------------------------------------------------------- */
+
+/* Fade In */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes fadeInRight {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Fade Out */
+@keyframes fadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes fadeOutUp {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+}
+
+@keyframes fadeOutDown {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+@keyframes fadeOutLeft {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+}
+
+@keyframes fadeOutRight {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. ANIMATION KEYFRAMES - Slide Animations
+   -------------------------------------------------------------------------- */
+@keyframes slideInUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideInDown {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideOutUp {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes slideOutDown {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes slideOutLeft {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes slideOutRight {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. ANIMATION KEYFRAMES - Scale Animations
+   -------------------------------------------------------------------------- */
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes scaleOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes zoomIn {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes zoomOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. ANIMATION KEYFRAMES - Bounce & Elastic
+   -------------------------------------------------------------------------- */
+@keyframes bounce {
+  0%, 20%, 53%, 80%, 100% {
+    animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1);
+    transform: translateY(0);
+  }
+  40%, 43% {
+    animation-timing-function: cubic-bezier(0.755, 0.05, 0.855, 0.06);
+    transform: translateY(-30px);
+  }
+  70% {
+    animation-timing-function: cubic-bezier(0.755, 0.05, 0.855, 0.06);
+    transform: translateY(-15px);
+  }
+  90% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes bounceIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  70% {
+    transform: scale(0.9);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes bounceInUp {
+  0% {
+    opacity: 0;
+    transform: translateY(800px);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-25px);
+  }
+  75% {
+    transform: translateY(10px);
+  }
+  90% {
+    transform: translateY(-5px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes elasticIn {
+  0% {
+    transform: scale(0);
+  }
+  55% {
+    transform: scale(1.05);
+  }
+  70% {
+    transform: scale(0.95);
+  }
+  85% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. ANIMATION KEYFRAMES - Shake & Wobble
+   -------------------------------------------------------------------------- */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-8px); }
+  20%, 40%, 60%, 80% { transform: translateX(8px); }
+}
+
+@keyframes shakeX {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-6px); }
+  20%, 40%, 60%, 80% { transform: translateX(6px); }
+}
+
+@keyframes shakeY {
+  0%, 100% { transform: translateY(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateY(-6px); }
+  20%, 40%, 60%, 80% { transform: translateY(6px); }
+}
+
+@keyframes wobble {
+  0% { transform: translateX(0%); }
+  15% { transform: translateX(-25%) rotate(-5deg); }
+  30% { transform: translateX(20%) rotate(3deg); }
+  45% { transform: translateX(-15%) rotate(-3deg); }
+  60% { transform: translateX(10%) rotate(2deg); }
+  75% { transform: translateX(-5%) rotate(-1deg); }
+  100% { transform: translateX(0%); }
+}
+
+@keyframes jello {
+  0%, 11.1%, 100% { transform: none; }
+  22.2% { transform: skewX(-12.5deg) skewY(-12.5deg); }
+  33.3% { transform: skewX(6.25deg) skewY(6.25deg); }
+  44.4% { transform: skewX(-3.125deg) skewY(-3.125deg); }
+  55.5% { transform: skewX(1.5625deg) skewY(1.5625deg); }
+  66.6% { transform: skewX(-0.78125deg) skewY(-0.78125deg); }
+  77.7% { transform: skewX(0.390625deg) skewY(0.390625deg); }
+  88.8% { transform: skewX(-0.1953125deg) skewY(-0.1953125deg); }
+}
+
+/* --------------------------------------------------------------------------
+   6. ANIMATION KEYFRAMES - Rotation
+   -------------------------------------------------------------------------- */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes spinReverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes pulseRotate {
+  0% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(90deg) scale(1.05); }
+  50% { transform: rotate(180deg) scale(1); }
+  75% { transform: rotate(270deg) scale(1.05); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+/* --------------------------------------------------------------------------
+   7. ANIMATION KEYFRAMES - Pulse & Heartbeat
+   -------------------------------------------------------------------------- */
+@keyframes pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 15px rgba(79, 70, 229, 0);
+  }
+}
+
+@keyframes heartbeat {
+  0% { transform: scale(1); }
+  14% { transform: scale(1.15); }
+  28% { transform: scale(1); }
+  42% { transform: scale(1.15); }
+  70% { transform: scale(1); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ping {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  75%, 100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   8. ANIMATION KEYFRAMES - Progress Bar
+   -------------------------------------------------------------------------- */
+@keyframes progressIndeterminate {
+  0% {
+    left: -40%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+@keyframes progressBarFill {
+  from {
+    width: 0%;
+  }
+  to {
+    width: var(--progress-target, 100%);
+  }
+}
+
+@keyframes progressShimmer {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9. ANIMATION KEYFRAMES - Skeleton Loading Shimmer
+   -------------------------------------------------------------------------- */
+@keyframes shimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+
+@keyframes skeletonPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   10. ANIMATION KEYFRAMES - Page Transitions
+   -------------------------------------------------------------------------- */
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pageExit {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes pageSlideLeft {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pageSlideRight {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   11. ANIMATION KEYFRAMES - Card Flip
+   -------------------------------------------------------------------------- */
+@keyframes flipIn {
+  0% {
+    transform: perspective(600px) rotateY(-180deg);
+    opacity: 0;
+  }
+  100% {
+    transform: perspective(600px) rotateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes flipOut {
+  0% {
+    transform: perspective(600px) rotateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(600px) rotateY(180deg);
+    opacity: 0;
+  }
+}
+
+@keyframes flipCard {
+  0% {
+    transform: rotateY(0deg);
+  }
+  100% {
+    transform: rotateY(180deg);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   12. ANIMATION KEYFRAMES - Typing Indicator
+   -------------------------------------------------------------------------- */
+@keyframes typingDotBounce {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-8px);
+    opacity: 1;
+  }
+}
+
+@keyframes typewriter {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+@keyframes blinkCaret {
+  from, to { border-color: transparent; }
+  50% { border-color: var(--color-primary, #4f46e5); }
+}
+
+@keyframes textReveal {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   13. ANIMATION KEYFRAMES - Notification / Toast
+   -------------------------------------------------------------------------- */
+@keyframes slideInFromRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideOutToRight {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+@keyframes slideInFromTop {
+  from {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInFromBottom {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes notificationPop {
+  0% {
+    transform: translateX(100%) scale(0.8);
+    opacity: 0;
+  }
+  50% {
+    transform: translateX(-5%) scale(1.02);
+  }
+  100% {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   14. ANIMATION KEYFRAMES - Tooltip Appear/Disappear
+   -------------------------------------------------------------------------- */
+@keyframes tooltipAppear {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes tooltipDisappear {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.9) translateY(4px);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   15. ANIMATION KEYFRAMES - Drawer / Sidebar
+   -------------------------------------------------------------------------- */
+@keyframes drawerSlideInLeft {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes drawerSlideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes drawerSlideOutLeft {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes drawerSlideOutRight {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   16. ANIMATION KEYFRAMES - Accordion / Expand/Collapse
+   -------------------------------------------------------------------------- */
+@keyframes expandDown {
+  from {
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+  }
+  to {
+    max-height: 500px;
+    opacity: 1;
+    overflow: visible;
+  }
+}
+
+@keyframes collapseUp {
+  from {
+    max-height: 500px;
+    opacity: 1;
+    overflow: visible;
+  }
+  to {
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   17. ANIMATION KEYFRAMES - Counter / Number Animation
+   -------------------------------------------------------------------------- */
+@keyframes countUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scorePop {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.3);
+    color: var(--color-success, #10b981);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes confettiFall {
+  0% {
+    transform: translateY(-100vh) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(100vh) rotate(720deg);
+    opacity: 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   18. ANIMATION KEYFRAMES - Game-Specific
+   -------------------------------------------------------------------------- */
+
+/* Correct answer celebration */
+@keyframes correctAnswer {
+  0% {
+    background-color: var(--color-success-light, #d1fae5);
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.08);
+  }
+  60% {
+    background-color: var(--color-success-light, #d1fae5);
+    transform: scale(1);
+  }
+  100% {
+    background-color: transparent;
+    transform: scale(1);
+  }
+}
+
+/* Wrong answer shake */
+@keyframes wrongAnswer {
+  0%, 100% {
+    transform: translateX(0);
+    background-color: transparent;
+  }
+  10%, 30%, 50%, 70%, 90% {
+    transform: translateX(-5px);
+    background-color: var(--color-danger-light, #fee2e2);
+  }
+  20%, 40%, 60%, 80% {
+    transform: translateX(5px);
+    background-color: var(--color-danger-light, #fee2e2);
+  }
+}
+
+/* Letter tile reveal */
+@keyframes tileReveal {
+  0% {
+    transform: rotateX(90deg);
+    opacity: 0;
+  }
+  100% {
+    transform: rotateX(0deg);
+    opacity: 1;
+  }
+}
+
+/* Timer countdown pulse */
+@keyframes timerPulse {
+  0%, 100% {
+    color: inherit;
+    transform: scale(1);
+  }
+  50% {
+    color: var(--color-danger, #ef4444);
+    transform: scale(1.1);
+  }
+}
+
+/* Streak fire effect */
+@keyframes streakFire {
+  0%, 100% {
+    filter: brightness(1) saturate(1);
+    text-shadow: none;
+  }
+  50% {
+    filter: brightness(1.2) saturate(1.3);
+    text-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+  }
+}
+
+/* Match game card match */
+@keyframes matchSuccess {
+  0% {
+    transform: scale(1);
+    box-shadow: var(--shadow-md, 0 4px 6px rgba(0,0,0,0.07));
+  }
+  50% {
+    transform: scale(1.05);
+    box-shadow: var(--shadow-success, 0 4px 14px rgba(16,185,129,0.35));
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: var(--shadow-success, 0 4px 14px rgba(16,185,129,0.35));
+    opacity: 0.7;
+  }
+}
+
+/* Hangman part appear */
+@keyframes hangmanPartAppear {
+  from {
+    stroke-dashoffset: 200;
+    opacity: 0;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   19. UTILITY CLASSES - Animation Application
+   -------------------------------------------------------------------------- */
+
+/* Base animation class */
+.animate {
+  animation-duration: var(--animation-duration-normal, 300ms);
+  animation-fill-mode: both;
+  animation-timing-function: var(--animation-easing-default, cubic-bezier(0.4, 0, 0.2, 1));
+}
+
+/* Duration modifiers */
+.animate-fast {
+  animation-duration: var(--animation-duration-fast, 150ms);
+}
+.animate-normal {
+  animation-duration: var(--animation-duration-normal, 300ms);
+}
+.animate-slow {
+  animation-duration: var(--animation-duration-slow, 500ms);
+}
+
+/* Delay modifiers */
+.delay-0 { animation-delay: 0ms; }
+.delay-100 { animation-delay: 100ms; }
+.delay-200 { animation-delay: 200ms; }
+.delay-300 { animation-delay: 300ms; }
+.delay-400 { animation-delay: 400ms; }
+.delay-500 { animation-delay: 500ms; }
+.delay-700 { animation-delay: 700ms; }
+.delay-1000 { animation-delay: 1000ms; }
+
+/* Infinite loop */
+.animate-infinite {
+  animation-iteration-count: infinite;
+}
+
+/* Alternate direction */
+.animate-alternate {
+  animation-direction: alternate;
+}
+
+/* Fill modes */
+.animate-forwards {
+  animation-fill-mode: forwards;
+}
+.animate-backwards {
+  animation-fill-mode: backwards;
+}
+.animate-both {
+  animation-fill-mode: both;
+}
+
+/* Paused state */
+.animate-paused {
+  animation-play-state: paused !important;
+}
+
+/* --------------------------------------------------------------------------
+   20. FADE ANIMATIONS - Utility Classes
+   -------------------------------------------------------------------------- */
+.fade-in { animation-name: fadeIn; }
+.fade-in-up { animation-name: fadeInUp; }
+.fade-in-down { animation-name: fadeInDown; }
+.fade-in-left { animation-name: fadeInLeft; }
+.fade-in-right { animation-name: fadeInRight; }
+
+.fade-out { animation-name: fadeOut; }
+.fade-out-up { animation-name: fadeOutUp; }
+.fade-out-down { animation-name: fadeOutDown; }
+.fade-out-left { animation-name: fadeOutLeft; }
+.fade-out-right { animation-name: fadeOutRight; }
+
+/* --------------------------------------------------------------------------
+   21. SLIDE ANIMATIONS - Utility Classes
+   -------------------------------------------------------------------------- */
+.slide-in-up { animation-name: slideInUp; }
+.slide-in-down { animation-name: slideInDown; }
+.slide-in-left { animation-name: slideInLeft; }
+.slide-in-right { animation-name: slideInRight; }
+
+.slide-out-up { animation-name: slideOutUp; }
+.slide-out-down { animation-name: slideOutDown; }
+.slide-out-left { animation-name: slideOutLeft; }
+.slide-out-right { animation-name: slideOutRight; }
+
+/* --------------------------------------------------------------------------
+   22. SCALE ANIMATIONS - Utility Classes
+   -------------------------------------------------------------------------- */
+.scale-in { animation-name: scaleIn; }
+.scale-out { animation-name: scaleOut; }
+.zoom-in { animation-name: zoomIn; }
+.zoom-out { animation-name: zoomOut; }
+.pop-in { animation-name: popIn; }
+
+/* --------------------------------------------------------------------------
+   23. BOUNCE & SHAKE - Utility Classes
+   -------------------------------------------------------------------------- */
+.bounce { animation-name: bounce; animation-duration: 1s; }
+.bounce-in { animation-name: bounceIn; }
+.bounce-in-up { animation-name: bounceInUp; }
+.elastic-in { animation-name: elasticIn; }
+
+.shake { animation-name: shake; animation-duration: 0.82s; }
+.shake-x { animation-name: shakeX; animation-duration: 0.82s; }
+.shake-y { animation-name: shakeY; animation-duration: 0.82s; }
+.wobble { animation-name: wobble; animation-duration: 1s; }
+.jello { animation-name: jello; animation-duration: 1s; }
+
+/* --------------------------------------------------------------------------
+   24. ROTATION - Utility Classes
+   -------------------------------------------------------------------------- */
+.spin { animation-name: spin; animation-duration: 1s; animation-timing-function: linear; animation-iteration-count: infinite; }
+.spin-reverse { animation-name: spinReverse; animation-duration: 1s; animation-timing-function: linear; animation-iteration-count: infinite; }
+.pulse-rotate { animation-name: pulseRotate; animation-duration: 2s; animation-iteration-count: infinite; }
+
+/* --------------------------------------------------------------------------
+   25. PULSE - Utility Classes
+   -------------------------------------------------------------------------- */
+.pulse { animation-name: pulse; animation-duration: 1s; animation-iteration-count: infinite; }
+.pulse-glow { animation-name: pulseGlow; animation-duration: 2s; animation-iteration-count: infinite; }
+.heartbeat { animation-name: heartbeat; animation-duration: 1.3s; animation-iteration-count: infinite; }
+.ping { animation-name: ping; animation-duration: 1s; animation-iteration-count: infinite; }
+
+/* --------------------------------------------------------------------------
+   26. PAGE TRANSITIONS - Utility Classes
+   -------------------------------------------------------------------------- */
+.page-enter { animation-name: pageEnter; }
+.page-exit { animation-name: pageExit; }
+.page-slide-left { animation-name: pageSlideLeft; }
+.page-slide-right { animation-name: pageSlideRight; }
+
+/* Staggered children animations for lists */
+.stagger-children > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-children > *:nth-child(2) { animation-delay: 50ms; }
+.stagger-children > *:nth-child(3) { animation-delay: 100ms; }
+.stagger-children > *:nth-child(4) { animation-delay: 150ms; }
+.stagger-children > *:nth-child(5) { animation-delay: 200ms; }
+.stagger-children > *:nth-child(6) { animation-delay: 250ms; }
+.stagger-children > *:nth-child(7) { animation-delay: 300ms; }
+.stagger-children > *:nth-child(8) { animation-delay: 350ms; }
+.stagger-children > *:nth-child(9) { animation-delay: 400ms; }
+.stagger-children > *:nth-child(10) { animation-delay: 450ms; }
+.stagger-children > *:nth-child(n+11) { animation-delay: 500ms; }
+
+/* --------------------------------------------------------------------------
+   27. CARD FLIP - Utility Classes
+   -------------------------------------------------------------------------- */
+.flip-in { animation-name: flipIn; animation-duration: 600ms; }
+.flip-out { animation-name: flipOut; animation-duration: 600ms; }
+
+/* Card flip container (requires JS to toggle .flipped class) */
+.card-flip-container {
+  perspective: 1000px;
+}
+
+.card-flip-container .card-flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  transform-style: preserve-3d;
+}
+
+.card-flip-container.flipped .card-flip-inner {
+  transform: rotateY(180deg);
+}
+
+.card-flip-front,
+.card-flip-back {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-flip-back {
+  transform: rotateY(180deg);
+}
+
+/* --------------------------------------------------------------------------
+   28. TYPING INDICATOR - Utility Classes
+   -------------------------------------------------------------------------- */
+.typing-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 14px;
+  background-color: var(--bg-tertiary, #f3f4f6);
+  border-radius: var(--border-radius-full, 9999px);
+}
+
+.typing-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--text-tertiary, #9ca3af);
+  animation: typingDotBounce 1.4s ease-in-out infinite;
+}
+
+.typing-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.typing-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+/* Typewriter effect */
+.typewriter {
+  overflow: hidden;
+  white-space: nowrap;
+  border-right: 2px solid var(--color-primary, #4f46e5);
+  animation:
+    typewriter steps(40, end) 2s forwards,
+    blinkCaret 0.75s step-end infinite;
+}
+
+/* Text reveal */
+.text-reveal {
+  animation: textReveal 0.6s ease forwards;
+}
+
+/* --------------------------------------------------------------------------
+   29. NOTIFICATION / TOAST - Utility Classes
+   -------------------------------------------------------------------------- */
+.notification-slide-in {
+  animation: notificationPop 350ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.notification-slide-out {
+  animation: slideOutToRight 250ms ease forwards;
+}
+
+.toast-enter {
+  animation: slideInFromRight 300ms cubic-bezier(0.21, 1.02, 0.73, 1) forwards;
+}
+
+.toast-exit {
+  animation: slideOutToRight 250ms ease forwards;
+}
+
+/* --------------------------------------------------------------------------
+   30. TOOLTIP - Utility Classes
+   -------------------------------------------------------------------------- */
+.tooltip-enter {
+  animation: tooltipAppear 150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.tooltip-exit {
+  animation: tooltipDisappear 100ms ease forwards;
+}
+
+/* --------------------------------------------------------------------------
+   31. SKELETON LOADING - Utility Classes
+   -------------------------------------------------------------------------- */
+.skeleton {
+  background-color: var(--bg-tertiary, #f3f4f6);
+  background-image: linear-gradient(
+    90deg,
+    var(--bg-tertiary, #f3f4f6) 0px,
+    var(--bg-secondary, #f9fafb) 40px,
+    var(--bg-tertiary, #f3f4f6) 80px
+  );
+  background-size: 600px;
+  animation: shimmer 1.8s ease-in-out infinite;
+  border-radius: var(--border-radius, 8px);
+  position: relative;
+  overflow: hidden;
+}
+
+.skeleton-pulse {
+  background-color: var(--bg-tertiary, #f3f4f6);
+  animation: skeletonPulse 1.8s ease-in-out infinite;
+  border-radius: var(--border-radius, 8px);
+}
+
+/* Skeleton shapes */
+.skeleton-text {
+  height: 14px;
+  margin-bottom: 8px;
+  border-radius: 4px;
+}
+
+.skeleton-text-sm {
+  height: 10px;
+  width: 60%;
+  margin-bottom: 8px;
+  border-radius: 4px;
+}
+
+.skeleton-title {
+  height: 22px;
+  width: 40%;
+  margin-bottom: 16px;
+  border-radius: 4px;
+}
+
+.skeleton-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+
+.skeleton-avatar-lg {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+}
+
+.skeleton-image {
+  width: 100%;
+  padding-top: 56.25%; /* 16:9 aspect ratio */
+  border-radius: var(--border-radius, 8px);
+}
+
+.skeleton-card {
+  padding: var(--space-md, 16px);
+  border-radius: var(--border-radius-lg, 12px);
+  border: 1px solid var(--border-color, #e5e7eb);
+}
+
+.skeleton-button {
+  height: 40px;
+  width: 120px;
+  border-radius: var(--border-radius, 8px);
+}
+
+.skeleton-circle {
+  border-radius: 50%;
+}
+
+/* Skeleton row (for table rows) */
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md, 16px);
+  padding: var(--space-md, 16px);
+  border-bottom: 1px solid var(--border-color-light, #f3f4f6);
+}
+
+/* --------------------------------------------------------------------------
+   32. PROGRESS BAR ANIMATION - Utility Classes
+   -------------------------------------------------------------------------- */
+.progress-animated {
+  animation: progressBarFill 1s ease-out forwards;
+}
+
+.progress-indeterminate::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.4),
+    transparent
+  );
+  animation: progressIndeterminate 1.5s ease-in-out infinite;
+}
+
+.progress-shimmer {
+  background-size: 200% 100%;
+  animation: progressShimmer 2s linear infinite;
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.3) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* --------------------------------------------------------------------------
+   33. HOVER TRANSITIONS - Interactive States
+   -------------------------------------------------------------------------- */
+.hover-lift {
+  transition: transform var(--transition-normal, 250ms ease),
+              box-shadow var(--transition-normal, 250ms ease);
+}
+
+.hover-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg, 0 10px 15px rgba(0,0,0,0.1), 0 4px 6px rgba(0,0,0,0.05));
+}
+
+.hover-scale {
+  transition: transform var(--transition-fast, 150ms ease);
+}
+
+.hover-scale:hover {
+  transform: scale(1.03);
+}
+
+.hover-glow {
+  transition: box-shadow var(--transition-normal, 250ms ease);
+}
+
+.hover-glow:hover {
+  box-shadow: var(--shadow-primary, 0 4px 14px rgba(79, 70, 229, 0.35));
+}
+
+.hover-brighten {
+  transition: filter var(--transition-fast, 150ms ease);
+}
+
+.hover-brighten:hover {
+  filter: brightness(1.05);
+}
+
+.hover-rotate {
+  transition: transform var(--transition-normal, 250ms ease);
+}
+
+.hover-rotate:hover {
+  transform: rotate(3deg);
+}
+
+/* Focus-within animation */
+.focus-ring:focus-within {
+  outline: none;
+  box-shadow: var(--focus-ring, 0 0 0 3px rgba(79, 70, 229, 0.3));
+  border-radius: var(--border-radius, 8px);
+}
+
+/* --------------------------------------------------------------------------
+   34. REDUCED MOTION - Respect User Preference
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate,
+  .animate-fast,
+  .animate-normal,
+  .animate-slow,
+  .animate-infinite,
+  .spin,
+  .pulse,
+  .ping,
+  .heartbeat,
+  .typing-dot,
+  .skeleton,
+  .skeleton-pulse,
+  .progress-indeterminate::after,
+  .progress-shimmer {
+    animation: none !important;
+  }
+
+  .hover-lift:hover,
+  .hover-scale:hover,
+  .hover-rotate:hover {
+    transform: none !important;
+  }
+}
