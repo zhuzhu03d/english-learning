@@ -32,8 +32,7 @@ router.post('/chat', authenticateToken, aiLimiter, async function(req, res, next
       return res.status(400).json({ error: 'API Key 解密失败，请重新保存' });
     }
 
-    // Forward to GLM API
-    var fetch = (await import('node-fetch')).default;
+    // Forward to GLM API (Node >= 18 provides fetch as a global)
     var response = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
       method: 'POST',
       headers: {

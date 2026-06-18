@@ -1,0 +1,29 @@
+{
+  "root": true,
+  "env": {
+    "node": true,
+    "commonjs": true,
+    "es2020": true
+  },
+  "parserOptions": {
+    "ecmaVersion": 2020
+  },
+  "rules": {
+    "no-unused-vars": ["warn", { "args": "none" }],
+    "no-console": "off",
+    "eqeqeq": ["warn", "smart"],
+    "no-dupe-keys": "error",
+    "no-duplicate-case": "error",
+    "no-unreachable": "error",
+    "no-constant-condition": "warn",
+    "no-empty": "warn",
+    "no-extra-semi": "warn",
+    "no-unexpected-multiline": "error",
+    "curly": ["warn", "multi-line"],
+    "no-redeclare": "warn",
+    "no-shadow": "warn",
+    "semi": ["warn", "always"],
+    "no-trailing-spaces": "warn",
+    "no-mixed-spaces-and-tabs": "warn"
+  }
+}

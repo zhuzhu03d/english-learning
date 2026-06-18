@@ -7,7 +7,9 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "lint": "eslint ../server/ --ext .js",
-    "lint:fix": "eslint ../server/ --ext .js --fix"
+    "lint:fix": "eslint ../server/ --ext .js --fix",
+    "test": "jest --testPathIgnorePatterns=node_modules",
+    "test:watch": "jest --watch"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -21,6 +23,18 @@
   },
   "devDependencies": {
     "eslint": "^8.56.0",
+    "jest": "^29.7.0",
     "nodemon": "^3.0.2"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testMatch": [
+      "**/tests/**/*.test.js"
+    ],
+    "collectCoverageFrom": [
+      "utils/**/*.js",
+      "services/**/*.js"
+    ],
+    "verbose": true
   }
 }

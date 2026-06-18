@@ -1082,7 +1082,7 @@ var AuthService = {
     }
 
     // Check for repeated characters (e.g., "aaaa", "1111")
-    if /(.)\1{3,}/.test(password)) {
+    if (/(.)\1{3,}/.test(password)) {
       return { valid: false, error: 'Password must not contain repeated characters' };
     }
 

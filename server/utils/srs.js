@@ -92,7 +92,7 @@ var SRS = {
       easinessFactor: newEF,
       previousInterval: I,
       quality: quality,
-      nextReviewDate: this._calculateNextDate(newI),
+      nextReviewDate: this._calculateNextReview(newI),
       isFailure: quality < 3,
       needsReview: true
     };
