@@ -49,7 +49,7 @@ router.post('/register', async function(req, res, next) {
     );
 
     // Generate token
-    var token = generateToken(userId, username, 'user', req);
+    var token = await generateToken(userId, username, 'user', req);
 
     logger.logOperation(userId, 'register', '用户注册', req);
 
@@ -130,7 +130,7 @@ router.post('/login', async function(req, res, next) {
     );
 
     // Generate token
-    var token = generateToken(user.id, user.username, user.role || 'user', req);
+    var token = await generateToken(user.id, user.username, user.role || 'user', req);
 
     logger.logOperation(user.id, 'login', '用户登录', req);
 

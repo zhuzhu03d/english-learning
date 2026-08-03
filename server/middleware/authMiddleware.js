@@ -40,7 +40,7 @@ function authenticateToken(req, res, next) {
   });
 }
 
-function generateToken(userId, username, role, req) {
+async function generateToken(userId, username, role, req) {
   var token = jwt.sign(
     { userId: userId, username: username, role: role || 'user' },
     process.env.JWT_SECRET,
@@ -71,10 +71,14 @@ function generateToken(userId, username, role, req) {
 
   var expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
-  pool.execute(
+  // 审计 Q10/A2：必须 await session INSERT。
+  // Block 3 的 H3 修复让 authenticateToken 校验 session 行存在——
+  // 若此处 INSERT 是 fire-and-forget 且失败，用户登录成功但下个请求会 401"会话已失效"。
+  // 现在 await：INSERT 失败则登录失败（向上抛错），而非返回无效 token。
+  await pool.execute(
     'INSERT INTO user_sessions (user_id, token_hash, device_info, ip_address, expires_at) VALUES (?, ?, ?, ?, ?)',
     [userId, tokenHash, deviceInfo, ipAddress, expiresAt]
-  ).catch(function(err) { console.warn('Session save error:', err.message); });
+  );
 
   return token;
 }
