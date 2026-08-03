@@ -186,6 +186,7 @@ var ReadingService = {
       var accuracyBonus = Math.floor(accuracy / 10) * 2;
       var totalXP = baseXP + accuracyBonus;
 
+      // 注：conn.query 在事务内，不能用 XpService（pool 脱离事务），保留 conn 直写
       await conn.query('UPDATE user_profiles SET xp = COALESCE(xp, 0) + ?, daily_xp_earned = COALESCE(daily_xp_earned, 0) + ? WHERE user_id = ?', [totalXP, totalXP, userId]);
 
       var logSql = `INSERT INTO question_records (user_id, type, word, question, topic, level, correct, xp, score, total, created_at) VALUES (?, 'reading', ?, ?, ?, ?, ?, ?, ?, ?, NOW())`;

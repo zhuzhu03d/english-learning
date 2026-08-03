@@ -1,4 +1,5 @@
 var pool = require('../config/database');
+var XpService = require('./xp.service');
 
 /**
  * ListeningService - Listening exercises, dictation, audio materials
@@ -165,10 +166,7 @@ var ListeningService = {
 
       // Award XP
       var xpEarned = Math.max(5, Math.floor(accuracy / 10) * 3);
-      await pool.query(
-        'UPDATE user_profiles SET xp = COALESCE(xp, 0) + ?, daily_xp_earned = COALESCE(daily_xp_earned, 0) + ? WHERE user_id = ?',
-        [xpEarned, xpEarned, userId]
-      );
+      await XpService.award(userId, xpEarned); // 审计 Q2：统一走 XpService
 
       return {
         success: true,
@@ -241,6 +239,7 @@ var ListeningService = {
       await conn.query(logSql, [userId, materialId, accuracy, accuracy]);
 
       var xpEarned = 10 + Math.floor(accuracy / 10) * 2;
+      // 注：此处 conn.query 在事务内，不能用 XpService（pool 会脱离事务），保留 conn 直写
       await conn.query(
         'UPDATE user_profiles SET xp = COALESCE(xp, 0) + ?, daily_xp_earned = COALESCE(daily_xp_earned, 0) + ? WHERE user_id = ?',
         [xpEarned, xpEarned, userId]

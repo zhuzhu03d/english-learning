@@ -93,7 +93,7 @@ var SRSService = {
         WHERE user_id = ? AND word_id = ?
       `, [masteryLevel, newState.nextReviewDate, userId, wordId]);
 
-      // Award XP based on quality
+      // Award XP based on quality（注：conn 事务内，不能用 XpService，保留 conn 直写）
       var xpEarned = quality >= 4 ? 5 : (quality >= 3 ? 3 : 1);
       await conn.query(
         'UPDATE user_profiles SET xp = COALESCE(xp, 0) + ? WHERE user_id = ?',

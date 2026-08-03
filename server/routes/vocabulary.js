@@ -6,6 +6,7 @@
 
 var express = require('express');
 var pool = require('../config/database');
+var XpService = require('../services/xp.service');
 var VocabularyService = require('../services/vocabulary.service');
 var VocabularyValidator = require('../validators/vocabulary.validator');
 var SRSService = require('../services/srs.service');
@@ -286,10 +287,7 @@ router.put('/my-list/:wordId/mastery', authenticateToken, async function(req, re
 
     // Award XP for review
     var xpEarned = isCorrect !== false ? 5 : 2;
-    await pool.execute(
-      'UPDATE user_profiles SET xp = COALESCE(xp, 0) + ?, daily_xp_earned = COALESCE(daily_xp_earned, 0) + ? WHERE user_id = ?',
-      [xpEarned, xpEarned, req.userId]
-    );
+    await XpService.award(req.userId, xpEarned); // 审计 Q2：统一走 XpService
 
     // Log activity
     await pool.execute(

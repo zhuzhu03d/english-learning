@@ -1,4 +1,5 @@
 var pool = require('../config/database');
+var XpService = require('./xp.service');
 
 /**
  * SpeakingService - Recording, pronunciation scoring, feedback
@@ -32,10 +33,7 @@ var SpeakingService = {
 
       // Award base XP for recording
       var xpEarned = 5;
-      await pool.query(
-        'UPDATE user_profiles SET xp = COALESCE(xp, 0) + ?, daily_xp_earned = COALESCE(daily_xp_earned, 0) + ? WHERE user_id = ?',
-        [xpEarned, xpEarned, userId]
-      );
+      await XpService.award(userId, xpEarned); // 审计 Q2：统一走 XpService
 
       return {
         success: true,
@@ -91,10 +89,7 @@ var SpeakingService = {
 
       // Award XP based on score
       var scoreXP = Math.floor((evaluation.overallScore || 0) / 10);
-      await pool.query(
-        'UPDATE user_profiles SET xp = COALESCE(xp, 0) + ?, daily_xp_earned = COALESCE(daily_xp_earned, 0) + ? WHERE user_id = ?',
-        [scoreXP, scoreXP, userId]
-      );
+      await XpService.award(userId, scoreXP); // 审计 Q2：统一走 XpService
 
       return {
         success: true,

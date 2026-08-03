@@ -244,7 +244,7 @@ var GrammarService = {
         isCorrect ? 1 : 0
       ]);
 
-      // Award XP
+      // Award XP（注：conn 事务内，不能用 XpService，保留 conn 直写）
       var xpEarned = isCorrect ? (exercise.xp_reward || 5) : 1;
       var xpSql = `
         UPDATE user_profiles SET xp = COALESCE(xp, 0) + ?,
@@ -423,7 +423,7 @@ var GrammarService = {
       else if (accuracy >= 0.5) bonusXP = 5;
       totalXP += bonusXP;
 
-      // Update user XP
+      // Update user XP（注：conn 事务内，不能用 XpService，保留 conn 直写）
       await conn.query(
         'UPDATE user_profiles SET xp = COALESCE(xp, 0) + ?, daily_xp_earned = COALESCE(daily_xp_earned, 0) + ? WHERE user_id = ?',
         [totalXP, totalXP, userId]
