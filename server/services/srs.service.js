@@ -83,7 +83,7 @@ var SRSService = {
 
       // Get current SRS state for this word
       var srsSql = `
-        SELECT srs.id, srs.interval, srs.repetition, srs.easiness_factor,
+        SELECT srs.id, srs.\`interval\`, srs.repetition, srs.easiness_factor,
                srs.next_review_date, srs.total_reviews, srs.correct_reviews
         FROM srs_schedule srs
         WHERE srs.user_id = ? AND srs.word_id = ?
@@ -99,7 +99,7 @@ var SRSService = {
       if (currentState) {
         await conn.query(`
           UPDATE srs_schedule SET
-            interval = ?, repetition = ?, easiness_factor = ?,
+            \`interval\` = ?, repetition = ?, easiness_factor = ?,
             next_review_date = ?, last_reviewed_at = NOW(),
             total_reviews = total_reviews + 1,
             correct_reviews = correct_reviews + ?,
@@ -115,7 +115,7 @@ var SRSService = {
       } else {
         await conn.query(`
           INSERT INTO srs_schedule (
-            user_id, word_id, interval, repetition, easiness_factor,
+            user_id, word_id, \`interval\`, repetition, easiness_factor,
             next_review_date, last_reviewed_at, total_reviews,
             correct_reviews, last_quality, created_at
           ) VALUES (?, ?, ?, ?, ?, ?, NOW(), 1, ?, ?, NOW())
@@ -183,7 +183,7 @@ var SRSService = {
         SELECT srs.word_id, v.word, v.phonetic, v.part_of_speech,
                v.definition, v.translation, v.example_sentence,
                v.example_translation, v.level, v.category,
-               srs.interval, srs.repetition, srs.easiness_factor,
+               srs.\`interval\`, srs.repetition, srs.easiness_factor,
                srs.last_reviewed_at, srs.total_reviews, srs.correct_reviews,
                ul.mastery_level
         FROM srs_schedule srs
@@ -203,7 +203,7 @@ var SRSService = {
           SELECT v.id as word_id, v.word, v.phonetic, v.part_of_speech,
                  v.definition, v.translation, v.example_sentence,
                  v.example_translation, v.level, v.category,
-                 0 as interval, 0 as repetition, 2.5 as easiness_factor,
+                  0 as \`interval\`, 0 as repetition, 2.5 as easiness_factor,
                  NULL as last_reviewed_at, 0 as total_reviews, 0 as correct_reviews,
                  ul.mastery_level
           FROM user_vocabulary_list ul
@@ -243,7 +243,7 @@ var SRSService = {
           SUM(CASE WHEN next_review_date <= NOW() THEN 1 ELSE 0 END) as due_today,
           SUM(CASE WHEN next_review_date <= DATE_ADD(NOW(), INTERVAL 7 DAY) THEN 1 ELSE 0 END) as due_this_week,
           ROUND(AVG(easiness_factor), 2) as avg_easiness,
-          ROUND(AVG(interval), 1) as avg_interval,
+          ROUND(AVG(\`interval\`), 1) as avg_interval,
           SUM(total_reviews) as total_reviews,
           SUM(correct_reviews) as total_correct,
           ROUND(SUM(correct_reviews) / NULLIF(SUM(total_reviews), 0) * 100, 1) as overall_accuracy,
@@ -257,15 +257,15 @@ var SRSService = {
       var distSql = `
         SELECT
           CASE
-            WHEN interval = 0 THEN 'New'
-            WHEN interval BETWEEN 1 AND 6 THEN '1-6 days'
-            WHEN interval BETWEEN 7 AND 30 THEN '1-4 weeks'
-            WHEN interval BETWEEN 31 AND 90 THEN '1-3 months'
+            WHEN \`interval\` = 0 THEN 'New'
+            WHEN \`interval\` BETWEEN 1 AND 6 THEN '1-6 days'
+            WHEN \`interval\` BETWEEN 7 AND 30 THEN '1-4 weeks'
+            WHEN \`interval\` BETWEEN 31 AND 90 THEN '1-3 months'
             ELSE '3+ months'
           END as bucket,
           COUNT(*) as count
         FROM srs_schedule WHERE user_id = ?
-        GROUP BY bucket ORDER BY MIN(interval)
+        GROUP BY bucket ORDER BY MIN(\`interval\`)
       `;
       var [distRows] = await pool.query(distSql, [userId]);
 
@@ -291,7 +291,7 @@ var SRSService = {
     try {
       await pool.query(`
         UPDATE srs_schedule SET
-          interval = 0, repetition = 0, easiness_factor = ?,
+          \`interval\` = 0, repetition = 0, easiness_factor = ?,
           next_review_date = NOW(), total_reviews = 0,
           correct_reviews = 0, last_quality = NULL, updated_at = NOW()
         WHERE user_id = ? AND word_id = ?

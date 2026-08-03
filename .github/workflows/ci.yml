@@ -11,6 +11,20 @@ jobs:
     name: Lint & Test (server)
     runs-on: ubuntu-latest
 
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: rootpass
+          MYSQL_DATABASE: english_learning
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -prootpass"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
     defaults:
       run:
         working-directory: server
@@ -22,7 +36,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '20'
           cache: 'npm'
           cache-dependency-path: server/package-lock.json
 
@@ -35,3 +49,31 @@ jobs:
 
       - name: Test
         run: npm test
+
+      - name: Configure .env for migration smoke
+        run: |
+          printf 'DB_HOST=127.0.0.1\nDB_PORT=3306\nDB_USER=root\nDB_PASSWORD=rootpass\nDB_NAME=english_learning\nJWT_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
+
+      - name: Migration smoke test
+        # Runs the versioned migrator against the MySQL service container.
+        # A successful run (all migrations applied + recorded) proves the
+        # schema files are valid and the migrator is healthy.
+        run: node scripts/migrate.js
+
+      - name: Verify migrations recorded
+        run: |
+          node -e '
+            require("dotenv").config();
+            const mysql = require("mysql2/promise");
+            (async () => {
+              const c = await mysql.createConnection({
+                host: process.env.DB_HOST, port: +process.env.DB_PORT,
+                user: process.env.DB_USER, password: process.env.DB_PASSWORD,
+                database: process.env.DB_NAME
+              });
+              const [rows] = await c.query("SELECT COUNT(*) AS n FROM schema_migrations");
+              await c.end();
+              if (rows[0].n < 1) { console.error("No migrations recorded!"); process.exit(1); }
+              console.log("schema_migrations rows:", rows[0].n);
+            })().catch(e => { console.error(e.message); process.exit(1); });
+          '

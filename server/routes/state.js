@@ -1,15 +1,14 @@
 var express = require('express');
 var pool = require('../config/database');
 var { authenticateToken } = require('../middleware/authMiddleware');
+var StateService = require('../services/state.service');
 
 var router = express.Router();
 
 // GET /api/state - Load full state
 router.get('/', authenticateToken, async function(req, res, next) {
   try {
-    // Use the loadFullState helper from auth module
-    // For simplicity, inline the state assembly here
-    var state = await assembleState(req.userId);
+    var state = await StateService.assembleState(req.userId);
     res.json(state);
   } catch (err) {
     next(err);
@@ -193,69 +192,6 @@ router.put('/', authenticateToken, async function(req, res, next) {
   }
 });
 
-// State assembly helper (duplicated from auth for standalone use)
-async function assembleState(userId) {
-  var [profiles] = await pool.execute('SELECT * FROM user_profiles WHERE user_id = ?', [userId]);
-  var profile = profiles[0] || {};
-
-  var [studyDays] = await pool.execute('SELECT study_date FROM study_days WHERE user_id = ?', [userId]);
-  var [learnedWords] = await pool.execute('SELECT word FROM learned_words WHERE user_id = ?', [userId]);
-  var [records] = await pool.execute('SELECT * FROM question_records WHERE user_id = ? ORDER BY created_at DESC LIMIT 2000', [userId]);
-  var [games] = await pool.execute('SELECT game_type, played FROM games_played WHERE user_id = ?', [userId]);
-  var [achievements] = await pool.execute('SELECT achievement_id FROM achievements_unlocked WHERE user_id = ?', [userId]);
-  var [vocabStats] = await pool.execute('SELECT level, count FROM vocab_stats WHERE user_id = ?', [userId]);
-  var [grammarStats] = await pool.execute('SELECT topic, correct, total FROM grammar_stats WHERE user_id = ?', [userId]);
-  var [categoryStats] = await pool.execute('SELECT category, count FROM category_stats WHERE user_id = ?', [userId]);
-  var [testScores] = await pool.execute('SELECT section, score FROM test_scores WHERE user_id = ? ORDER BY taken_at DESC', [userId]);
-
-  function fmtDate(d) {
-    if (!d) return null;
-    if (typeof d === 'string') return d.split('T')[0];
-    if (d instanceof Date) return d.toISOString().split('T')[0];
-    return String(d);
-  }
-
-  return {
-    _version: profile.data_version || 2,
-    xp: profile.xp || 0,
-    level: profile.level || 1,
-    streak: profile.streak || 0,
-    nickname: profile.nickname || null,
-    avatarEmoji: profile.avatar_emoji || null,
-    lastStudyDate: fmtDate(profile.last_study_date),
-    studyDays: studyDays.map(function(r) { return fmtDate(r.study_date); }),
-    learnedWords: learnedWords.map(function(r) { return r.word; }),
-    questionRecords: records.map(function(r) {
-      return {
-        type: r.type, word: r.word, question: r.question,
-        topic: r.topic, level: r.level, correct: !!r.correct,
-        xp: r.xp, score: r.score, total: r.total,
-        similarity: r.similarity ? parseFloat(r.similarity) : null,
-        wordCount: r.word_count, perfect: !!r.perfect,
-        userAnswer: r.user_answer,
-        timestamp: new Date(r.created_at).getTime()
-      };
-    }),
-    dailyXpEarned: profile.daily_xp_earned || 0,
-    dailyGoal: profile.daily_goal || 20,
-    dailyWordGoal: profile.daily_word_goal || 10,
-    dailyDate: fmtDate(profile.daily_date),
-    darkMode: !!profile.dark_mode,
-    animationEnabled: !!profile.animation_enabled,
-    speechRate: parseFloat(profile.speech_rate) || 1,
-    speechAccent: profile.speech_accent || 'en-US',
-    challengeBest: profile.challenge_best !== null && profile.challenge_best !== undefined ? profile.challenge_best : -1,
-    challengeLastDate: fmtDate(profile.challenge_last_date),
-    testLevel: profile.test_level || null,
-    testScores: testScores.length > 0 ? testScores.reduce(function(acc, r) { acc[r.section] = r.score; return acc; }, {}) : null,
-    glmApiKey: '',
-    gamesPlayed: games.reduce(function(acc, r) { acc[r.game_type] = !!r.played; return acc; }, {}),
-    achievementUnlocked: achievements.map(function(r) { return r.achievement_id; }),
-    vocabStats: vocabStats.reduce(function(acc, r) { acc[r.level] = r.count; return acc; }, {}),
-    grammarStats: grammarStats.reduce(function(acc, r) { acc[r.topic] = { correct: r.correct, total: r.total }; return acc; }, {}),
-    categoryStats: categoryStats.reduce(function(acc, r) { acc[r.category] = r.count; return acc; }, {}),
-    totalXP: profile.xp || 0
-  };
-}
+// State assembly is provided by services/state.service.js (shared with auth).
 
 module.exports = router;

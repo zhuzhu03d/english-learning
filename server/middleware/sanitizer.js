@@ -147,6 +147,7 @@ module.exports = {
   sanitizerMiddleware: sanitizerMiddleware,
   strictSanitizer: strictSanitizer,
   sanitize: sanitize,
+  sanitizeInput: sanitize,
   stripHtml: stripHtml,
   escapeSqlMeta: escapeSqlMeta,
   detectSqlInjection: detectSqlInjection,

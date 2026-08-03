@@ -62,6 +62,50 @@ var SearchService = {
   },
 
   /**
+   * Search vocabulary words only.
+   * @param {string} query - Raw search query
+   * @param {number|null} [userId] - For surfacing per-user mastery/favorite
+   * @param {Object} [opts] - { limit }
+   * @returns {{ items: Array, count: number }}
+   */
+  async searchVocabulary(query, userId, opts) {
+    opts = opts || {};
+    try {
+      if (!query || query.trim().length === 0) {
+        return { items: [], count: 0 };
+      }
+
+      var term = query.trim();
+      var searchTerm = '%' + term + '%';
+      var limit = Math.min(opts.limit || 20, 50);
+      var params = [];
+      var userJoin = '';
+
+      if (userId) {
+        userJoin = 'LEFT JOIN user_vocabulary_list ul ON ul.word_id = v.id AND ul.user_id = ?';
+        params.push(userId);
+      }
+
+      var sql =
+        'SELECT v.id, v.word, v.phonetic, v.part_of_speech, v.definition, ' +
+        'v.translation, v.level, v.category, v.difficulty, v.frequency, ' +
+        'COALESCE(ul.mastery_level, 0) AS user_mastery, ' +
+        'COALESCE(ul.is_favorite, 0) AS is_favorite ' +
+        'FROM vocabulary v ' + userJoin + ' ' +
+        'WHERE v.word LIKE ? OR v.definition LIKE ? OR v.translation LIKE ? ' +
+        'ORDER BY CASE WHEN v.word = ? THEN 0 WHEN v.word LIKE ? THEN 1 ELSE 2 END, v.frequency DESC LIMIT ?';
+
+      params.push(searchTerm, searchTerm, searchTerm, term.toLowerCase(), term + '%', limit);
+      var [rows] = await pool.query(sql, params);
+
+      return { items: rows, count: rows.length };
+    } catch (err) {
+      console.error('Search vocabulary error:', err);
+      return { items: [], count: 0 };
+    }
+  },
+
+  /**
    * Search vocabulary words
    * @private
    */

@@ -9,6 +9,7 @@ var pool = require('../config/database');
 var VocabularyService = require('../services/vocabulary.service');
 var VocabularyValidator = require('../validators/vocabulary.validator');
 var SRSService = require('../services/srs.service');
+var SRS = require('../utils/srs');
 var SearchService = require('../services/search.service');
 var CsvParser = require('../utils/csv-parser');
 var { authenticateToken } = require('../middleware/authMiddleware');
@@ -33,8 +34,8 @@ router.get('/', authenticateToken, async function(req, res, next) {
     var sortOrder = req.query.sortOrder === 'asc' ? 'ASC' : 'DESC';
 
     // Validate pagination
-    var validation = VocabularyValidator.validateSearchQuery({ page: page, limit: limit, search: search });
-    if (!validation.valid) {
+    var validation = VocabularyValidator.validateVocabularySearch({ page: page, limit: limit, search: search, level: level, category: category, sortBy: sortBy, sortOrder: sortOrder });
+    if (!validation.isValid) {
       return res.status(400).json({ error: validation.errors[0] });
     }
 
@@ -49,27 +50,6 @@ router.get('/', authenticateToken, async function(req, res, next) {
     });
 
     res.json(result);
-  } catch (err) {
-    next(err);
-  }
-});
-
-// ============================================================
-// GET /:id - Word detail with examples, related words
-// ============================================================
-router.get('/:id', authenticateToken, async function(req, res, next) {
-  try {
-    var wordId = parseInt(req.params.id);
-    if (!wordId || isNaN(wordId)) {
-      return res.status(400).json({ error: '无效的单词 ID' });
-    }
-
-    var result = await VocabularyService.getWordDetail(req.userId, wordId);
-    if (!result.success) {
-      return res.status(result.notFound ? 404 : 500).json({ error: result.message || '获取单词详情失败' });
-    }
-
-    res.json(result.data);
   } catch (err) {
     next(err);
   }
@@ -92,7 +72,7 @@ router.get('/random', authenticateToken, async function(req, res, next) {
     if (mode === 'review') {
       // SRS mode: get due words for review
       var srsResult = await SRSService.getDueWords(req.userId, count);
-      words = srsResult.success ? srsResult.data.words : [];
+      words = srsResult.success ? (srsResult.dueWords || []) : [];
       if (words.length < count) {
         // Fill remaining with random new words
         var randomResult = await VocabularyService.getRandomWords(req.userId, {
@@ -261,7 +241,7 @@ router.put('/my-list/:wordId/mastery', authenticateToken, async function(req, re
 
     // Get current SRS state before updating
     var [currentState] = await pool.execute(
-      'SELECT mastery_level, ease_factor, interval, repetition_count, next_review FROM user_vocabulary_list WHERE user_id = ? AND word_id = ?',
+      'SELECT mastery_level, ease_factor, `interval`, repetition_count, next_review FROM user_vocabulary_list WHERE user_id = ? AND word_id = ?',
       [req.userId, wordId]
     );
 
@@ -271,25 +251,33 @@ router.put('/my-list/:wordId/mastery', authenticateToken, async function(req, re
 
     var previousState = currentState[0];
 
-    // Calculate new SRS parameters using SM-2 algorithm
-    var srsUpdate = SRSService.calculateNextReview(
-      { easeFactor: previousState.ease_factor || 2.5, interval: previousState.interval || 1, repetitionCount: previousState.repetition_count || 0 },
-      isCorrect !== false // Default to correct unless explicitly wrong
-    );
+    // Map review correctness to an SM-2 quality grade (0-5).
+    var quality = isCorrect !== false ? 5 : 2;
+
+    // Calculate new SRS parameters using the tested SM-2 algorithm in utils/srs.js
+    // (DECIMAL/INT columns may arrive as strings, so coerce to numbers.)
+    var srsUpdate = SRS.calculateNextReview(quality, {
+      interval: Number(previousState.interval) || 0,
+      repetition: Number(previousState.repetition_count) || 0,
+      easinessFactor: Number(previousState.ease_factor) || 2.5
+    });
+
+    // Derive a 1-5 mastery level from the new SRS state.
+    var derivedMastery = SRS.getMasteryLevel(srsUpdate.repetition, srsUpdate.easinessFactor);
 
     // Update mastery level and SRS data in one query
     await pool.execute(
       'UPDATE user_vocabulary_list SET mastery_level = ?, review_count = review_count + 1, ' +
-      'last_reviewed_at = NOW(), ease_factor = ?, interval = ?, repetition_count = ?, next_review = ?, ' +
+      'last_reviewed_at = NOW(), ease_factor = ?, `interval` = ?, repetition_count = ?, next_review = ?, ' +
       'streak = CASE WHEN last_streak_correct = 1 THEN streak + 1 ELSE 1 END, ' +
       'last_streak_correct = ? ' +
       'WHERE user_id = ? AND word_id = ?',
       [
-        masteryLevel,
-        srsUpdate.easeFactor,
+        derivedMastery,
+        srsUpdate.easinessFactor,
         srsUpdate.interval,
-        srsUpdate.repetitionCount,
-        srsUpdate.nextReview,
+        srsUpdate.repetition,
+        srsUpdate.nextReviewDate,
         isCorrect !== false ? 1 : 0,
         req.userId,
         wordId
@@ -299,25 +287,25 @@ router.put('/my-list/:wordId/mastery', authenticateToken, async function(req, re
     // Award XP for review
     var xpEarned = isCorrect !== false ? 5 : 2;
     await pool.execute(
-      'UPDATE user_profiles SET xp = xp + ?, daily_xp_earned = daily_xp_earned + ? WHERE user_id = ?',
+      'UPDATE user_profiles SET xp = COALESCE(xp, 0) + ?, daily_xp_earned = COALESCE(daily_xp_earned, 0) + ? WHERE user_id = ?',
       [xpEarned, xpEarned, req.userId]
     );
 
     // Log activity
     await pool.execute(
       'INSERT INTO learning_activities (user_id, activity_type, item_type, item_id, metadata, created_at) VALUES (?, ?, ?, ?, ?, NOW())',
-      [req.userId, 'review_word', 'vocabulary', wordId, JSON.stringify({ masteryLevel: masteryLevel, isCorrect: isCorrect, xpEarned: xpEarned, newInterval: srsUpdate.interval })]
+      [req.userId, 'review_word', 'vocabulary', wordId, JSON.stringify({ masteryLevel: derivedMastery, isCorrect: isCorrect, xpEarned: xpEarned, newInterval: srsUpdate.interval })]
     );
 
     res.json({
       message: '掌握等级已更新',
-      masteryLevel: masteryLevel,
+      masteryLevel: derivedMastery,
       xpEarned: xpEarned,
       srs: {
-        nextReview: srsUpdate.nextReview.toISOString(),
+        nextReview: srsUpdate.nextReviewDate,
         interval: srsUpdate.interval,
-        easeFactor: Math.round(srsUpdate.easeFactor * 100) / 100,
-        repetitionCount: srsUpdate.repetitionCount
+        easeFactor: srsUpdate.easinessFactor,
+        repetitionCount: srsUpdate.repetition
       }
     });
   } catch (err) {
@@ -406,7 +394,7 @@ router.get('/my-list/stats', authenticateToken, async function(req, res, next) {
       'COUNT(CASE WHEN next_review > NOW() AND next_review <= DATE_ADD(NOW(), INTERVAL 1 DAY) THEN 1 END) AS due_tomorrow, ' +
       'COUNT(CASE WHEN next_review > DATE_ADD(NOW(), INTERVAL 1 DAY) THEN 1 END) AS upcoming, ' +
       'AVG(ease_factor) AS avg_ease, ' +
-      'AVG(interval) AS avg_interval, ' +
+      'AVG(`interval`) AS avg_interval, ' +
       'SUM(repetition_count) AS total_repetitions ' +
       'FROM user_vocabulary_list WHERE user_id = ?',
       [req.userId]
@@ -559,7 +547,7 @@ router.get('/search', authenticateToken, async function(req, res, next) {
     }
     if (limit < 1 || limit > 50) limit = 20;
 
-    var result = await SearchService.searchVocabulary(req.userId, query, { limit: limit });
+    var result = await SearchService.searchVocabulary(query, req.userId, { limit: limit });
     res.json(result);
   } catch (err) {
     next(err);
@@ -585,6 +573,29 @@ router.get('/autocomplete', authenticateToken, async function(req, res, next) {
     );
 
     res.json({ suggestions: suggestions });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================
+// GET /:id - Word detail
+// IMPORTANT: Defined LAST so it does not shadow the one-segment static
+// routes above (/random, /categories, /levels, /my-list, /search, /autocomplete).
+// ============================================================
+router.get('/:id', authenticateToken, async function(req, res, next) {
+  try {
+    var wordId = parseInt(req.params.id);
+    if (!wordId || isNaN(wordId)) {
+      return res.status(400).json({ error: '无效的单词 ID' });
+    }
+
+    var result = await VocabularyService.getWordDetail(req.userId, wordId);
+    if (!result.success) {
+      return res.status(result.notFound ? 404 : 500).json({ error: result.message || '获取单词详情失败' });
+    }
+
+    res.json(result.data);
   } catch (err) {
     next(err);
   }
