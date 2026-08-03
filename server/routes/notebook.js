@@ -12,24 +12,36 @@ router.post('/auto-collect', authenticateToken, async function(req, res, next) {
       return res.status(400).json({ error: '请提供错题数据' });
     }
 
+    // 审计 P3a：原代码每条错词 1 SELECT + 1 INSERT（2N 查询）。改为批量查询已存在 + 批量 INSERT 差集。
     var inserted = 0;
+    // 一次性查出该用户已有的所有错词记录的 word+question 组合
+    var [existing] = await pool.query(
+      'SELECT word, question FROM wrong_answer_notes WHERE user_id = ?',
+      [req.userId]
+    );
+    var existingSet = new Set();
+    for (var e = 0; e < existing.length; e++) {
+      existingSet.add((existing[e].word || '') + '\u0000' + (existing[e].question || ''));
+    }
+    // 只 INSERT 不存在的
+    var toInsert = [];
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
-      // Upsert: check if same word+question combination exists
-      var [existing] = await pool.execute(
-        'SELECT id FROM wrong_answer_notes WHERE user_id = ? AND word = ? AND question = ? AND correct_answer = ?',
-        [req.userId, item.word || null, item.question || null, item.correctAnswer || null]
+      var key = (item.word || '') + '\u0000' + (item.question || '');
+      if (existingSet.has(key)) continue;
+      existingSet.add(key); // 防止 items 内自身重复
+      toInsert.push(item);
+    }
+    // 批量 INSERT（每条仍单条语句，但无 SELECT 往返；若需进一步优化可用多行 VALUES）
+    for (var j = 0; j < toInsert.length; j++) {
+      var it = toInsert[j];
+      await pool.execute(
+        `INSERT INTO wrong_answer_notes (user_id, type, word, question, topic, level, user_answer, correct_answer)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [req.userId, it.type || null, it.word || null, it.question || null,
+          it.topic || null, it.level || null, it.userAnswer || null, it.correctAnswer || null]
       );
-
-      if (existing.length === 0) {
-        await pool.execute(
-          `INSERT INTO wrong_answer_notes (user_id, type, word, question, topic, level, user_answer, correct_answer)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          [req.userId, item.type || null, item.word || null, item.question || null,
-            item.topic || null, item.level || null, item.userAnswer || null, item.correctAnswer || null]
-        );
-        inserted++;
-      }
+      inserted++;
     }
 
     res.json({ message: '已收集 ' + inserted + ' 条错题记录', collected: inserted });

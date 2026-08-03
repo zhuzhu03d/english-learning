@@ -276,21 +276,35 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(req, re
       conn = await pool.getConnection();
       await conn.beginTransaction();
 
+      // 审计 P3c：原代码每题单独 SELECT correct_answer（N 次往返）。
+      // 改为：先收集所有 questionId，一次 WHERE id IN (...) 批量查，建 Map。
+      var validQuestionIds = [];
+      for (var q = 0; q < answers.length; q++) {
+        var qid = parseInt(answers[q].questionId);
+        if (qid && !isNaN(qid)) validQuestionIds.push(qid);
+      }
+      var questionMap = new Map(); // id -> {correct_answer, points}
+      if (validQuestionIds.length > 0) {
+        var uniqIds = Array.from(new Set(validQuestionIds));
+        var ph = uniqIds.map(function() { return '?'; }).join(',');
+        var [qRows] = await conn.query(
+          'SELECT id, correct_answer, points FROM grammar_exercises WHERE id IN (' + ph + ')',
+          uniqIds
+        );
+        for (var qr = 0; qr < qRows.length; qr++) {
+          questionMap.set(qRows[qr].id, qRows[qr]);
+        }
+      }
+
       for (var i = 0; i < answers.length; i++) {
         var answer = answers[i];
         var questionId = parseInt(answer.questionId);
 
         if (!questionId || isNaN(questionId)) continue;
 
-        // Get the correct answer
-        var [questionRow] = await conn.execute(
-          'SELECT correct_answer, points FROM grammar_exercises WHERE id = ?',
-          [questionId]
-        );
+        var question = questionMap.get(questionId);
+        if (!question) continue;
 
-        if (!questionRow[0]) continue;
-
-        var question = questionRow[0];
         totalPoints += question.points || 1;
 
         var isCorrect = _compareGrammarAnswer(answer.selectedAnswer, question.correct_answer, answer.exerciseType);

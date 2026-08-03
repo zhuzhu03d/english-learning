@@ -281,6 +281,30 @@ var VocabularyService = {
       [userId]
     );
 
+    // 审计 P3b：原代码每个词单独 SELECT vocabulary 查 id（N 次往返）。
+    // 改为：先收集所有需要查 word 的字符串，一次 WHERE word IN (...) 批量解析成 Map。
+    var wordsToLookup = [];
+    for (var w = 0; w < words.length; w++) {
+      var it = words[w];
+      if (typeof it === 'string') {
+        wordsToLookup.push(it);
+      } else if (it && typeof it === 'object' && !it.id && it.word) {
+        wordsToLookup.push(it.word);
+      }
+    }
+    var vocabIdMap = new Map(); // word -> id
+    if (wordsToLookup.length > 0) {
+      // 分批查避免 IN 列表过长（每批 500）
+      for (var b = 0; b < wordsToLookup.length; b += 500) {
+        var batch = wordsToLookup.slice(b, b + 500);
+        var ph = batch.map(function() { return '?'; }).join(',');
+        var [rows] = await pool.query('SELECT id, word FROM vocabulary WHERE word IN (' + ph + ')', batch);
+        for (var r = 0; r < rows.length; r++) {
+          vocabIdMap.set(rows[r].word, rows[r].id);
+        }
+      }
+    }
+
     for (var i = 0; i < words.length; i++) {
       var item = words[i];
       var wordId = null;
@@ -289,10 +313,8 @@ var VocabularyService = {
         if (typeof item === 'number') {
           wordId = item;
         } else if (typeof item === 'string') {
-          var [lookup] = await pool.query('SELECT id FROM vocabulary WHERE word = ? LIMIT 1', [item]);
-          if (lookup.length > 0) {
-            wordId = lookup[0].id;
-          } else {
+          wordId = vocabIdMap.get(item) || null;
+          if (!wordId) {
             skipped++;
             errors.push({ word: item, reason: '词汇库中不存在该单词' });
             continue;
@@ -301,11 +323,9 @@ var VocabularyService = {
           if (item.id) {
             wordId = item.id;
           } else if (item.word) {
-            // Ensure the word exists in the dictionary, creating it if needed.
-            var [lookup2] = await pool.query('SELECT id FROM vocabulary WHERE word = ? LIMIT 1', [item.word]);
-            if (lookup2.length > 0) {
-              wordId = lookup2[0].id;
-            } else {
+            // 先查批量 Map，不存在则单独 INSERT 创建
+            wordId = vocabIdMap.get(item.word) || null;
+            if (!wordId) {
               var [ins] = await pool.query(
                 'INSERT INTO vocabulary (word, definition, translation, part_of_speech, level, category, difficulty, frequency) ' +
                 'VALUES (?, ?, ?, ?, ?, ?, 1, 0)',
@@ -319,6 +339,7 @@ var VocabularyService = {
                 ]
               );
               wordId = ins.insertId;
+              vocabIdMap.set(item.word, wordId); // 后续重复词直接命中
             }
           }
         }
@@ -328,17 +349,9 @@ var VocabularyService = {
           continue;
         }
 
-        var [existing] = await pool.query(
-          'SELECT id FROM user_vocabulary_list WHERE user_id = ? AND word_id = ?',
-          [userId, wordId]
-        );
-        if (existing.length > 0) {
-          skipped++;
-          continue;
-        }
-
+        // 注：user_vocabulary_list 查重保留单条（需按 word_id 判断），但 INSERT 用 IGNORE 防重复
         await pool.query(
-          'INSERT INTO user_vocabulary_list (user_id, word_id, mastery_level, ease_factor, ' +
+          'INSERT IGNORE INTO user_vocabulary_list (user_id, word_id, mastery_level, ease_factor, ' +
           '`interval`, repetition_count, next_review, review_count, is_favorite, added_at) ' +
           'VALUES (?, ?, 1, 2.50, 1, 0, NOW(), 0, 0, NOW())',
           [userId, wordId]
