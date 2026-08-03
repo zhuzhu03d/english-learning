@@ -15,6 +15,17 @@ if (!fs.existsSync(LOG_DIR)) {
   fs.mkdirSync(LOG_DIR, { recursive: true });
 }
 
+// 审计 P1：模块加载时建一个可写流，替代每请求 appendFileSync（同步阻塞事件循环）。
+// 流式写入由 Node 异步缓冲，不阻塞请求处理。
+var logStream = fs.createWriteStream(LOG_FILE, { flags: 'a' });
+logStream.on('error', function(err) {
+  console.error('[requestLogger] log stream error:', err.message);
+});
+
+// 进程退出时优雅关闭流，避免丢缓冲数据
+process.on('SIGTERM', function() { logStream.end(); });
+process.on('SIGINT', function() { logStream.end(); });
+
 /**
  * Format a date object for logging.
  */
@@ -92,12 +103,11 @@ function requestLogger(req, res, next) {
       );
     }
 
-    // Write to log file (append)
-    try {
-      var logLine = JSON.stringify(logEntry) + '\n';
-      fs.appendFileSync(LOG_FILE, logLine, 'utf8');
-    } catch (e) {
-      // Silently fail file logging errors
+    // Write to log file (流式异步写入，不阻塞事件循环)
+    var logLine = JSON.stringify(logEntry) + '\n';
+    if (!logStream.write(logLine)) {
+      // 返回 false 表示缓冲区背压——极少见，记一次即可，不阻塞请求
+      console.warn('[requestLogger] log stream backpressure (buffer full)');
     }
 
     // Call original end
@@ -134,8 +144,10 @@ function errorOnlyLogger(req, res, next) {
           userId: req.user ? req.user.id : null,
           error: res.errorMessage || res.locals.error || 'Unknown error'
         };
-        fs.appendFileSync(LOG_FILE, JSON.stringify(logEntry) + '\n', 'utf8');
-      } catch(e) {}
+        logStream.write(JSON.stringify(logEntry) + '\n');
+      } catch(e) {
+        console.warn('[requestLogger] error-log write failed:', e.message);
+      }
     }
     originalEnd.call(res, chunk, encoding);
   };
