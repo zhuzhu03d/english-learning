@@ -97,7 +97,8 @@ app.use('/api/admin', authenticateToken, adminMiddleware, require('./routes/admi
 app.use('/api/vocabulary', authenticateToken, require('./routes/vocabulary'));
 // P1 切片：games 模块上线（013_games_schema + seed-games + service 方法已就绪）
 app.use('/api/games', authenticateToken, require('./routes/games'));
-// app.use('/api/grammar', authenticateToken, require('./routes/grammar'));
+// P1 切片：grammar 模块上线（014_grammar_schema + seed-grammar + 路由适配 service）
+app.use('/api/grammar', authenticateToken, require('./routes/grammar'));
 // app.use('/api/reading', authenticateToken, require('./routes/reading'));
 // app.use('/api/listening', authenticateToken, require('./routes/listening'));
 // app.use('/api/writing', authenticateToken, require('./routes/writing'));

@@ -25,12 +25,8 @@ router.get('/topics', authenticateToken, async function(req, res, next) {
     var difficulty = req.query.difficulty ? parseInt(req.query.difficulty) : null;
     var search = sanitizeInput((req.query.search || '').trim());
 
-    var result = await GrammarService.listTopics({
-      level: level,
-      category: category,
-      difficulty: difficulty,
-      search: search
-    });
+    // P1 grammar 上线：service 方法是 getTopics(userId, level)，适配调用
+    var result = await GrammarService.getTopics(req.userId, level);
 
     res.json(result);
   } catch (err) {
@@ -48,22 +44,22 @@ router.get('/topics/:id', authenticateToken, async function(req, res, next) {
       return res.status(400).json({ error: '无效的语法主题 ID' });
     }
 
-    var result = await GrammarService.getTopicDetail(topicId);
+    var result = await GrammarService.getTopicDetail(topicId, req.userId);
     if (!result.success) {
-      return res.status(404).json({ error: result.message });
+      return res.status(404).json({ error: result.error || 'Topic not found' });
     }
 
-    // Get user's exercise history for this topic
+    // Get user's exercise history for this topic（用 grammar_results，P1 上线适配）
     var [userProgress] = await pool.execute(
-      'SELECT COUNT(*) AS total_attempts, AVG(score) AS avg_score, MAX(score) AS best_score, ' +
+      'SELECT COUNT(*) AS total_attempts, ' +
+      'ROUND(AVG(CASE WHEN is_correct = 1 THEN 100 ELSE 0 END), 1) AS avg_score, ' +
       'SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) AS correct_count ' +
-      'FROM user_answers WHERE user_id = ? AND item_type = "grammar" AND exercise_id IN ' +
-      '(SELECT id FROM grammar_exercises WHERE topic_id = ?)',
+      'FROM grammar_results WHERE user_id = ? AND topic_id = ?',
       [req.userId, topicId]
     );
 
-    var data = result.data;
-    data.userProgress = userProgress[0] || { total_attempts: 0, avg_score: 0, best_score: 0, correct_count: 0 };
+    var data = result.topic || result;
+    data.userProgress = userProgress[0] || { total_attempts: 0, avg_score: 0, correct_count: 0 };
 
     res.json(data);
   } catch (err) {
