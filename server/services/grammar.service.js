@@ -162,6 +162,7 @@ var GrammarService = {
     var conn;
     try {
       conn = await pool.getConnection();
+      await conn.beginTransaction(); // 审计 Q3：原代码 commit 无 begin（无原子性）
 
       // Get the exercise with correct answer
       var exSql = `
@@ -285,6 +286,7 @@ var GrammarService = {
 
     } catch (err) {
       console.error('Submit answer error:', err);
+      if (conn) { try { await conn.rollback(); } catch (rbErr) {} } // 审计 Q3：补 rollback
       return { success: false, error: 'Failed to submit answer' };
     } finally {
       if (conn) conn.release();

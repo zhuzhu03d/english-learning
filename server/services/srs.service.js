@@ -1,4 +1,5 @@
 var pool = require('../config/database');
+var SRS = require('../utils/srs'); // 审计 Q1：统一用 utils/srs.js 的 SM-2 实现（带 EF 上限 3.0）
 
 /**
  * SRSService - SM-2 Spaced Repetition System algorithm service
@@ -6,66 +7,13 @@ var pool = require('../config/database');
  */
 var SRSService = {
 
-  // SM-2 Algorithm parameters
-  DEFAULT_EASINESS: 2.5,
-  MIN_EASINESS: 1.3,
-
   /**
    * Calculate next review parameters using SM-2 algorithm
-   * @param {number} quality - Response quality (0-5): 0=complete blackout, 5=perfect recall
-   * @param {Object} currentParams - Current SRS state { interval, repetition, easinessFactor, nextReviewDate }
-   * @returns {Object} New SRS parameters
+   * 审计 Q1：原代码有第二套 SM-2（无 EF 上限），改为代理 utils/srs.js 的权威实现。
    */
   calculateNextReview(quality, currentParams) {
-    var params = currentParams || {
-      interval: 0,
-      repetition: 0,
-      easinessFactor: this.DEFAULT_EASINESS,
-      nextReviewDate: new Date()
-    };
-
-    quality = Math.max(0, Math.min(5, quality));
-
-    // Update easiness factor (EF')
-    var newEF = params.easinessFactor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
-    newEF = Math.max(this.MIN_EASINESS, newEF);
-
-    var newRepetition;
-    var newInterval;
-
-    if (quality < 3) {
-      // Reset on failure
-      newRepetition = 0;
-      newInterval = 1;
-    } else {
-      switch (params.repetition) {
-        case 0:
-          newRepetition = 1;
-          newInterval = 1;
-          break;
-        case 1:
-          newRepetition = 2;
-          newInterval = 6;
-          break;
-        default:
-          newRepetition = params.repetition + 1;
-          newInterval = Math.round(params.interval * newEF);
-          break;
-      }
-    }
-
-    // Calculate next review date
-    var nextDate = new Date();
-    nextDate.setDate(nextDate.getDate() + newInterval);
-
-    return {
-      interval: newInterval,
-      repetition: newRepetition,
-      easinessFactor: Math.round(newEF * 100) / 100,
-      nextReviewDate: nextDate.toISOString().slice(0, 19).replace('T', ' '),
-      quality: quality,
-      previousInterval: params.interval
-    };
+    var state = currentParams || SRS.getInitialState();
+    return SRS.calculateNextReview(quality, state);
   },
 
   /**
@@ -80,6 +28,7 @@ var SRSService = {
     var conn;
     try {
       conn = await pool.getConnection();
+      await conn.beginTransaction(); // 审计 Q3：原代码 commit 无 begin（无原子性）
 
       // Get current SRS state for this word
       var srsSql = `
@@ -163,6 +112,7 @@ var SRSService = {
 
     } catch (err) {
       console.error('Submit review error:', err);
+      if (conn) { try { await conn.rollback(); } catch (rbErr) {} } // 审计 Q3：补 rollback
       return { success: false, error: 'Failed to submit review' };
     } finally {
       if (conn) conn.release();
