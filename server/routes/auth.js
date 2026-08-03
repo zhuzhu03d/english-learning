@@ -1,5 +1,6 @@
 var express = require('express');
 var bcrypt = require('bcryptjs');
+var crypto = require('crypto');
 var pool = require('../config/database');
 var { authenticateToken, generateToken } = require('../middleware/authMiddleware');
 var logger = require('../utils/logger');
@@ -274,5 +275,22 @@ function verifyLegacyHash(password, storedHash, salt) {
 }
 
 // Full state assembly is provided by services/state.service.js (shared with state routes).
+
+// POST /api/auth/logout - 登出当前会话（审计 H3：删 session 行使 token 立即失效）
+router.post('/logout', authenticateToken, async function(req, res, next) {
+  try {
+    var authHeader = req.headers['authorization'];
+    var token = authHeader && authHeader.split(' ')[1];
+    var tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    await pool.execute(
+      'DELETE FROM user_sessions WHERE token_hash = ? AND user_id = ?',
+      [tokenHash, req.userId]
+    );
+    logger.logOperation(req.userId, 'logout', '用户登出', req);
+    res.json({ message: '已登出' });
+  } catch (err) {
+    next(err);
+  }
+});
 
 module.exports = router;

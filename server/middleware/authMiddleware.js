@@ -17,14 +17,26 @@ function authenticateToken(req, res, next) {
     req.username = decoded.username;
     req.userRole = decoded.role || 'user';
 
-    // Update session last_active
+    // 审计 H3：校验 session 行是否仍存在（实现真正的令牌撤销）。
+    // 登出/删 session/封禁后，对应 token_hash 的行被删除，此处查询返回空即拒绝。
+    // 原代码只 UPDATE last_active 从不校验行存在，导致 stolen token 7 天内一直可用。
     var tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     pool.execute(
-      'UPDATE user_sessions SET last_active = NOW() WHERE token_hash = ? AND user_id = ?',
+      'SELECT id FROM user_sessions WHERE token_hash = ? AND user_id = ? AND expires_at > NOW() LIMIT 1',
       [tokenHash, decoded.userId]
-    ).catch(function() {});
-
-    next();
+    ).then(function(result) {
+      if (result[0].length === 0) {
+        return res.status(401).json({ error: '会话已失效，请重新登录' });
+      }
+      // Session 有效，异步更新 last_active（不阻塞请求）
+      pool.execute(
+        'UPDATE user_sessions SET last_active = NOW() WHERE token_hash = ? AND user_id = ?',
+        [tokenHash, decoded.userId]
+      ).catch(function() {});
+      next();
+    }).catch(function() {
+      res.status(500).json({ error: '会话校验失败' });
+    });
   });
 }
 
