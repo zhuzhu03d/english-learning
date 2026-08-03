@@ -5,12 +5,9 @@ function adminMiddleware(req, res, next) {
     return res.status(401).json({ error: '未认证' });
   }
 
-  // Check role from JWT first (faster), then verify with DB
-  if (req.userRole && req.userRole === 'admin') {
-    return next();
-  }
-
-  // Fallback: check database
+  // 审计 H2：始终查 DB 校验角色，不信任 JWT 里的 role 声明。
+  // 原代码有"JWT role === admin 即放行"的快路径，导致 admin 被降级后旧 token 仍有效 7 天。
+  // 现在每次都查库，确保降级/封禁立即生效。
   pool.execute('SELECT role FROM users WHERE id = ?', [req.userId])
     .then(function(result) {
       if (result[0].length === 0 || result[0][0].role !== 'admin') {

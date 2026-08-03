@@ -65,14 +65,37 @@ router.get('/users', async function(req, res, next) {
 router.get('/users/:id', async function(req, res, next) {
   try {
     var userId = parseInt(req.params.id);
+    // 审计 H1：显式列名，排除 password_hash/legacy_hash/legacy_salt/glm_api_key_enc 等敏感字段
     var [users] = await pool.execute(
-      `SELECT u.*, p.* FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id WHERE u.id = ?`,
+      `SELECT u.id, u.username, u.email, u.role, u.email_verified, u.created_at, u.last_login_at,
+              u.login_attempts, u.locked_until, p.xp, p.level, p.streak, p.nickname, p.avatar_emoji
+       FROM users u
+       LEFT JOIN user_profiles p ON p.user_id = u.id
+       WHERE u.id = ?`,
       [userId]
     );
     if (users.length === 0) {
       return res.status(404).json({ error: '用户不存在' });
     }
-    res.json({ user: users[0] });
+    var u = users[0];
+    res.json({
+      user: {
+        id: u.id,
+        username: u.username,
+        email: u.email,
+        role: u.role,
+        emailVerified: !!u.email_verified,
+        createdAt: u.created_at,
+        lastLoginAt: u.last_login_at,
+        loginAttempts: u.login_attempts,
+        lockedUntil: u.locked_until,
+        xp: u.xp || 0,
+        level: u.level || 1,
+        streak: u.streak || 0,
+        nickname: u.nickname,
+        avatarEmoji: u.avatar_emoji
+      }
+    });
   } catch (err) { next(err); }
 });
 
