@@ -161,6 +161,8 @@ router.post('/reset-password', async function(req, res, next) {
       // Update password and mark token as used atomically
       await conn.execute('UPDATE users SET password_hash = ?, login_attempts = 0, locked_until = NULL WHERE id = ?', [newHash, t.user_id]);
       await conn.execute('UPDATE email_verification_tokens SET used_at = NOW() WHERE id = ?', [t.id]);
+      // 复审 S1：重置密码后撤销全部 session（强制重新登录）
+      await conn.execute('DELETE FROM user_sessions WHERE user_id = ?', [t.user_id]);
 
       await conn.commit();
 

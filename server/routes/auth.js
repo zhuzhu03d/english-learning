@@ -173,6 +173,16 @@ router.post('/change-password', authenticateToken, async function(req, res, next
     var newHash = await bcrypt.hash(newPassword, 12);
     await pool.execute('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, req.userId]);
 
+    // 复审 S1：改密后撤销其他 session（保留当前 token，踢掉可能的被盗 session）
+    var currentTokenHash = null;
+    var authHeader = req.headers['authorization'];
+    var currentToken = authHeader && authHeader.split(' ')[1];
+    if (currentToken) currentTokenHash = crypto.createHash('sha256').update(currentToken).digest('hex');
+    await pool.execute(
+      'DELETE FROM user_sessions WHERE user_id = ? AND token_hash != ?',
+      [req.userId, currentTokenHash]
+    );
+
     logger.logOperation(req.userId, 'change_password', '修改密码', req);
 
     res.json({ message: '密码修改成功' });

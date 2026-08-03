@@ -114,6 +114,8 @@ router.post('/users/:id/ban', async function(req, res, next) {
       'UPDATE users SET locked_until = DATE_ADD(NOW(), INTERVAL ? DAY), login_attempts = 5 WHERE id = ?',
       [banDays, userId]
     );
+    // 复审 S1：封禁后撤销该用户全部 session（立即生效，不让旧 token 用到过期）
+    await pool.execute('DELETE FROM user_sessions WHERE user_id = ?', [userId]);
 
     // Log admin action
     await pool.execute(

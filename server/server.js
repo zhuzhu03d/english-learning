@@ -40,6 +40,10 @@ validateConfig();
 
 var app = express();
 
+// 复审 S2：信任代理层，让 req.ip / rate-limit 取真实客户端 IP（非代理 IP）
+// 生产环境在反代（nginx/ALB）后必设，否则限流按代理 IP 合并失效
+app.set('trust proxy', 1);
+
 // Security headers
 app.use(helmet({ contentSecurityPolicy: false }));
 

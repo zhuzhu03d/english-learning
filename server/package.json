@@ -38,7 +38,9 @@
     ],
     "collectCoverageFrom": [
       "utils/**/*.js",
-      "services/**/*.js"
+      "services/**/*.js",
+      "routes/**/*.js",
+      "middleware/**/*.js"
     ],
     "verbose": true
   }

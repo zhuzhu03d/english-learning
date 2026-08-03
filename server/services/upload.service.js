@@ -1,6 +1,7 @@
 var pool = require('../config/database');
 var path = require('path');
 var fs = require('fs');
+var fsPromises = fs.promises; // 复审 P1-new：异步写文件，避免阻塞事件循环
 var crypto = require('crypto');
 
 /**
@@ -108,7 +109,7 @@ var UploadService = {
       var fileInfo = this.generateFilePath(file.originalname || 'avatar.jpg', 'avatars');
 
       // Write file to disk (in production, you'd stream it)
-      fs.writeFileSync(fileInfo.filepath, file.buffer);
+      await fsPromises.writeFile(fileInfo.filepath, file.buffer);
 
       // Update database
       await pool.query(
@@ -149,7 +150,7 @@ var UploadService = {
       }
 
       var fileInfo = this.generateFilePath(file.originalname || 'recording.mp3', 'audio');
-      fs.writeFileSync(fileInfo.filepath, file.buffer);
+      await fsPromises.writeFile(fileInfo.filepath, file.buffer);
 
       // Save recording record
       var sql = `
@@ -191,7 +192,7 @@ var UploadService = {
       }
 
       var fileInfo = this.generateFilePath(file.originalname || 'document.pdf', 'documents');
-      fs.writeFileSync(fileInfo.filepath, file.buffer);
+      await fsPromises.writeFile(fileInfo.filepath, file.buffer);
 
       await pool.query(
         'INSERT INTO uploads (user_id, file_type, file_name, file_url, file_size, metadata, created_at) VALUES (?, ?, ?, ?, ?, ?, NOW())',

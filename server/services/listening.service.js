@@ -195,6 +195,7 @@ var ListeningService = {
     var conn;
     try {
       conn = await pool.getConnection();
+      await conn.beginTransaction(); // 复审 Q1-new：原代码多写操作无事务（Q3 同类 bug）
 
       var [matRows] = await conn.query(
         'SELECT id, title, level FROM listening_materials WHERE id = ?', [materialId]
@@ -245,6 +246,7 @@ var ListeningService = {
         [xpEarned, xpEarned, userId]
       );
 
+      await conn.commit();
       return {
         success: true, results: results,
         summary: { totalQuestions: answers.length, correct: totalCorrect, accuracy: accuracy, xpEarned: xpEarned },
@@ -253,6 +255,7 @@ var ListeningService = {
 
     } catch (err) {
       console.error('Submit comprehension error:', err);
+      if (conn) { try { await conn.rollback(); } catch (rbErr) {} } // 复审 Q1-new
       return { success: false, error: 'Failed to submit comprehension' };
     } finally {
       if (conn) conn.release();
