@@ -281,7 +281,10 @@ async function checkGameAchievements(userId, score, accuracy) {
         [userId]
       );
     }
-  } catch (e) { /* Non-critical */ }
+  } catch (e) {
+    // 审计 Q9：原代码静默吞咽，成就永不解锁且无日志。改为记录警告（仍不阻断主流程）
+    console.warn('[games] achievement unlock side-effect failed:', e.message);
+  }
 }
 
 // ============================================================

@@ -298,8 +298,13 @@ router.post('/migrate', authenticateToken, async function(req, res, next) {
       if (s.glmApiKey) {
         var rawKey = s.glmApiKey;
         if (rawKey.startsWith('enc:')) {
-          // 审计 L2：用 Buffer.from 替代浏览器全局 atob + 已废弃的 escape/unescape
-          try { rawKey = Buffer.from(rawKey.substring(4), 'base64').toString('utf8'); } catch(e) {}
+          // 审计 L2/Q9：解码失败则跳过此 key（原代码用错误数据继续加密存储→凭证损坏）
+          try {
+            rawKey = Buffer.from(rawKey.substring(4), 'base64').toString('utf8');
+          } catch(e) {
+            console.warn('[data migrate] glm_api_key base64 decode failed, skipping:', e.message);
+            rawKey = null;
+          }
         }
         if (rawKey && rawKey.length > 5) {
           var { encrypt } = require('../utils/encryption');
