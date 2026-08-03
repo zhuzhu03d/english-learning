@@ -245,7 +245,7 @@ var SRSService = {
           next_review_date = NOW(), total_reviews = 0,
           correct_reviews = 0, last_quality = NULL, updated_at = NOW()
         WHERE user_id = ? AND word_id = ?
-      `, [this.DEFAULT_EASINESS, userId, wordId]);
+      `, [SRS.getInitialState().easinessFactor, userId, wordId]);
 
       await pool.query(
         'UPDATE user_vocabulary_list SET mastery_level = 1, review_count = 0 WHERE user_id = ? AND word_id = ?',
