@@ -28,3 +28,4 @@ nul
 
 # Local agent permissions (machine-specific)
 .claude/
+.zcode/
