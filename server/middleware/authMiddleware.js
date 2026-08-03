@@ -8,7 +8,8 @@ function authenticateToken(req, res, next) {
   if (!token) {
     return res.status(401).json({ error: '未提供认证令牌' });
   }
-  jwt.verify(token, process.env.JWT_SECRET, function(err, decoded) {
+  // 审计 M4：显式固定算法为 HS256，防止 alg:none / 算法混淆攻击
+  jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] }, function(err, decoded) {
     if (err) {
       return res.status(403).json({ error: '令牌无效或已过期' });
     }

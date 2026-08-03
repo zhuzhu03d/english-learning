@@ -3,8 +3,40 @@ var express = require('express');
 var cors = require('cors');
 var helmet = require('helmet');
 var path = require('path');
-var rateLimit = require('express-rate-limit');
+var { generalLimiter, loginLimiter } = require('./middleware/rateLimiter');
+var { requestLogger } = require('./middleware/requestLogger');
 var errorHandler = require('./middleware/errorHandler');
+
+// Startup validation of critical configuration (plan T3.4).
+function validateConfig() {
+  var jwtSecret = process.env.JWT_SECRET;
+  var weakDefaults = [
+    '', 'your_jwt_secret_here', 'default-secret', 'secret', 'changeme',
+    'change-me', 'super-secret', 'jwt_secret'
+  ];
+  if (!jwtSecret || weakDefaults.indexOf(String(jwtSecret).trim()) !== -1 || String(jwtSecret).trim().length < 16) {
+    console.error('FATAL: JWT_SECRET is missing or insecure. Set a strong JWT_SECRET (>= 16 chars) in .env.');
+    console.error('Generate one with: node -e "console.log(require(\'crypto\').randomBytes(64).toString(\'hex\'))"');
+    process.exit(1);
+  }
+
+  // 审计 C1：AES 加密密钥必须显式配置，不再允许硬编码兜底
+  var aesKey = process.env.AES_ENCRYPTION_KEY;
+  var placeholderKey = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+  if (!aesKey || aesKey === placeholderKey || !/^[0-9a-fA-F]{64}$/.test(aesKey)) {
+    console.error('FATAL: AES_ENCRYPTION_KEY is missing, is the known placeholder, or is not 64 hex chars (32 bytes).');
+    console.error('Generate one with: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"');
+    process.exit(1);
+  }
+
+  // 审计 H4：生产环境不允许通配 CORS origin（credentials:true 时不安全）
+  var corsOrigin = process.env.CORS_ORIGIN;
+  if (process.env.NODE_ENV === 'production' && (!corsOrigin || corsOrigin === '*')) {
+    console.error('FATAL: CORS_ORIGIN must be set to an explicit origin in production (not "*" or empty).');
+    process.exit(1);
+  }
+}
+validateConfig();
 
 var app = express();
 
@@ -21,19 +53,11 @@ app.use(cors({
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// Rate limiting
-var generalLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 100,
-  message: { error: '请求过于频繁，请稍后再试' }
-});
-app.use('/api/', generalLimiter);
+// Request logging (observability, plan T3.3)
+app.use(requestLogger);
 
-var loginLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 5,
-  message: { error: '登录尝试过多，请稍后再试' }
-});
+// Rate limiting (unified in middleware/rateLimiter.js)
+app.use('/api/', generalLimiter);
 app.use('/api/auth/login', loginLimiter);
 
 // API routes
@@ -54,29 +78,42 @@ var adminMiddleware = require('./middleware/adminMiddleware');
 app.use('/api/admin', authenticateToken, adminMiddleware, require('./routes/admin'));
 
 // Learning module routes
+// NOTE: The module routes below belong to the "B-generation" (modular) layer whose
+// backing database schema does not yet exist. They are intentionally unmounted to
+// avoid 500 errors. They will be re-mounted one-by-one as vertical-slice migrations
+// + seed data are added (see migrations/012_vocabulary_schema.sql and onwards).
+// Confirmed via frontend audit (api.js / app.js) that the active legacy frontend
+// does not call any of these endpoints; only the unfinished modular js/modules
+// layer references some of them (P2 scope).
+// Vocabulary is re-mounted: schema (012) + service are ready (see T2.4).
 app.use('/api/vocabulary', authenticateToken, require('./routes/vocabulary'));
-app.use('/api/grammar', authenticateToken, require('./routes/grammar'));
-app.use('/api/reading', authenticateToken, require('./routes/reading'));
-app.use('/api/listening', authenticateToken, require('./routes/listening'));
-app.use('/api/writing', authenticateToken, require('./routes/writing'));
-app.use('/api/speaking', authenticateToken, require('./routes/speaking'));
-app.use('/api/games', authenticateToken, require('./routes/games'));
-app.use('/api/achievements', authenticateToken, require('./routes/achievements'));
+// app.use('/api/grammar', authenticateToken, require('./routes/grammar'));
+// app.use('/api/reading', authenticateToken, require('./routes/reading'));
+// app.use('/api/listening', authenticateToken, require('./routes/listening'));
+// app.use('/api/writing', authenticateToken, require('./routes/writing'));
+// app.use('/api/speaking', authenticateToken, require('./routes/speaking'));
+// app.use('/api/games', authenticateToken, require('./routes/games'));
+// app.use('/api/achievements', authenticateToken, require('./routes/achievements'));
 
-// Social & notification routes
-app.use('/api/notifications', authenticateToken, require('./routes/notifications'));
-app.use('/api/messages', authenticateToken, require('./routes/messages'));
-app.use('/api/groups', authenticateToken, require('./routes/groups'));
+// Social & notification routes (B-gen, schema pending)
+// app.use('/api/notifications', authenticateToken, require('./routes/notifications'));
+// app.use('/api/messages', authenticateToken, require('./routes/messages'));
+// app.use('/api/groups', authenticateToken, require('./routes/groups'));
 
-// Utility routes
-app.use('/api/search', authenticateToken, require('./routes/search'));
-app.use('/api/reports', authenticateToken, require('./routes/reports'));
-app.use('/api/upload', authenticateToken, require('./routes/upload'));
+// Utility routes (B-gen, schema pending)
+// app.use('/api/search', authenticateToken, require('./routes/search'));
+// app.use('/api/reports', authenticateToken, require('./routes/reports'));
+// app.use('/api/upload', authenticateToken, require('./routes/upload'));
 
 // Serve static frontend files
 app.use(express.static(path.join(__dirname, '..')));
 
-// SPA fallback
+// 404 for unmatched API routes (all methods), unified JSON body (plan T3.4)
+app.use('/api/*', function(req, res) {
+  res.status(404).json({ error: 'API not found' });
+});
+
+// SPA fallback for non-API routes (client-side routing)
 app.get('*', function(req, res) {
   if (!req.path.startsWith('/api/')) {
     res.sendFile(path.join(__dirname, '..', 'index.html'));
@@ -89,43 +126,23 @@ app.get('*', function(req, res) {
 app.use(errorHandler);
 
 // Initialize database and start server
-var pool = require('./config/database');
-
 async function initDatabase() {
   try {
-    var mysql = require('mysql2/promise');
-    // First, connect without database to create it
-    var initConn = await mysql.createConnection({
-      host: process.env.DB_HOST || 'localhost',
-      port: parseInt(process.env.DB_PORT) || 3306,
-      user: process.env.DB_USER || 'root',
-      password: process.env.DB_PASSWORD || '',
-      charset: 'utf8mb4'
-    });
+    var { runMigrations } = require('./scripts/migrate');
 
-    var dbName = process.env.DB_NAME || 'english_learning';
-    await initConn.execute('CREATE DATABASE IF NOT EXISTS `' + dbName + '` DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_unicode_ci');
-    await initConn.end();
-    console.log('Database "' + dbName + '" created/verified');
-
-    // Now run all migrations using the pool (which has the database specified)
-    var fs = require('fs');
-    var files = fs.readdirSync(path.join(__dirname, 'migrations')).filter(function(f) { return f.endsWith('.sql'); }).sort();
-    var conn = await pool.getConnection();
-    for (var f = 0; f < files.length; f++) {
-      var sql = fs.readFileSync(path.join(__dirname, 'migrations', files[f]), 'utf8');
-      var statements = sql.split(';').filter(function(s) { return s.trim().length > 0 && !s.trim().toUpperCase().startsWith('CREATE DATABASE') && !s.trim().toUpperCase().startsWith('USE '); });
-      for (var i = 0; i < statements.length; i++) {
-        try { await conn.query(statements[i]); } catch (e) {
-          if (!e.message.includes('already exists') && !e.message.includes('Duplicate column')) console.warn('Migration warning:', e.message);
-        }
-      }
+    if (process.env.DB_AUTO_MIGRATE === 'false') {
+      // Validate-only mode: do not apply migrations at startup (production).
+      // The database + schema_migrations must already be in place.
+      console.log('DB_AUTO_MIGRATE=false: skipping migration application at startup');
+    } else {
+      await runMigrations();
     }
-    conn.release();
+
     console.log('Database initialized successfully');
   } catch (err) {
     console.error('Database initialization failed:', err.message);
     console.error('Please ensure MySQL is running and the connection settings in .env are correct.');
+    console.error('You may need to run: npm run migrate');
     process.exit(1);
   }
 }

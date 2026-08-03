@@ -3,6 +3,7 @@ var bcrypt = require('bcryptjs');
 var pool = require('../config/database');
 var { authenticateToken, generateToken } = require('../middleware/authMiddleware');
 var logger = require('../utils/logger');
+var StateService = require('../services/state.service');
 
 var router = express.Router();
 
@@ -94,18 +95,13 @@ router.post('/login', async function(req, res, next) {
     // Try bcrypt first
     matched = await bcrypt.compare(password, user.password_hash);
 
-    // If bcrypt fails, try legacy FNV-1a hash
-    if (!matched && user.legacy_hash && user.legacy_salt) {
-      var legacyResult = verifyLegacyHash(password, user.legacy_hash, user.legacy_salt);
-      if (legacyResult) {
-        matched = true;
-        // Upgrade to bcrypt
-        var newHash = await bcrypt.hash(password, 12);
-        await pool.execute(
-          'UPDATE users SET password_hash = ?, legacy_hash = NULL, legacy_salt = NULL WHERE id = ?',
-          [newHash, user.id]
-        );
-      }
+    // 审计 C2：不再接受 FNV-1a 遗留弱哈希作为有效凭证。
+    // 遗留账号（legacy_hash 非空）必须通过密码重置流程设置新密码，而非用 32 位弱哈希登录。
+    if (!matched && user.legacy_hash) {
+      return res.status(401).json({
+        error: '该账号使用旧版密码格式，需重置密码后才能登录',
+        requirePasswordReset: true
+      });
     }
 
     if (!matched) {
@@ -137,8 +133,8 @@ router.post('/login', async function(req, res, next) {
 
     logger.logOperation(user.id, 'login', '用户登录', req);
 
-    // Load full state
-    var state = await loadFullState(user.id);
+    // Load full state (shared implementation in services/state.service.js)
+    var state = await StateService.assembleState(user.id);
 
     res.json({
       token: token,
@@ -277,85 +273,6 @@ function verifyLegacyHash(password, storedHash, salt) {
   return computed === storedHash;
 }
 
-// Load full user state from all tables
-async function loadFullState(userId) {
-  var [profiles] = await pool.execute('SELECT * FROM user_profiles WHERE user_id = ?', [userId]);
-  var profile = profiles[0] || {};
-
-  var [studyDays] = await pool.execute('SELECT study_date FROM study_days WHERE user_id = ?', [userId]);
-  var [learnedWords] = await pool.execute('SELECT word FROM learned_words WHERE user_id = ?', [userId]);
-  var [records] = await pool.execute(
-    'SELECT * FROM question_records WHERE user_id = ? ORDER BY created_at DESC LIMIT 2000',
-    [userId]
-  );
-  var [games] = await pool.execute('SELECT game_type, played FROM games_played WHERE user_id = ?', [userId]);
-  var [achievements] = await pool.execute('SELECT achievement_id FROM achievements_unlocked WHERE user_id = ?', [userId]);
-  var [vocabStats] = await pool.execute('SELECT level, count FROM vocab_stats WHERE user_id = ?', [userId]);
-  var [grammarStats] = await pool.execute('SELECT topic, correct, total FROM grammar_stats WHERE user_id = ?', [userId]);
-  var [categoryStats] = await pool.execute('SELECT category, count FROM category_stats WHERE user_id = ?', [userId]);
-  var [testScores] = await pool.execute('SELECT section, score FROM test_scores WHERE user_id = ? ORDER BY taken_at DESC', [userId]);
-
-  return {
-    _version: profile.data_version || 2,
-    xp: profile.xp || 0,
-    level: profile.level || 1,
-    streak: profile.streak || 0,
-    nickname: profile.nickname || null,
-    avatarEmoji: profile.avatar_emoji || null,
-    lastStudyDate: profile.last_study_date ? formatDate(profile.last_study_date) : null,
-    studyDays: studyDays.map(function(r) { return formatDate(r.study_date); }),
-    learnedWords: learnedWords.map(function(r) { return r.word; }),
-    questionRecords: records.map(function(r) {
-      return {
-        type: r.type,
-        word: r.word,
-        question: r.question,
-        topic: r.topic,
-        level: r.level,
-        correct: !!r.correct,
-        xp: r.xp,
-        score: r.score,
-        total: r.total,
-        similarity: r.similarity ? parseFloat(r.similarity) : null,
-        wordCount: r.word_count,
-        perfect: !!r.perfect,
-        userAnswer: r.user_answer,
-        timestamp: new Date(r.created_at).getTime()
-      };
-    }),
-    dailyXpEarned: profile.daily_xp_earned || 0,
-    dailyGoal: profile.daily_goal || 20,
-    dailyWordGoal: profile.daily_word_goal || 10,
-    dailyDate: profile.daily_date ? formatDate(profile.daily_date) : null,
-    darkMode: !!profile.dark_mode,
-    animationEnabled: !!profile.animation_enabled,
-    speechRate: parseFloat(profile.speech_rate) || 1,
-    speechAccent: profile.speech_accent || 'en-US',
-    challengeBest: profile.challenge_best !== null && profile.challenge_best !== undefined ? profile.challenge_best : -1,
-    challengeLastDate: profile.challenge_last_date ? formatDate(profile.challenge_last_date) : null,
-    testLevel: profile.test_level || null,
-    testScores: testScores.length > 0 ? testScores.reduce(function(acc, r) {
-      acc[r.section] = r.score;
-      return acc;
-    }, {}) : null,
-    glmApiKey: '',  // Never sent to client
-    gamesPlayed: games.reduce(function(acc, r) {
-      acc[r.game_type] = !!r.played;
-      return acc;
-    }, {}),
-    achievementUnlocked: achievements.map(function(r) { return r.achievement_id; }),
-    vocabStats: vocabStats.reduce(function(acc, r) { acc[r.level] = r.count; return acc; }, {}),
-    grammarStats: grammarStats.reduce(function(acc, r) { acc[r.topic] = { correct: r.correct, total: r.total }; return acc; }, {}),
-    categoryStats: categoryStats.reduce(function(acc, r) { acc[r.category] = r.count; return acc; }, {}),
-    totalXP: profile.xp || 0
-  };
-}
-
-function formatDate(d) {
-  if (!d) return null;
-  if (typeof d === 'string') return d.split('T')[0];
-  if (d instanceof Date) return d.toISOString().split('T')[0];
-  return String(d);
-}
+// Full state assembly is provided by services/state.service.js (shared with state routes).
 
 module.exports = router;
