@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS game_types (
   points_multiplier DECIMAL(3,1) NOT NULL DEFAULT 1.0,
   is_active TINYINT(1) NOT NULL DEFAULT 1,
   play_count INT UNSIGNED NOT NULL DEFAULT 0,
+  avg_duration INT DEFAULT 300,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_category (category),
   INDEX idx_active (is_active)

@@ -95,12 +95,13 @@ app.use('/api/admin', authenticateToken, adminMiddleware, require('./routes/admi
 // layer references some of them (P2 scope).
 // Vocabulary is re-mounted: schema (012) + service are ready (see T2.4).
 app.use('/api/vocabulary', authenticateToken, require('./routes/vocabulary'));
+// P1 切片：games 模块上线（013_games_schema + seed-games + service 方法已就绪）
+app.use('/api/games', authenticateToken, require('./routes/games'));
 // app.use('/api/grammar', authenticateToken, require('./routes/grammar'));
 // app.use('/api/reading', authenticateToken, require('./routes/reading'));
 // app.use('/api/listening', authenticateToken, require('./routes/listening'));
 // app.use('/api/writing', authenticateToken, require('./routes/writing'));
 // app.use('/api/speaking', authenticateToken, require('./routes/speaking'));
-// app.use('/api/games', authenticateToken, require('./routes/games'));
 // app.use('/api/achievements', authenticateToken, require('./routes/achievements'));
 
 // Social & notification routes (B-gen, schema pending)
