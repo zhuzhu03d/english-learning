@@ -262,18 +262,32 @@ var NotificationService = {
    */
   async sendAnnouncement(title, message, targetUserIds) {
     try {
-      var targetUsers;
-      if (targetUserIds && targetUserIds.length > 0) {
-        targetUsers = targetUserIds;
-      } else {
-        var [users] = await pool.query('SELECT id FROM users WHERE status = \'active\'');
-        targetUsers = users.map(function(u) { return u.id; });
-      }
-
+      // 审计 P3e：原代码每用户一次 create()（N 次 INSERT 往返，10k 用户=10k 查询）。
       var sentCount = 0;
-      for (var i = 0; i < targetUsers.length; i++) {
-        await this.create(targetUsers[i], 'system', title, message, {});
-        sentCount++;
+      if (!targetUserIds || targetUserIds.length === 0) {
+        // 广播给全部活跃用户：单条 INSERT...SELECT，一条 SQL 搞定
+        var [res] = await pool.query(
+          "INSERT INTO notifications (user_id, type, title, message, related_user_id, related_post_id, related_achievement_id, action_url, is_read, created_at) " +
+          "SELECT id, 'system', ?, ?, NULL, NULL, NULL, NULL, 0, NOW() FROM users WHERE status = 'active'",
+          [title, message]
+        );
+        sentCount = res.affectedRows;
+      } else {
+        // 指定用户列表：分块多行 INSERT（每块 1000）
+        for (var b = 0; b < targetUserIds.length; b += 1000) {
+          var batch = targetUserIds.slice(b, b + 1000);
+          var values = [];
+          var params = [];
+          for (var i = 0; i < batch.length; i++) {
+            values.push('(?, "system", ?, ?, NULL, NULL, NULL, NULL, 0, NOW())');
+            params.push(batch[i], title, message);
+          }
+          var [res2] = await pool.query(
+            'INSERT INTO notifications (user_id, type, title, message, related_user_id, related_post_id, related_achievement_id, action_url, is_read, created_at) VALUES ' + values.join(','),
+            params
+          );
+          sentCount += res2.affectedRows;
+        }
       }
 
       return {

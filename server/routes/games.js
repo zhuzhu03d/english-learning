@@ -101,11 +101,17 @@ router.post('/start', authenticateToken, async function(req, res, next) {
 
     var sessionId = sessionResult.insertId;
 
-    // Store generated questions for this session
-    for (var k = 0; k < questions.length; k++) {
-      await pool.execute(
-        'INSERT INTO game_session_questions (session_id, question_order, question_data, correct_answer, points) VALUES (?, ?, ?, ?, ?)',
-        [sessionId, k + 1, JSON.stringify(questions[k]), questions[k].correctAnswer, questions[k].points || 10]
+    // 审计 P3d：原代码每题一条 INSERT（N 次往返）。改为单条多行 VALUES 批量 INSERT。
+    if (questions.length > 0) {
+      var questionValues = [];
+      var questionParams = [];
+      for (var k = 0; k < questions.length; k++) {
+        questionValues.push('(?, ?, ?, ?, ?)');
+        questionParams.push(sessionId, k + 1, JSON.stringify(questions[k]), questions[k].correctAnswer, questions[k].points || 10);
+      }
+      await pool.query(
+        'INSERT INTO game_session_questions (session_id, question_order, question_data, correct_answer, points) VALUES ' + questionValues.join(','),
+        questionParams
       );
     }
 
