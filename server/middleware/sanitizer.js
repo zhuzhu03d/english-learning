@@ -5,14 +5,12 @@
 
 var tagRegex = /<[^>]*>/g;
 var scriptRegex = /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi;
-var sqlInjectionPatterns = [
-  /(\b(SELECT|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE|EXEC|UNION)\b)/gi,
-  /(--|#|\/\*|\*\/)/g,
-  /(\bOR\b.*=.*\bAND\b|\bAND\b.*=.*\bOR\b)/gi,
-  /(';|--|'|%27|%22)/g,
-  /(0x[0-9a-fA-F]+)/gi,
-  /(\bSLEEP\b|\bBENCHMARK\b|\bLOAD_FILE\b)/gi
-];
+// 审计 M2：删除 SQL 关键词黑名单（原 sqlInjectionPatterns）。
+// 原黑名单会把 SELECT/UPDATE/DELETE/AND/OR 等普通英文单词判为注入并 400 拒绝，
+// 对英语学习 app 造成误伤（写含这些词的作文会被拦）。
+// 参数化查询（? 占位符）是防 SQL 注入的真正防线，黑名单既无效又误伤，已移除。
+// detectSqlInjection 保留为空实现以兼容现有调用方（strictSanitizer 等）。
+var sqlInjectionPatterns = [];
 
 /**
  * Sanitize string value: strip HTML tags and dangerous patterns.
@@ -100,8 +98,10 @@ function sanitizerMiddleware(req, res, next) {
 
     next();
   } catch (err) {
+    // 审计 M2：原代码异常时 next() 放行（fail-open），攻击者可构造 payload 触发异常绕过过滤。
+    // 改为 fail-closed：异常时拒绝请求，安全优先。
     console.error('Sanitizer error:', err);
-    next(); // Allow request through even if sanitization fails
+    res.status(400).json({ error: '请求处理失败' });
   }
 }
 

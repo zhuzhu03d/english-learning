@@ -298,7 +298,8 @@ router.post('/migrate', authenticateToken, async function(req, res, next) {
       if (s.glmApiKey) {
         var rawKey = s.glmApiKey;
         if (rawKey.startsWith('enc:')) {
-          try { rawKey = decodeURIComponent(escape(atob(rawKey.substring(4)))); } catch(e) {}
+          // 审计 L2：用 Buffer.from 替代浏览器全局 atob + 已废弃的 escape/unescape
+          try { rawKey = Buffer.from(rawKey.substring(4), 'base64').toString('utf8'); } catch(e) {}
         }
         if (rawKey && rawKey.length > 5) {
           var { encrypt } = require('../utils/encryption');

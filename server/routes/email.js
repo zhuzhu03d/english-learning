@@ -115,7 +115,9 @@ router.post('/forgot-password', async function(req, res, next) {
       '<p>此链接24小时内有效。如果您没有请求重置密码，请忽略此邮件。</p>'
     );
 
-    logger.logOperation(user.id, 'forgot_password', '请求密码重置: ' + email, null);
+    // 审计 L1：日志不记录完整邮箱（PII 扩散），只记脱敏前缀
+    var maskedEmail = email ? email.charAt(0) + '***@' + email.split('@')[1] : '';
+    logger.logOperation(user.id, 'forgot_password', '请求密码重置: ' + maskedEmail, null);
 
     res.json({ message: '重置邮件已发送，请查收' });
   } catch (err) { next(err); }

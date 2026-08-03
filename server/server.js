@@ -3,7 +3,7 @@ var express = require('express');
 var cors = require('cors');
 var helmet = require('helmet');
 var path = require('path');
-var { generalLimiter, loginLimiter } = require('./middleware/rateLimiter');
+var { generalLimiter, loginLimiter, authLimiter, strictAuthLimiter } = require('./middleware/rateLimiter');
 var { requestLogger } = require('./middleware/requestLogger');
 var errorHandler = require('./middleware/errorHandler');
 
@@ -59,6 +59,10 @@ app.use(requestLogger);
 // Rate limiting (unified in middleware/rateLimiter.js)
 app.use('/api/', generalLimiter);
 app.use('/api/auth/login', loginLimiter);
+// 审计 M3：挂载此前已定义但从未引用的限流器，防止批量注册/邮件轰炸
+app.use('/api/auth/register', authLimiter);
+app.use('/api/email/forgot-password', strictAuthLimiter);
+app.use('/api/email/reset-password', strictAuthLimiter);
 
 // API routes
 app.use('/api/auth', require('./routes/auth'));
