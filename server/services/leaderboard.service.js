@@ -95,60 +95,61 @@ var LeaderboardService = {
         default: break;
       }
 
+      // 审计 P5：原代码 SELECT 全平台用户 GROUP BY 加载进内存再 JS 线性扫描找排名（O(N) 内存 + O(N) 扫描）。
+      // 改为 SQL 直接算排名：COUNT 比我 XP 高的用户数 +1，单行返回。
       var userXPSql = `SELECT COALESCE(SUM(amount), 0) as total_xp FROM xp_transactions WHERE user_id = ? ${dateFilter}`;
       var [userXPRows] = await pool.query(userXPSql, [userId]);
       var userTotalXP = parseInt(userXPRows[0].total_xp);
 
-      var allUsersSql = `
-        SELECT user_id, COALESCE(SUM(amount), 0) as xp_total
-        FROM xp_transactions WHERE 1=1 ${dateFilter}
-        GROUP BY user_id ORDER BY xp_total DESC
+      // 排名 = XP比我高的用户数 + 1（SQL 算，不全表加载）
+      var higherSql = `
+        SELECT COUNT(*) + 1 as rank
+        FROM (
+          SELECT user_id, COALESCE(SUM(amount), 0) as xp_total
+          FROM xp_transactions WHERE 1=1 ${dateFilter}
+          GROUP BY user_id
+          HAVING xp_total > ?
+        ) AS higher
       `;
-      var [allUsers] = await pool.query(allUsersSql);
+      var totalSql = `
+        SELECT COUNT(DISTINCT user_id) as total FROM xp_transactions WHERE 1=1 ${dateFilter}
+      `;
+      var [rankRows] = await pool.query(higherSql, [userTotalXP]);
+      var [totalRows] = await pool.query(totalSql);
+      var userRank = rankRows[0] ? rankRows[0].rank : 1;
+      var totalParticipants = totalRows[0] ? totalRows[0].total : 0;
+      if (userTotalXP === 0 && userRank === 1) userRank = totalParticipants > 0 ? totalParticipants + 1 : 1;
 
-      var userRank = null;
-      for (var i = 0; i < allUsers.length; i++) {
-        if (parseInt(allUsers[i].user_id) === userId) { userRank = i + 1; break; }
-      }
-      if (userRank === null && allUsers.length > 0) userRank = allUsers.length + 1;
-      else if (userRank === null) userRank = 1;
-
-      // Get neighbors around this rank
-      var startIdx = Math.max(0, userRank - 3);
-      var endIdx = Math.min(allUsers.length, userRank + 2);
-      var neighborIds = [];
-      for (var j = startIdx; j < endIdx; j++) {
-        if (allUsers[j]) neighborIds.push(allUsers[j].user_id);
-      }
+      // 邻居：用 SQL 窗口取排名附近的用户（不全表加载进内存）
+      // 取总 XP 接近当前用户的 5 个（含自己）：比我高的 2 个 + 我 + 比我低的 2 个
+      var neighborsSql = `
+        SELECT u.id, u.username, u.nickname, u.avatar_url, up.level, ranked.xp_total, ranked.rnk as rank
+        FROM (
+          SELECT user_id, COALESCE(SUM(amount), 0) as xp_total,
+                 RANK() OVER (ORDER BY COALESCE(SUM(amount), 0) DESC) as rnk
+          FROM xp_transactions WHERE 1=1 ${dateFilter}
+          GROUP BY user_id
+        ) ranked
+        JOIN users u ON u.id = ranked.user_id
+        LEFT JOIN user_profiles up ON up.user_id = u.id
+        WHERE ranked.rnk BETWEEN ? AND ?
+        ORDER BY ranked.xp_total DESC
+      `;
       var neighbors = [];
-      if (neighborIds.length > 0) {
-        var placeholders = neighborIds.map(function() { return '?'; }).join(',');
-        var neighborSql = `
-          SELECT u.id, u.username, u.nickname, u.avatar_url, up.level, tmp.xp_total
-          FROM (
-            SELECT user_id, COALESCE(SUM(amount), 0) as xp_total
-            FROM xp_transactions WHERE 1=1 ${dateFilter}
-            GROUP BY user_id HAVING user_id IN (${placeholders})
-            ORDER BY xp_total DESC
-          ) tmp
-          JOIN users u ON u.id = tmp.user_id
-          LEFT JOIN user_profiles up ON up.user_id = u.id
-          ORDER BY tmp.xp_total DESC
-        `;
-        var [neighborRows] = await pool.query(neighborSql, neighborIds);
+      if (totalParticipants > 0) {
+        var neighborStart = Math.max(1, userRank - 2);
+        var neighborEnd = userRank + 2;
+        var [neighborRows] = await pool.query(neighborsSql, [neighborStart, neighborEnd]);
         neighbors = neighborRows;
         for (var k = 0; k < neighbors.length; k++) {
           if (neighbors[k].id === userId) neighbors[k].isCurrentUser = true;
-          for (var m = 0; m < allUsers.length; m++) {
-            if (parseInt(allUsers[m].user_id) === neighbors[k].id) { neighbors[k].rank = m + 1; break; }
-          }
         }
       }
 
       return {
         success: true, rank: userRank, totalXP: userTotalXP,
-        totalParticipants: allUsers.length, neighbors: neighbors,
-        percentile: allUsers.length > 0 ? Math.round((1 - (userRank - 1) / allUsers.length) * 100) : 100
+        totalParticipants: totalParticipants, neighbors: neighbors,
+        percentile: totalParticipants > 0 ? Math.round((1 - (userRank - 1) / totalParticipants) * 100) : 100
       };
     } catch (err) {
       console.error('Get user rank error:', err);

@@ -37,8 +37,9 @@ router.get('/', authenticateToken, async function(req, res, next) {
     var isAnonymous = userProfile.length > 0 && !!userProfile[0].anonymous_leaderboard;
 
     // Build leaderboard from daily_xp_records and user_profiles
+    // 注：用 pool.query 而非 execute——mysql2 预编译模式对 LIMIT ? 占位符支持不稳（Incorrect arguments）
     if (type === 'all_time') {
-      var [leaders] = await pool.execute(
+      var [leaders] = await pool.query(
         `SELECT u.id, u.username, p.nickname, p.avatar_emoji, p.anonymous_leaderboard,
                 COALESCE(SUM(d.xp_earned), 0) as total_xp,
                 COALESCE(SUM(d.questions), 0) as total_questions,
@@ -52,7 +53,7 @@ router.get('/', authenticateToken, async function(req, res, next) {
         [limit]
       );
     } else {
-      var [leaders] = await pool.execute(
+      var [leaders] = await pool.query(
         `SELECT u.id, u.username, p.nickname, p.avatar_emoji, p.anonymous_leaderboard,
                 COALESCE(SUM(d.xp_earned), 0) as total_xp,
                 COALESCE(SUM(d.questions), 0) as total_questions,
@@ -80,7 +81,7 @@ router.get('/', authenticateToken, async function(req, res, next) {
     if (!currentUserRank && !isAnonymous) {
       if (type === 'all_time') {
         var [myRank] = await pool.execute(
-          `SELECT COUNT(*)+1 as rank FROM (
+          `SELECT COUNT(*)+1 as ` + '`rank`' + ` FROM (
             SELECT u.id, COALESCE(SUM(d.xp_earned), 0) as total_xp
             FROM users u
             LEFT JOIN daily_xp_records d ON d.user_id = u.id
@@ -92,7 +93,7 @@ router.get('/', authenticateToken, async function(req, res, next) {
         );
       } else {
         var [myRank] = await pool.execute(
-          `SELECT COUNT(*)+1 as rank FROM (
+          `SELECT COUNT(*)+1 as ` + '`rank`' + ` FROM (
             SELECT u.id, COALESCE(SUM(d.xp_earned), 0) as total_xp
             FROM users u
             LEFT JOIN daily_xp_records d ON d.user_id = u.id AND d.date >= ?
