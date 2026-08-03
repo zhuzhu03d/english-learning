@@ -1,4 +1,5 @@
 var pool = require('../config/database');
+var XpService = require('./xp.service');
 
 /**
  * GameService - Word matching, scramble, hangman, crossword, quiz battle
@@ -108,10 +109,7 @@ var GameService = {
         [score, result.timeSpent || 0, xpEarned, game.id]
       );
 
-      await pool.query(
-        'UPDATE user_profiles SET xp = COALESCE(xp, 0) + ?, daily_xp_earned = COALESCE(daily_xp_earned, 0) + ? WHERE user_id = ?',
-        [xpEarned, xpEarned, userId]
-      );
+      await XpService.award(userId, xpEarned); // 审计 Q2：统一走 XpService
 
       // Log activity
       await pool.query(
@@ -207,10 +205,7 @@ var GameService = {
         [accuracy, xpEarned, sessionId, userId]
       );
 
-      await pool.query(
-        'UPDATE user_profiles SET xp = COALESCE(xp, 0) + ?, daily_xp_earned = COALESCE(daily_xp_earned, 0) + ? WHERE user_id = ?',
-        [xpEarned, xpEarned, userId]
-      );
+      await XpService.award(userId, xpEarned); // 审计 Q2：统一走 XpService
 
       return { success: true, results: results, correct: correctCount, total: answers.length, accuracy: accuracy, xpEarned: xpEarned };
     } catch (err) {

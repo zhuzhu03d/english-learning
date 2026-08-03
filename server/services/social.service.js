@@ -1,4 +1,5 @@
 var pool = require('../config/database');
+var XpService = require('./xp.service');
 
 /**
  * SocialService - Follow/unfollow, followers, feed, messages
@@ -103,7 +104,7 @@ var SocialService = {
         [userId, postData.content.trim(), postData.type || 'text', postData.imageUrl || null, postData.metadata ? JSON.stringify(postData.metadata) : null]
       );
 
-      await pool.query('UPDATE user_profiles SET xp = COALESCE(xp, 0) + 2 WHERE user_id = ?', [userId]);
+      await XpService.award(userId, 2); // 审计 Q2：统一走 XpService
 
       return { success: true, postId: result.insertId, message: 'Post created successfully' };
     } catch (err) {
