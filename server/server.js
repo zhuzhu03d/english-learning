@@ -112,7 +112,8 @@ app.use('/api/reading', authenticateToken, require('./routes/reading'));
 // app.use('/api/groups', authenticateToken, require('./routes/groups'));
 
 // Utility routes (B-gen, schema pending)
-// app.use('/api/search', authenticateToken, require('./routes/search'));
+// P1 切片：search 模块上线（service 适配 + 挂载）
+app.use('/api/search', authenticateToken, require('./routes/search'));
 // app.use('/api/reports', authenticateToken, require('./routes/reports'));
 // app.use('/api/upload', authenticateToken, require('./routes/upload'));
 

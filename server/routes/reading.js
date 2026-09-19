@@ -291,7 +291,6 @@ router.get('/search', authenticateToken, async function(req, res, next) {
       return res.status(400).json({ error: '请输入搜索内容' });
     }
 
-    // TODO(Block2): SearchService.searchReading 将随 search 模块上线补齐
     var result = await SearchService.searchReading(req.userId, query, { limit: limit });
     res.json(result);
   } catch (err) {

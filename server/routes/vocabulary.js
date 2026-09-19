@@ -545,7 +545,7 @@ router.get('/search', authenticateToken, async function(req, res, next) {
     }
     if (limit < 1 || limit > 50) limit = 20;
 
-    var result = await SearchService.searchVocabulary(query, req.userId, { limit: limit });
+    var result = await SearchService.searchVocabulary(req.userId, query, { limit: limit });
     res.json(result);
   } catch (err) {
     next(err);

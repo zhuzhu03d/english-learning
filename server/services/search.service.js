@@ -6,6 +6,111 @@ var pool = require('../config/database');
 var SearchService = {
 
   /**
+   * Global search across all content types (route-facing adapter).
+   * Route contract: GET /api/search?q=...&types=vocabulary,grammar,reading,writing,users
+   * Delegates to the internal search() after mapping route type names to the
+   * internal type keys; the 'users' slice is delegated to searchUsers().
+   * @param {number} userId - Authenticated user id (from req.userId)
+   * @param {string} query - Search query string
+   * @param {Object} options - { limit, types } with route-style type names
+   * @returns {Object} Search results grouped by type
+   */
+  async globalSearch(userId, query, options) {
+    options = options || {};
+    var ROUTE_TYPES = ['vocabulary', 'grammar', 'reading', 'writing', 'users'];
+    var TYPE_MAP = {
+      vocabulary: 'vocabulary',
+      grammar: 'grammar_topics',
+      reading: 'reading_passages',
+      writing: 'writing_topics'
+    };
+
+    var routeTypes = (options.types && options.types.length > 0) ? options.types : ROUTE_TYPES.slice();
+    var internalTypes = [];
+    var includeUsers = false;
+    for (var i = 0; i < routeTypes.length; i++) {
+      var t = routeTypes[i];
+      if (t === 'users') { includeUsers = true; }
+      else if (TYPE_MAP[t]) { internalTypes.push(TYPE_MAP[t]); }
+    }
+
+    var result = await this.search(query, { limit: options.limit, types: internalTypes, userId: userId });
+    if (!result || result.success === false) {
+      return result || { success: false, error: 'Search failed' };
+    }
+
+    if (includeUsers) {
+      var users = await this.searchUsers(userId, query, { limit: options.limit });
+      result.results.users = (users && users.success)
+        ? { items: users.users, count: users.count }
+        : { items: [], count: 0 };
+      result.totalResults += result.results.users.count;
+    }
+
+    return result;
+  },
+
+  /**
+   * Search grammar topics (route-facing adapter).
+   * Delegates to _searchGrammarTopics(); optional level applied as a
+   * post-filter on the returned items.
+   * @param {number} userId - Authenticated user id (unused here, kept for the
+   *   uniform (userId, query, opts) service signature)
+   * @param {string} query - Raw search query
+   * @param {Object} [opts] - { limit, level }
+   * @returns {{ items: Array, count: number }}
+   */
+  async searchGrammar(userId, query, opts) {
+    opts = opts || {};
+    var term = (query || '').trim();
+    if (!term) return { items: [], count: 0 };
+
+    var result = await this._searchGrammarTopics('%' + term + '%', opts.limit || 15);
+    var items = result.items || [];
+    if (opts.level) {
+      items = items.filter(function(it) { return it.level === opts.level; });
+    }
+    return { items: items, count: items.length };
+  },
+
+  /**
+   * Search reading passages (route-facing adapter).
+   * Delegates to _searchReadingPassages(); optional level/category applied as
+   * post-filters on the returned items.
+   * @param {number} userId - Authenticated user id (surfaces my_score/last_read)
+   * @param {string} query - Raw search query
+   * @param {Object} [opts] - { limit, level, category }
+   * @returns {{ items: Array, count: number }}
+   */
+  async searchReading(userId, query, opts) {
+    opts = opts || {};
+    var term = (query || '').trim();
+    if (!term) return { items: [], count: 0 };
+
+    var result = await this._searchReadingPassages('%' + term + '%', opts.limit || 15, userId);
+    var items = result.items || [];
+    if (opts.level) {
+      items = items.filter(function(it) { return it.level === opts.level; });
+    }
+    if (opts.category) {
+      items = items.filter(function(it) { return it.category === opts.category; });
+    }
+    return { items: items, count: items.length };
+  },
+
+  /**
+   * Quick autocomplete (route-facing adapter).
+   * Delegates to getSuggestions().
+   * @param {number} userId - Authenticated user id (unused, kept for the
+   *   uniform (userId, query) route signature)
+   * @param {string} query - Partial word to autocomplete
+   * @returns {{ success: boolean, suggestions: Array, details: Array }}
+   */
+  async autocomplete(userId, query) {
+    return this.getSuggestions((query || '').trim(), 10);
+  },
+
+  /**
    * Global search across all content types
    * @param {string} query - Search query string
    * @param {Object} options - { types, limit, userId }
@@ -63,12 +168,14 @@ var SearchService = {
 
   /**
    * Search vocabulary words only.
+   * Route contract: (userId, query, opts) — parameter order aligned with
+   * routes/search.js and routes/vocabulary.js.
+   * @param {number|null} userId - For surfacing per-user mastery/favorite
    * @param {string} query - Raw search query
-   * @param {number|null} [userId] - For surfacing per-user mastery/favorite
    * @param {Object} [opts] - { limit }
    * @returns {{ items: Array, count: number }}
    */
-  async searchVocabulary(query, userId, opts) {
+  async searchVocabulary(userId, query, opts) {
     opts = opts || {};
     try {
       if (!query || query.trim().length === 0) {
@@ -131,7 +238,10 @@ var SearchService = {
           v.frequency DESC
         LIMIT ?
       `;
-      params.push(query.trim().toLowerCase(), query.trim() + '%', limit);
+      // searchTerm wraps the raw term in '%...%': strip the wildcards back off
+      // so the relevance-sort bind params get the plain term.
+      var term = searchTerm.slice(1, -1);
+      params.push(term.toLowerCase(), term + '%', limit);
       var [rows] = await pool.query(sql, params);
       return { items: rows, count: rows.length };
     } catch (err) {
@@ -240,28 +350,30 @@ var SearchService = {
 
   /**
    * Search users (for social features)
-   * @param {string} query
-   * @param {number} limit
-   * @param {number} excludeUserId - Current user to exclude
-   * @returns {Array} Matching users
+   * Route contract: (userId, query, opts) — parameter order aligned with
+   * routes/search.js (userId doubles as the excluded user).
+   * @param {number} userId - Current user to exclude from the results
+   * @param {string} query - Search query
+   * @param {Object} [opts] - { limit }
+   * @returns {Object} Matching users
    */
-  async searchUsers(query, limit, excludeUserId) {
+  async searchUsers(userId, query, opts) {
+    opts = opts || {};
     try {
-      limit = Math.min(limit || 20, 50);
+      var limit = Math.min(opts.limit || 20, 50);
       var searchTerm = '%' + query + '%';
 
       var sql = `
-        SELECT u.id, u.username, u.nickname, u.avatar_url, u.avatar_emoji,
+        SELECT u.id, u.username, up.nickname, up.avatar_emoji,
                up.xp, up.level, up.streak
         FROM users u
         LEFT JOIN user_profiles up ON up.user_id = u.id
-        WHERE u.status = 'active'
-          AND u.id != ?
-          AND (u.username LIKE ? OR u.nickname LIKE ?)
+        WHERE u.id != ?
+          AND (u.username LIKE ? OR up.nickname LIKE ?)
         ORDER BY up.xp DESC
         LIMIT ?
       `;
-      var [rows] = await pool.query(sql, [excludeUserId || 0, searchTerm, searchTerm, limit]);
+      var [rows] = await pool.query(sql, [userId || 0, searchTerm, searchTerm, limit]);
       return { success: true, users: rows, count: rows.length };
     } catch (err) {
       console.error('Search users error:', err);
