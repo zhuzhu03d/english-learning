@@ -131,8 +131,10 @@ router.get('/exercises', authenticateToken, async function(req, res, next) {
       'LEFT JOIN user_answers ua ON ua.exercise_id = ge.id AND ua.item_type = "grammar" AND ua.user_id = ? ' +
       whereClause + ' ORDER BY ge.difficulty ASC, ge.id ASC LIMIT ? OFFSET ?';
 
+    // mysql2 预编译协议下 LIMIT/OFFSET 的参数须以字符串绑定（数字会报
+    // ER_WRONG_ARGUMENTS / Incorrect arguments to mysqld_stmt_execute）
     params.unshift(req.userId);
-    params.push(limit, offset);
+    params.push(String(limit), String(offset));
 
     var [exercises] = await pool.execute(dataSql, params);
 
@@ -184,7 +186,9 @@ router.post('/quiz/start', authenticateToken, async function(req, res, next) {
     }
 
     var whereClause = 'WHERE ' + conditions.join(' AND ');
-    params.push(questionCount);
+    // mysql2 预编译协议下 LIMIT 的参数须以字符串绑定（数字会报
+    // ER_WRONG_ARGUMENTS / Incorrect arguments to mysqld_stmt_execute）
+    params.push(String(questionCount));
 
     var [questions] = await pool.execute(
       'SELECT ge.* FROM grammar_exercises ge ' + whereClause + ' ORDER BY RAND() LIMIT ?',
@@ -586,7 +590,7 @@ router.get('/recommendations', authenticateToken, async function(req, res, next)
         'WHERE ge.topic_id IN (' + placeholders + ') AND ge.is_active = 1 AND ge.id NOT IN ' +
         '(SELECT exercise_id FROM user_answers WHERE user_id = ? AND item_type = "grammar" AND is_correct = 1) ' +
         'ORDER BY RAND() LIMIT ?',
-        weakTopicIds.concat([req.userId, limit])
+        weakTopicIds.concat([req.userId, String(limit)])
       );
 
       recommendedExercises = newExercises;
@@ -595,11 +599,11 @@ router.get('/recommendations', authenticateToken, async function(req, res, next)
       // No weakness data yet - recommend beginner-friendly topics
       var [starterExercises] = await pool.execute(
         'SELECT ge.id, ge.question_text, ge.exercise_type, ge.difficulty, ge.points, ge.topic_id, gt.title AS topic_title ' +
-        'FROM grammar_experiments ge INNER JOIN grammar_topics gt ON gt.id = ge.topic_id ' +
+        'FROM grammar_exercises ge INNER JOIN grammar_topics gt ON gt.id = ge.topic_id ' +
         'WHERE ge.is_active = 1 AND ge.difficulty <= 2 AND ge.id NOT IN ' +
         '(SELECT exercise_id FROM user_answers WHERE user_id = ? AND item_type = "grammar") ' +
         'ORDER BY ge.difficulty ASC, RAND() LIMIT ?',
-        [req.userId, limit]
+        [req.userId, String(limit)]
       );
       recommendedExercises = starterExercises;
     }

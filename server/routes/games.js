@@ -322,7 +322,7 @@ router.get('/leaderboard', authenticateToken, async function(req, res, next) {
 
     if (limit < 1 || limit > 100) limit = 20;
 
-    var result = await LeaderboardService.getLeaderboard('games', {
+    var result = await LeaderboardService.getLeaderboard({
       userId: req.userId,
       gameTypeId: gameTypeId,
       period: period,

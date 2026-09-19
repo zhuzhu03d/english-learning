@@ -24,6 +24,8 @@ router.get('/users', async function(req, res, next) {
       params.push(roleFilter);
     }
 
+    // mysql2 预编译协议下 LIMIT/OFFSET 的参数须以字符串绑定（数字会报
+    // ER_WRONG_ARGUMENTS / Incorrect arguments to mysqld_stmt_execute）
     var [users] = await pool.execute(
       `SELECT u.id, u.username, u.email, u.role, u.email_verified, u.created_at, u.last_login_at,
               u.login_attempts, u.locked_until, p.xp, p.level, p.streak
@@ -31,7 +33,7 @@ router.get('/users', async function(req, res, next) {
        LEFT JOIN user_profiles p ON p.user_id = u.id
        ${whereClause}
        ORDER BY u.created_at DESC LIMIT ? OFFSET ?`,
-      params.concat([limit, offset])
+      params.concat([String(limit), String(offset)])
     );
     var [count] = await pool.execute(
       'SELECT COUNT(*) as total FROM users u ' + whereClause,
@@ -219,7 +221,7 @@ router.get('/logs', async function(req, res, next) {
 
     var [logs] = await pool.execute(
       'SELECT * FROM operation_logs ' + whereClause + ' ORDER BY created_at DESC LIMIT ? OFFSET ?',
-      params.concat([limit, offset])
+      params.concat([String(limit), String(offset)])
     );
     var [count] = await pool.execute(
       'SELECT COUNT(*) as total FROM operation_logs ' + whereClause,
