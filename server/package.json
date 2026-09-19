@@ -10,6 +10,7 @@
     "seed:vocabulary": "node scripts/seed-vocabulary.js",
     "seed:games": "node scripts/seed-games.js",
     "seed:grammar": "node scripts/seed-grammar.js",
+    "seed:reading": "node scripts/seed-reading.js",
     "validate-content": "node scripts/validate-content.js",
     "lint": "eslint . --ext .js",
     "lint:fix": "eslint . --ext .js --fix",

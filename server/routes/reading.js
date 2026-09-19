@@ -36,18 +36,18 @@ router.get('/passages', authenticateToken, async function(req, res, next) {
     if (limit < 1 || limit > 30) limit = 10;
 
     // Validate query parameters
-    var validation = ReadingValidator.validateQuery({
+    var validation = ReadingValidator.validateReadingQuery({
       page: page,
       limit: limit,
       level: level,
       category: category,
       difficulty: difficulty
     });
-    if (!validation.valid) {
+    if (!validation.isValid) {
       return res.status(400).json({ error: validation.errors[0] });
     }
 
-    var result = await ReadingService.listPassages(req.userId, {
+    var result = await ReadingService.getPassages(req.userId, {
       page: page,
       limit: limit,
       level: level,
@@ -75,12 +75,12 @@ router.get('/passages/:id', authenticateToken, async function(req, res, next) {
       return res.status(400).json({ error: '无效的阅读文章 ID' });
     }
 
-    var result = await ReadingService.getPassageDetail(req.userId, passageId);
+    var result = await ReadingService.getPassageDetail(passageId, req.userId);
     if (!result.success) {
-      return res.status(404).json({ error: result.message });
+      return res.status(404).json({ error: result.error });
     }
 
-    res.json(result.data);
+    res.json(result.passage);
   } catch (err) {
     next(err);
   }
@@ -97,17 +97,21 @@ router.post('/passages/:id/submit', authenticateToken, async function(req, res, 
 
     // Validate input
     var validation = ReadingValidator.validateAnswerSubmission({ passageId: passageId, answers: answers });
-    if (!validation.valid) {
+    if (!validation.isValid) {
       return res.status(400).json({ error: validation.errors[0] });
     }
 
     var result = await ReadingService.submitAnswers(req.userId, passageId, answers, timeSpent);
 
     if (!result.success) {
-      return res.status(result.notFound ? 404 : 400).json({ error: result.message });
+      return res.status(result.notFound ? 404 : 400).json({ error: result.error });
     }
 
-    res.status(201).json(result.data);
+    res.status(201).json({
+      results: result.results,
+      summary: result.summary,
+      message: result.message
+    });
   } catch (err) {
     next(err);
   }
@@ -174,25 +178,37 @@ router.post('/passages/:id/rate', authenticateToken, async function(req, res, ne
 // ============================================================
 router.get('/stats', authenticateToken, async function(req, res, next) {
   try {
-    var result = await ReadingService.getUserStats(req.userId);
+    var result = await ReadingService.getProgress(req.userId);
+    if (!result.success) {
+      return res.status(500).json({ error: result.error });
+    }
 
-    // Add text analysis for recent essays/writings if available
-    var enrichedStats = result.data || result;
+    var enrichedStats = result.data || {};
+
+    // Weekly activity heatmap data (reading_completions is the source of truth)
+    var [weeklyData] = await pool.execute(
+      'SELECT DATE(rc.completed_at) AS date, COUNT(*) AS passages_read, SUM(rc.score) AS total_score, SUM(p.word_count) AS words_read ' +
+      'FROM reading_completions rc INNER JOIN reading_passages p ON p.id = rc.passage_id ' +
+      'WHERE rc.user_id = ? AND rc.completed_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY) GROUP BY DATE(rc.completed_at)',
+      [req.userId]
+    );
+
+    // Map the service's snake_case overview onto the flat camelCase fields this API has always returned
+    var overview = enrichedStats.overview || {};
+    enrichedStats.totalTimeSpent = parseInt(overview.total_time_spent) || 0;
+
+    var totalWordsRead = 0;
+    for (var i = 0; i < weeklyData.length; i++) {
+      totalWordsRead += parseInt(weeklyData[i].words_read) || 0;
+    }
+    enrichedStats.totalWordsRead = totalWordsRead;
 
     // Calculate average reading speed
-    if (enrichedStats.totalTimeSpent > 0 && enrichedStats.totalWordsRead > 0) {
-      enrichedStats.averageReadingSpeedWPM = Math.round(enrichedStats.totalWordsRead / (enrichedStats.totalTimeSpent / 60));
+    if (enrichedStats.totalTimeSpent > 0 && totalWordsRead > 0) {
+      enrichedStats.averageReadingSpeedWPM = Math.round(totalWordsRead / (enrichedStats.totalTimeSpent / 60));
     } else {
       enrichedStats.averageReadingSpeedWPM = 0;
     }
-
-    // Weekly activity heatmap data
-    var [weeklyData] = await pool.execute(
-      'SELECT DATE(pr.completed_at) AS date, COUNT(*) AS passages_read, SUM(pr.score) AS total_score, SUM(p.word_count) AS words_read ' +
-      'FROM passage_reads pr INNER JOIN reading_passages p ON p.id = pr.passage_id ' +
-      'WHERE pr.user_id = ? AND pr.status = "completed" AND pr.completed_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY) GROUP BY DATE(pr.completed_at)',
-      [req.userId]
-    );
 
     enrichedStats.weeklyActivity = weeklyData;
 
@@ -210,7 +226,7 @@ router.get('/recommended', authenticateToken, async function(req, res, next) {
     var limit = parseInt(req.query.limit) || 8;
     if (limit < 1 || limit > 20) limit = 8;
 
-    var result = await ReadingService.getRecommendations(req.userId, { limit: limit });
+    var result = await ReadingService.getRecommendation(req.userId, limit);
     res.json(result);
   } catch (err) {
     next(err);
@@ -230,29 +246,29 @@ router.get('/history', authenticateToken, async function(req, res, next) {
     if (limit < 1 || limit > 50) limit = 15;
     var offset = (page - 1) * limit;
 
-    var conditions = ['pr.user_id = ?'];
-    var params = [req.userId];
-
-    if (status) {
-      conditions.push('pr.status = ?');
-      params.push(status);
+    // reading_completions only stores finished reads, so a non-"completed"
+    // status filter can never match anything.
+    if (status && status !== 'completed') {
+      return res.json({
+        history: [],
+        pagination: { page: page, limit: limit, total: 0, totalPages: 0 }
+      });
     }
 
-    var whereClause = 'WHERE ' + conditions.join(' AND ');
-
-    var countSql = 'SELECT COUNT(*) AS total FROM passage_reads pr ' + whereClause;
-    var [countResult] = await pool.execute(countSql, params);
+    var countSql = 'SELECT COUNT(*) AS total FROM reading_completions rc WHERE rc.user_id = ?';
+    var [countResult] = await pool.execute(countSql, [req.userId]);
     var total = countResult[0].total;
 
+    // limit/offset are parseInt-sanitized integers above, safe to inline
+    // (avoids prepared-statement LIMIT ? binding quirks).
     var dataSql =
-      'SELECT pr.passage_id, p.title, p.level, p.category, p.difficulty, p.word_count, p.estimated_read_time, ' +
-      'pr.status, pr.score, pr.accuracy, pr.read_duration, pr.completed_at, pr.attempt_count ' +
-      'FROM passage_reads pr INNER JOIN reading_passages p ON p.id = pr.passage_id ' +
-      whereClause + ' ORDER BY pr.completed_at DESC LIMIT ? OFFSET ?';
+      'SELECT rc.passage_id, p.title, p.level, p.category, p.difficulty_score AS difficulty, p.word_count, ' +
+      'p.reading_time_estimate AS estimated_read_time, \'completed\' AS status, ' +
+      'rc.score, rc.accuracy, rc.time_spent AS read_duration, rc.completed_at, rc.attempt_count ' +
+      'FROM reading_completions rc INNER JOIN reading_passages p ON p.id = rc.passage_id ' +
+      'WHERE rc.user_id = ? ORDER BY rc.completed_at DESC LIMIT ' + limit + ' OFFSET ' + offset;
 
-    params.push(limit, offset);
-
-    var [history] = await pool.execute(dataSql, params);
+    var [history] = await pool.execute(dataSql, [req.userId]);
 
     res.json({
       history: history,
@@ -275,6 +291,7 @@ router.get('/search', authenticateToken, async function(req, res, next) {
       return res.status(400).json({ error: '请输入搜索内容' });
     }
 
+    // TODO(Block2): SearchService.searchReading 将随 search 模块上线补齐
     var result = await SearchService.searchReading(req.userId, query, { limit: limit });
     res.json(result);
   } catch (err) {

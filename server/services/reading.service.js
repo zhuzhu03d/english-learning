@@ -35,8 +35,11 @@ var ReadingService = {
 
       var whereClause = conditions.length > 0 ? 'WHERE ' + conditions.join(' AND ') : '';
 
+      // The COUNT query has no LEFT JOIN, so it must not receive the userId
+      // reserved for the join condition in the data query.
+      var countParams = params.slice(1);
       var countSql = 'SELECT COUNT(*) as total FROM reading_passages rp ' + whereClause;
-      var [countRows] = await pool.query(countSql, params);
+      var [countRows] = await pool.query(countSql, countParams);
       var total = countRows[0].total;
 
       var dataSql = `
@@ -138,7 +141,7 @@ var ReadingService = {
       await conn.beginTransaction();
 
       var [passageRows] = await conn.query(
-        'SELECT id, title, level FROM reading_passages WHERE id = ?', [passageId]
+        'SELECT id, title, level, category FROM reading_passages WHERE id = ?', [passageId]
       );
       if (passageRows.length === 0) {
         return { success: false, error: 'Passage not found' };
@@ -178,7 +181,7 @@ var ReadingService = {
       var completionSql = `
         INSERT INTO reading_completions (user_id, passage_id, score, accuracy, total_questions, correct_answers, time_spent, completed_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
-        ON DUPLICATE KEY UPDATE score = GREATEST(?, score), accuracy = GREATEST(?, accuracy), total_attempts = COALESCE(total_attempts, 0) + 1, completed_at = NOW()
+        ON DUPLICATE KEY UPDATE score = GREATEST(?, score), accuracy = GREATEST(?, accuracy), attempt_count = attempt_count + 1, completed_at = NOW()
       `;
       await conn.query(completionSql, [userId, passageId, scorePercent, accuracy, answers.length, totalCorrect, totalTimeSpent || 0, scorePercent, accuracy]);
 
@@ -190,7 +193,7 @@ var ReadingService = {
       await conn.query('UPDATE user_profiles SET xp = COALESCE(xp, 0) + ?, daily_xp_earned = COALESCE(daily_xp_earned, 0) + ? WHERE user_id = ?', [totalXP, totalXP, userId]);
 
       var logSql = `INSERT INTO question_records (user_id, type, word, question, topic, level, correct, xp, score, total, created_at) VALUES (?, 'reading', ?, ?, ?, ?, ?, ?, ?, ?, NOW())`;
-      await conn.query(logSql, [userId, passage.title, 'reading_passage', passage.level || 'B1', totalCorrect >= answers.length / 2 ? 1 : 0, totalXP, scorePercent, 100]);
+      await conn.query(logSql, [userId, passage.title, 'reading_passage', passage.category || 'general', passage.level || 'B1', totalCorrect >= answers.length / 2 ? 1 : 0, totalXP, scorePercent, 100]);
 
       await conn.commit();
 
@@ -253,22 +256,26 @@ var ReadingService = {
     }
   },
 
-  async getRecommendation(userId) {
+  async getRecommendation(userId, limit) {
     try {
+      var maxResults = parseInt(limit, 10);
+      if (isNaN(maxResults) || maxResults < 1) maxResults = 3;
+      if (maxResults > 20) maxResults = 20;
+
       var levelSql = `SELECT rp.level, COUNT(*) as cnt FROM reading_completions rc JOIN reading_passages rp ON rp.id = rc.passage_id WHERE rc.user_id = ? GROUP BY rp.level ORDER BY cnt DESC LIMIT 1`;
       var [levelRows] = await pool.query(levelSql, [userId]);
       var suggestedLevel = levelRows.length > 0 ? levelRows[0].level : 'B1';
 
       var levels = this._getAdjacentLevels(suggestedLevel);
-      var recSql = `SELECT rp.* FROM reading_passages rp LEFT JOIN reading_completions rc ON rc.passage_id = rp.id AND rc.user_id = ? WHERE rc.id IS NULL AND rp.level IN (?, ?) ORDER BY FIELD(rp.level, ?, ?), RAND() LIMIT 3`;
-      var [recRows] = await pool.query(recSql, [userId, levels.current, levels.next, levels.current, levels.next]);
+      var recSql = `SELECT rp.* FROM reading_passages rp LEFT JOIN reading_completions rc ON rc.passage_id = rp.id AND rc.user_id = ? WHERE rc.id IS NULL AND rp.level IN (?, ?) ORDER BY FIELD(rp.level, ?, ?), RAND() LIMIT ?`;
+      var [recRows] = await pool.query(recSql, [userId, levels.current, levels.next, levels.current, levels.next, maxResults]);
 
       if (recRows.length > 0) {
         return { success: true, recommendations: recRows, reason: 'Based on your reading level (' + suggestedLevel + ')' };
       }
 
-      var fallbackSql = `SELECT rp.* FROM reading_passages rp LEFT JOIN reading_completions rc ON rc.passage_id = rp.id AND rc.user_id = ? WHERE rc.id IS NULL ORDER BY RAND() LIMIT 3`;
-      var [fallbackRows] = await pool.query(fallbackSql, [userId]);
+      var fallbackSql = `SELECT rp.* FROM reading_passages rp LEFT JOIN reading_completions rc ON rc.passage_id = rp.id AND rc.user_id = ? WHERE rc.id IS NULL ORDER BY RAND() LIMIT ?`;
+      var [fallbackRows] = await pool.query(fallbackSql, [userId, maxResults]);
       return { success: true, recommendations: fallbackRows, reason: 'New passages for you to explore' };
     } catch (err) {
       console.error('Get reading recommendation error:', err);

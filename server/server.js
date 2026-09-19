@@ -99,7 +99,8 @@ app.use('/api/vocabulary', authenticateToken, require('./routes/vocabulary'));
 app.use('/api/games', authenticateToken, require('./routes/games'));
 // P1 切片：grammar 模块上线（014_grammar_schema + seed-grammar + 路由适配 service）
 app.use('/api/grammar', authenticateToken, require('./routes/grammar'));
-// app.use('/api/reading', authenticateToken, require('./routes/reading'));
+// P1 切片：reading 模块上线（015_reading_schema + seed-reading + 路由适配 service）
+app.use('/api/reading', authenticateToken, require('./routes/reading'));
 // app.use('/api/listening', authenticateToken, require('./routes/listening'));
 // app.use('/api/writing', authenticateToken, require('./routes/writing'));
 // app.use('/api/speaking', authenticateToken, require('./routes/speaking'));
