@@ -106,8 +106,9 @@ app.use('/api/reading', authenticateToken, require('./routes/reading'));
 // app.use('/api/speaking', authenticateToken, require('./routes/speaking'));
 // app.use('/api/achievements', authenticateToken, require('./routes/achievements'));
 
-// Social & notification routes (B-gen, schema pending)
-// app.use('/api/notifications', authenticateToken, require('./routes/notifications'));
+// P1 切片：notifications 模块上线（017 migration + service 适配 + 挂载）
+app.use('/api/notifications', authenticateToken, require('./routes/notifications'));
+// Social routes (B-gen, schema pending)
 // app.use('/api/messages', authenticateToken, require('./routes/messages'));
 // app.use('/api/groups', authenticateToken, require('./routes/groups'));
 

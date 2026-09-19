@@ -7,33 +7,55 @@ var NotificationService = {
 
   /**
    * Create a notification for a user
+   * 主签名（对象形态，notifications/messages/achievements 路由的调用方式）:
+   *   create(userId, { type, title, message, metadata,
+   *                    relatedUserId, relatedPostId, relatedAchievementId, actionUrl })
+   * 兼容旧位置参数形态: create(userId, type, title, message, options)
    * @param {number} userId
-   * @param {string} type - follow, like, comment, message, achievement, reminder, system
-   * @param {string} title
-   * @param {string} message
-   * @param {Object} options - { relatedUserId, relatedPostId, relatedAchievementId, actionUrl }
+   * @param {string|Object} typeOrPayload - type 字符串（旧形态）或整个 payload 对象
+   * @param {string} [titleArg] - 旧形态的 title
+   * @param {string} [messageArg] - 旧形态的 message
+   * @param {Object} [options] - 旧形态的 options
    * @returns {Object} Created notification
    */
-  async create(userId, type, title, message, options) {
+  async create(userId, typeOrPayload, titleArg, messageArg, options) {
     try {
+      var payload;
+      if (typeOrPayload && typeof typeOrPayload === 'object') {
+        payload = typeOrPayload;
+      } else {
+        payload = Object.assign({}, options || {}, {
+          type: typeOrPayload,
+          title: titleArg,
+          message: messageArg
+        });
+      }
+
+      var type = payload.type;
       var validTypes = ['follow', 'like', 'comment', 'message', 'achievement', 'reminder', 'system', 'level_up', 'streak'];
       if (validTypes.indexOf(type) === -1) {
         type = 'system';
       }
 
+      // metadata：对象自动序列化；字符串（messages/achievements 路由已 JSON.stringify）原样入库
+      var metadata = payload.metadata;
+      if (metadata && typeof metadata === 'object') {
+        metadata = JSON.stringify(metadata);
+      }
+
       var sql = `
         INSERT INTO notifications (
-          user_id, type, title, message,
+          user_id, type, title, message, metadata,
           related_user_id, related_post_id,
           related_achievement_id, action_url, is_read, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, NOW())
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NOW())
       `;
       var [result] = await pool.query(sql, [
-        userId, type, title, message,
-        options.relatedUserId || null,
-        options.relatedPostId || null,
-        options.relatedAchievementId || null,
-        options.actionUrl || null
+        userId, type, payload.title, payload.message, metadata || null,
+        payload.relatedUserId || null,
+        payload.relatedPostId || null,
+        payload.relatedAchievementId || null,
+        payload.actionUrl || null
       ]);
 
       return {
@@ -49,15 +71,16 @@ var NotificationService = {
   },
 
   /**
-   * Get notifications for a user with pagination
+   * List notifications for a user with pagination (路由调用入口：GET /api/notifications)
    * @param {number} userId
-   * @param {Object} options - { page, limit, type, unreadOnly }
-   * @returns {Object} Paginated notifications
+   * @param {Object} options - { page, limit, type, isRead ('true'/'false'), sortBy, sortOrder, unreadOnly }
+   * @returns {Object} { success, notifications, unreadCount, pagination }
    */
-  async getNotifications(userId, options) {
+  async list(userId, options) {
     try {
-      var page = Math.max(options.page || 1, 1);
-      var limit = Math.min(options.limit || 20, 100);
+      options = options || {};
+      var page = Math.max(parseInt(options.page, 10) || 1, 1);
+      var limit = Math.min(Math.max(parseInt(options.limit, 10) || 20, 1), 100);
       var offset = (page - 1) * limit;
       var params = [userId];
       var conditions = ['n.user_id = ?'];
@@ -66,7 +89,12 @@ var NotificationService = {
         conditions.push('n.type = ?');
         params.push(options.type);
       }
-      if (options.unreadOnly) {
+      // 路由以查询字符串传入 isRead=true/false；兼容旧 unreadOnly 布尔
+      if (options.isRead === 'true' || options.isRead === true) {
+        conditions.push('n.is_read = 1');
+      } else if (options.isRead === 'false' || options.isRead === false) {
+        conditions.push('n.is_read = 0');
+      } else if (options.unreadOnly) {
         conditions.push('n.is_read = 0');
       }
 
@@ -75,18 +103,27 @@ var NotificationService = {
       var countSql = `SELECT COUNT(*) as total FROM notifications n ${whereClause}`;
       var [countRows] = await pool.query(countSql, params);
 
+      // 排序白名单（路由侧已过滤一次，service 兜底），防止 ORDER BY 注入
+      var sortMap = { created_at: 'n.created_at', is_read: 'n.is_read', type: 'n.type' };
+      var sortColumn = sortMap[options.sortBy] || 'n.created_at';
+      var sortOrder = options.sortOrder === 'asc' ? 'ASC' : 'DESC';
+
+      // 列名以 017_notifications.sql 为准；nickname/avatar_emoji 在 user_profiles（005），
+      // users（001）无 nickname/avatar_url/display_name 列
       var dataSql = `
         SELECT n.id, n.type, n.title, n.message, n.is_read,
-               n.related_user_id, n.action_url, n.created_at,
-               u.username, u.nickname, u.avatar_url
+               n.related_user_id, n.action_url, n.metadata, n.created_at,
+               u.username, p.nickname, p.avatar_emoji
         FROM notifications n
         LEFT JOIN users u ON u.id = n.related_user_id
+        LEFT JOIN user_profiles p ON p.user_id = n.related_user_id
         ${whereClause}
-        ORDER BY n.created_at DESC
+        ORDER BY ${sortColumn} ${sortOrder}
         LIMIT ? OFFSET ?
       `;
-      params.push(limit, offset);
-      var [rows] = await pool.query(dataSql, params);
+      var dataParams = params.slice();
+      dataParams.push(limit, offset);
+      var [rows] = await pool.query(dataSql, dataParams);
 
       // Count unread
       var unreadSql = 'SELECT COUNT(*) as unread_count FROM notifications WHERE user_id = ? AND is_read = 0';
@@ -104,18 +141,23 @@ var NotificationService = {
       };
 
     } catch (err) {
-      console.error('Get notifications error:', err);
+      console.error('List notifications error:', err);
       return { success: false, error: 'Failed to get notifications' };
     }
   },
 
+  // 薄别名：旧函数名保留，内部委托到路由在用的 list
+  async getNotifications(userId, options) {
+    return NotificationService.list(userId, options);
+  },
+
   /**
-   * Mark a notification as read
+   * Mark a notification as read (路由调用入口：PUT /api/notifications/:id/read)
    * @param {number} userId
    * @param {number} notificationId
    * @returns {Object} Result
    */
-  async markAsRead(userId, notificationId) {
+  async markRead(userId, notificationId) {
     try {
       var [result] = await pool.query(
         'UPDATE notifications SET is_read = 1, read_at = NOW() WHERE id = ? AND user_id = ?',
@@ -129,6 +171,11 @@ var NotificationService = {
       console.error('Mark as read error:', err);
       return { success: false, error: 'Failed to mark as read' };
     }
+  },
+
+  // 薄别名：旧函数名保留，内部委托到路由在用的 markRead
+  async markAsRead(userId, notificationId) {
+    return NotificationService.markRead(userId, notificationId);
   },
 
   /**
@@ -266,9 +313,10 @@ var NotificationService = {
       var sentCount = 0;
       if (!targetUserIds || targetUserIds.length === 0) {
         // 广播给全部活跃用户：单条 INSERT...SELECT，一条 SQL 搞定
+        // （users 表 001 无 status 列，目标即全部用户）
         var [res] = await pool.query(
-          "INSERT INTO notifications (user_id, type, title, message, related_user_id, related_post_id, related_achievement_id, action_url, is_read, created_at) " +
-          "SELECT id, 'system', ?, ?, NULL, NULL, NULL, NULL, 0, NOW() FROM users WHERE status = 'active'",
+          "INSERT INTO notifications (user_id, type, title, message, metadata, related_user_id, related_post_id, related_achievement_id, action_url, is_read, created_at) " +
+          "SELECT id, 'system', ?, ?, NULL, NULL, NULL, NULL, NULL, 0, NOW() FROM users",
           [title, message]
         );
         sentCount = res.affectedRows;
@@ -279,11 +327,11 @@ var NotificationService = {
           var values = [];
           var params = [];
           for (var i = 0; i < batch.length; i++) {
-            values.push('(?, "system", ?, ?, NULL, NULL, NULL, NULL, 0, NOW())');
+            values.push('(?, "system", ?, ?, NULL, NULL, NULL, NULL, NULL, 0, NOW())');
             params.push(batch[i], title, message);
           }
           var [res2] = await pool.query(
-            'INSERT INTO notifications (user_id, type, title, message, related_user_id, related_post_id, related_achievement_id, action_url, is_read, created_at) VALUES ' + values.join(','),
+            'INSERT INTO notifications (user_id, type, title, message, metadata, related_user_id, related_post_id, related_achievement_id, action_url, is_read, created_at) VALUES ' + values.join(','),
             params
           );
           sentCount += res2.affectedRows;
