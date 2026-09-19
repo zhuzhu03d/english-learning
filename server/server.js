@@ -104,7 +104,8 @@ app.use('/api/reading', authenticateToken, require('./routes/reading'));
 // app.use('/api/listening', authenticateToken, require('./routes/listening'));
 // app.use('/api/writing', authenticateToken, require('./routes/writing'));
 // app.use('/api/speaking', authenticateToken, require('./routes/speaking'));
-// app.use('/api/achievements', authenticateToken, require('./routes/achievements'));
+// P1 切片：achievements 模块上线（路由 SQL 对齐 schema + 挂载）
+app.use('/api/achievements', authenticateToken, require('./routes/achievements'));
 
 // P1 切片：notifications 模块上线（017 migration + service 适配 + 挂载）
 app.use('/api/notifications', authenticateToken, require('./routes/notifications'));
