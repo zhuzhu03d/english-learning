@@ -71,7 +71,8 @@ router.get('/', authenticateToken, async function(req, res, next) {
 
     var [notes] = await pool.execute(
       'SELECT * FROM wrong_answer_notes ' + whereClause + ' ORDER BY first_wrong_at DESC LIMIT ? OFFSET ?',
-      params.concat([limit, offset])
+      // LIMIT/OFFSET 必须字符串绑定，mysql2 预编译协议数字参数会报 ER_WRONG_ARGUMENTS
+      params.concat([String(limit), String(offset)])
     );
     var [count] = await pool.execute(
       'SELECT COUNT(*) as total FROM wrong_answer_notes ' + whereClause,
