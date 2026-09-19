@@ -210,14 +210,13 @@ var GrammarService = {
         userAnswer, isCorrect ? 1 : 0, timeSpent || 0
       ]);
 
-      // Update grammar stats
+      // Update grammar stats（001 的 grammar_stats 仅 user_id/topic/correct/total，无时间列）
       var statsUpdateSql = `
         INSERT INTO grammar_stats (user_id, topic, correct, total)
         VALUES (?, ?, ?, 1)
         ON DUPLICATE KEY UPDATE
           total = total + 1,
-          correct = correct + ?,
-          updated_at = NOW()
+          correct = correct + ?
       `;
       await conn.query(statsUpdateSql, [
         userId, exercise.topic_id || 'general',
@@ -244,12 +243,12 @@ var GrammarService = {
         isCorrect ? 1 : 0
       ]);
 
-      // Award XP（注：conn 事务内，不能用 XpService，保留 conn 直写）
+      // Award XP（注：conn 事务内，不能用 XpService，保留 conn 直写；
+      //   user_profiles 无 updated_at 列，001 DDL）
       var xpEarned = isCorrect ? (exercise.xp_reward || 5) : 1;
       var xpSql = `
         UPDATE user_profiles SET xp = COALESCE(xp, 0) + ?,
-            daily_xp_earned = COALESCE(daily_xp_earned, 0) + ?,
-            updated_at = NOW()
+            daily_xp_earned = COALESCE(daily_xp_earned, 0) + ?
         WHERE user_id = ?
       `;
       await conn.query(xpSql, [xpEarned, xpEarned, userId]);
@@ -381,15 +380,15 @@ var GrammarService = {
         var xpForThis = isCorrect ? 5 : 1;
         totalXP += xpForThis;
 
-        // Record individual result
+        // Record individual result（grammar_results 无 session_id 列，014 DDL）
         var recordSql = `
           INSERT INTO grammar_results (
-            user_id, exercise_id, topic_id, session_id,
+            user_id, exercise_id, topic_id,
             user_answer, is_correct, time_spent, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+          ) VALUES (?, ?, ?, ?, ?, ?, NOW())
         `;
         await conn.query(recordSql, [
-          userId, ans.exerciseId, ex.topic_id, sessionId,
+          userId, ans.exerciseId, ex.topic_id,
           ans.answer, isCorrect ? 1 : 0, ans.timeSpent || 0
         ]);
 
@@ -400,14 +399,13 @@ var GrammarService = {
         });
       }
 
-      // Update session status
+      // Update session status（quiz_sessions 真实列为 correct_count，无 total_correct/duration_sec）
       var updateSessionSql = `
         UPDATE quiz_sessions SET
           score = ?,
-          total_correct = ?,
+          correct_count = ?,
           status = 'completed',
-          completed_at = NOW(),
-          duration_sec = TIMESTAMPDIFF(SECOND, started_at, NOW())
+          completed_at = NOW()
         WHERE id = ?
       `;
       await conn.query(updateSessionSql, [

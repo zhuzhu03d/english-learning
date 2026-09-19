@@ -1,7 +1,15 @@
 /**
  * Grammar Routes
  * Grammar topics, exercises, quiz sessions, answer submission, progress tracking.
- * Target: ~400 lines
+ *
+ * P2 schema 对齐（修复真实 DB 下 500）：
+ *   - 幻影表 user_answers / user_grammar_stats / grammar_categories / session_questions
+ *     分别以真实表 grammar_results / grammar_progress(+grammar_stats) /
+ *     grammar_topics.category(VARCHAR) / （删除，submit 直查题目）替代。
+ *   - 幻影列 exercise_type/points/category_id → 真实 question_type/xp_reward/category。
+ *   - quiz_sessions 真实列为 session_id/quiz_type/score/correct_count（无
+ *     session_type/accuracy/time_spent）。
+ *   - grammar_exercises.difficulty 为 VARCHAR('easy'/'medium'/'hard')，非数字。
  */
 
 var express = require('express');
@@ -13,17 +21,18 @@ var { sanitizeInput } = require('../middleware/sanitizer');
 var { apiLimiter } = require('../middleware/rateLimiter');
 var router = express.Router();
 
+// grammar_exercises.difficulty 真实取值域（VARCHAR，014 DDL + seed-grammar）
+var DIFFICULTIES = ['easy', 'medium', 'hard'];
+
 router.use(apiLimiter);
 
 // ============================================================
 // GET /topics - Grammar topics list with filtering
+// （委托 GrammarService.getTopics：grammar_topics + grammar_progress 真实表）
 // ============================================================
 router.get('/topics', authenticateToken, async function(req, res, next) {
   try {
     var level = req.query.level || '';
-    var category = req.query.category || '';
-    var difficulty = req.query.difficulty ? parseInt(req.query.difficulty) : null;
-    var search = sanitizeInput((req.query.search || '').trim());
 
     // P1 grammar 上线：service 方法是 getTopics(userId, level)，适配调用
     var result = await GrammarService.getTopics(req.userId, level);
@@ -36,6 +45,7 @@ router.get('/topics', authenticateToken, async function(req, res, next) {
 
 // ============================================================
 // GET /topics/:id - Topic detail with exercises
+// （委托 GrammarService.getTopicDetail；进度用 grammar_results 真实表）
 // ============================================================
 router.get('/topics/:id', authenticateToken, async function(req, res, next) {
   try {
@@ -49,7 +59,7 @@ router.get('/topics/:id', authenticateToken, async function(req, res, next) {
       return res.status(404).json({ error: result.error || 'Topic not found' });
     }
 
-    // Get user's exercise history for this topic（用 grammar_results，P1 上线适配）
+    // Get user's exercise history for this topic（grammar_results 为 014 真实表）
     var [userProgress] = await pool.execute(
       'SELECT COUNT(*) AS total_attempts, ' +
       'ROUND(AVG(CASE WHEN is_correct = 1 THEN 100 ELSE 0 END), 1) AS avg_score, ' +
@@ -69,14 +79,15 @@ router.get('/topics/:id', authenticateToken, async function(req, res, next) {
 
 // ============================================================
 // GET /categories - Grammar categories with counts
+// （真实 schema 无 grammar_categories 表；grammar_topics.category 为 VARCHAR，
+//  按 category 分组聚合出同等信息）
 // ============================================================
 router.get('/categories', authenticateToken, async function(req, res, next) {
   try {
     var [categories] = await pool.execute(
-      'SELECT gc.id, gc.name, gc.description, gc.icon, COUNT(gt.id) AS topic_count, ' +
+      'SELECT gt.category, COUNT(gt.id) AS topic_count, ' +
       'MIN(gt.level) AS min_level, MAX(gt.level) AS max_level ' +
-      'FROM grammar_categories gc LEFT JOIN grammar_topics gt ON gt.category_id = gc.id AND gt.is_active = 1 ' +
-      'GROUP BY gc.id ORDER BY gc.sort_order ASC'
+      'FROM grammar_topics gt GROUP BY gt.category ORDER BY gt.category ASC'
     );
 
     res.json({ categories: categories });
@@ -87,14 +98,16 @@ router.get('/categories', authenticateToken, async function(req, res, next) {
 
 // ============================================================
 // GET /exercises - Exercise listing (optionally filtered by topic)
+// （列名对齐真实 schema：question_type/xp_reward/category；
+//  用户答题情况以 grammar_results 关联子查询表达）
 // ============================================================
 router.get('/exercises', authenticateToken, async function(req, res, next) {
   try {
     var page = parseInt(req.query.page) || 1;
     var limit = parseInt(req.query.limit) || 15;
     var topicId = req.query.topicId ? parseInt(req.query.topicId) : null;
-    var type = req.query.type || ''; // fill_blank, multiple_choice, sentence_ordering, error_correction
-    var difficulty = req.query.difficulty ? parseInt(req.query.difficulty) : null;
+    var type = req.query.type || ''; // multiple_choice, fill_blank, sentence_ordering
+    var difficulty = req.query.difficulty || ''; // easy / medium / hard（VARCHAR）
 
     if (page < 1) page = 1;
     if (limit < 1 || limit > 50) limit = 15;
@@ -108,10 +121,10 @@ router.get('/exercises', authenticateToken, async function(req, res, next) {
       params.push(topicId);
     }
     if (type) {
-      conditions.push('ge.exercise_type = ?');
+      conditions.push('ge.question_type = ?');
       params.push(type);
     }
-    if (difficulty !== null && !isNaN(difficulty)) {
+    if (DIFFICULTIES.indexOf(difficulty) !== -1) {
       conditions.push('ge.difficulty = ?');
       params.push(difficulty);
     }
@@ -123,20 +136,22 @@ router.get('/exercises', authenticateToken, async function(req, res, next) {
     var total = countResult[0].total;
 
     var dataSql =
-      'SELECT ge.id, ge.question_text, ge.exercise_type, ge.difficulty, ge.points, ge.topic_id, ' +
-      'gt.title AS topic_title, gt.category_id, ' +
-      'COALESCE(ua.is_correct, NULL) AS user_answered_correctly, ua.selected_answer AS user_last_answer ' +
+      'SELECT ge.id, ge.question_text, ge.question_type, ge.difficulty, ge.xp_reward, ge.topic_id, ' +
+      'gt.title AS topic_title, gt.category AS topic_category, ' +
+      '(SELECT gr.is_correct FROM grammar_results gr WHERE gr.user_id = ? AND gr.exercise_id = ge.id ' +
+      '  ORDER BY gr.created_at DESC, gr.id DESC LIMIT 1) AS user_answered_correctly, ' +
+      '(SELECT gr.user_answer FROM grammar_results gr WHERE gr.user_id = ? AND gr.exercise_id = ge.id ' +
+      '  ORDER BY gr.created_at DESC, gr.id DESC LIMIT 1) AS user_last_answer ' +
       'FROM grammar_exercises ge ' +
       'LEFT JOIN grammar_topics gt ON gt.id = ge.topic_id ' +
-      'LEFT JOIN user_answers ua ON ua.exercise_id = ge.id AND ua.item_type = "grammar" AND ua.user_id = ? ' +
-      whereClause + ' ORDER BY ge.difficulty ASC, ge.id ASC LIMIT ? OFFSET ?';
+      whereClause +
+      ' ORDER BY FIELD(ge.difficulty, "easy", "medium", "hard"), ge.id ASC LIMIT ? OFFSET ?';
 
     // mysql2 预编译协议下 LIMIT/OFFSET 的参数须以字符串绑定（数字会报
     // ER_WRONG_ARGUMENTS / Incorrect arguments to mysqld_stmt_execute）
-    params.unshift(req.userId);
-    params.push(String(limit), String(offset));
+    var dataParams = [req.userId, req.userId].concat(params, [String(limit), String(offset)]);
 
-    var [exercises] = await pool.execute(dataSql, params);
+    var [exercises] = await pool.execute(dataSql, dataParams);
 
     res.json({
       exercises: exercises,
@@ -149,13 +164,16 @@ router.get('/exercises', authenticateToken, async function(req, res, next) {
 
 // ============================================================
 // POST /quiz/start - Start a new quiz session
+// （service.startQuiz 不支持 types 过滤且不带 xp_reward，此处内联对齐真实 schema：
+//   quiz_sessions.session_id/quiz_type；题目列 question_type/xp_reward；
+//   无 session_questions 表——submit 时按 id 直查直判）
 // ============================================================
 router.post('/quiz/start', authenticateToken, async function(req, res, next) {
   try {
     var topicId = req.body.topicId ? parseInt(req.body.topicId) : null;
     var questionCount = parseInt(req.body.questionCount) || 10;
     var difficulty = req.body.difficulty || ''; // easy, medium, hard, mixed
-    var types = req.body.types; // Array of exercise types
+    var types = req.body.types; // Array of question types
 
     if (questionCount < 3 || questionCount > 50) {
       return res.status(400).json({ error: '题目数量必须在 3-50 之间' });
@@ -170,18 +188,15 @@ router.post('/quiz/start', authenticateToken, async function(req, res, next) {
       params.push(topicId);
     }
 
-    if (difficulty === 'easy') {
-      conditions.push('ge.difficulty <= 2');
-    } else if (difficulty === 'medium') {
-      conditions.push('ge.difficulty >= 2 AND ge.difficulty <= 4');
-    } else if (difficulty === 'hard') {
-      conditions.push('ge.difficulty >= 4');
+    if (DIFFICULTIES.indexOf(difficulty) !== -1) {
+      // mixed 或未知值 = 不过滤
+      conditions.push('ge.difficulty = ?');
+      params.push(difficulty);
     }
-    // mixed = no filter
 
     if (Array.isArray(types) && types.length > 0) {
       var placeholders = types.map(function() { return '?'; }).join(',');
-      conditions.push('ge.exercise_type IN (' + placeholders + ')');
+      conditions.push('ge.question_type IN (' + placeholders + ')');
       params = params.concat(types);
     }
 
@@ -191,7 +206,8 @@ router.post('/quiz/start', authenticateToken, async function(req, res, next) {
     params.push(String(questionCount));
 
     var [questions] = await pool.execute(
-      'SELECT ge.* FROM grammar_exercises ge ' + whereClause + ' ORDER BY RAND() LIMIT ?',
+      'SELECT ge.id, ge.question_text, ge.question_type, ge.difficulty, ge.xp_reward, ge.options, ge.topic_id ' +
+      'FROM grammar_exercises ge ' + whereClause + ' ORDER BY RAND() LIMIT ?',
       params
     );
 
@@ -199,31 +215,24 @@ router.post('/quiz/start', authenticateToken, async function(req, res, next) {
       return res.status(400).json({ error: '没有足够的题目来生成测验，请调整筛选条件' });
     }
 
-    // Create quiz session record
+    // Create quiz session record（quiz_sessions 真实列：session_id 字符串唯一键 + quiz_type）
+    var sessionIdStr = 'gq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
     var [sessionResult] = await pool.execute(
-      'INSERT INTO quiz_sessions (user_id, session_type, topic_id, total_questions, status, started_at) VALUES (?, "grammar", ?, ?, "in_progress", NOW())',
-      [req.userId, topicId, questions.length]
+      'INSERT INTO quiz_sessions (user_id, session_id, quiz_type, topic_id, total_questions, status, started_at) ' +
+      'VALUES (?, ?, "grammar", ?, ?, "in_progress", NOW())',
+      [req.userId, sessionIdStr, topicId, questions.length]
     );
     var sessionId = sessionResult.insertId;
-
-    // Map questions to session
-    for (var i = 0; i < questions.length; i++) {
-      await pool.execute(
-        'INSERT INTO session_questions (session_id, question_id, item_type, sort_order) VALUES (?, ?, "grammar", ?)',
-        [sessionId, questions[i].id, i + 1]
-      );
-    }
 
     // Strip correct answers from response
     var safeQuestions = questions.map(function(q) {
       return {
         id: q.id,
         questionText: q.question_text,
-        exerciseType: q.exercise_type,
+        questionType: q.question_type,
         difficulty: q.difficulty,
-        points: q.points,
+        xpReward: q.xp_reward,
         options: q.options,
-        blanksCount: q.blanks_count,
         topicId: q.topic_id
       };
     });
@@ -241,6 +250,9 @@ router.post('/quiz/start', authenticateToken, async function(req, res, next) {
 
 // ============================================================
 // POST /quiz/:sessionId/submit - Submit quiz answers
+// （对齐真实 schema：每题结果落 grammar_results（含 NOT NULL topic_id）；
+//  汇总进度落 grammar_progress（014）与 grammar_stats（001，topic 存主题 id 字符串，
+//  与 service.submitAnswer 一致）；会话列用 quiz_type/score/correct_count）
 // ============================================================
 router.post('/quiz/:sessionId/submit', authenticateToken, async function(req, res, next) {
   try {
@@ -257,7 +269,7 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(req, re
 
     // Verify session ownership and status
     var [sessionRows] = await pool.execute(
-      'SELECT * FROM quiz_sessions WHERE id = ? AND user_id = ? AND session_type = "grammar" AND status = "in_progress"',
+      'SELECT * FROM quiz_sessions WHERE id = ? AND user_id = ? AND quiz_type = "grammar" AND status = "in_progress"',
       [sessionId, req.userId]
     );
 
@@ -265,11 +277,11 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(req, re
       return res.status(404).json({ error: '测验会话不存在或已结束' });
     }
 
-    var session = sessionRows[0];
-    var totalPoints = 0;
-    var earnedPoints = 0;
+    var totalXpPool = 0; // 可得 XP 总额（xp_reward 之和）
+    var earnedXp = 0;
     var correctCount = 0;
     var detailedResults = [];
+    var topicDelta = {}; // topic_id -> { total, correct }（进度聚合用）
     var conn;
 
     try {
@@ -283,12 +295,12 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(req, re
         var qid = parseInt(answers[q].questionId);
         if (qid && !isNaN(qid)) validQuestionIds.push(qid);
       }
-      var questionMap = new Map(); // id -> {correct_answer, points}
+      var questionMap = new Map(); // id -> { topic_id, correct_answer, xp_reward }
       if (validQuestionIds.length > 0) {
         var uniqIds = Array.from(new Set(validQuestionIds));
         var ph = uniqIds.map(function() { return '?'; }).join(',');
         var [qRows] = await conn.query(
-          'SELECT id, correct_answer, points FROM grammar_exercises WHERE id IN (' + ph + ')',
+          'SELECT id, topic_id, correct_answer, xp_reward FROM grammar_exercises WHERE id IN (' + ph + ')',
           uniqIds
         );
         for (var qr = 0; qr < qRows.length; qr++) {
@@ -305,67 +317,101 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(req, re
         var question = questionMap.get(questionId);
         if (!question) continue;
 
-        totalPoints += question.points || 1;
+        var xpReward = question.xp_reward || 5;
+        totalXpPool += xpReward;
 
-        var isCorrect = _compareGrammarAnswer(answer.selectedAnswer, question.correct_answer, answer.exerciseType);
+        var isCorrect = _compareGrammarAnswer(answer.selectedAnswer, question.correct_answer, answer.questionType || answer.exerciseType);
 
         if (isCorrect) {
-          earnedPoints += question.points || 1;
+          earnedXp += xpReward;
           correctCount++;
         }
 
-        // Save individual answer
+        // Save individual answer（grammar_results.topic_id 为 NOT NULL）
         await conn.execute(
-          'INSERT INTO user_answers (user_id, exercise_id, item_type, selected_answer, is_correct, submitted_at, session_id) VALUES (?, ?, "grammar", ?, ?, NOW(), ?) ON DUPLICATE KEY UPDATE selected_answer = ?, is_correct = ?, submitted_at = NOW()',
-          [req.userId, questionId, answer.selectedAnswer || '', isCorrect, sessionId, answer.selectedAnswer || '', isCorrect]
+          'INSERT INTO grammar_results (user_id, exercise_id, topic_id, user_answer, is_correct, time_spent, created_at) ' +
+          'VALUES (?, ?, ?, ?, ?, ?, NOW())',
+          [req.userId, questionId, question.topic_id, answer.selectedAnswer || '', isCorrect ? 1 : 0, parseInt(answer.timeSpent) || 0]
         );
+
+        if (!topicDelta[question.topic_id]) {
+          topicDelta[question.topic_id] = { total: 0, correct: 0 };
+        }
+        topicDelta[question.topic_id].total++;
+        if (isCorrect) topicDelta[question.topic_id].correct++;
 
         detailedResults.push({
           questionId: questionId,
           isCorrect: isCorrect,
           correctAnswer: question.correct_answer,
           userAnswer: answer.selectedAnswer,
-          points: isCorrect ? (question.points || 1) : 0
+          xpEarned: isCorrect ? xpReward : 0
         });
       }
 
-      var accuracy = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 0;
+      var accuracy = totalXpPool > 0 ? Math.round((earnedXp / totalXpPool) * 100) : 0;
 
-      // Update session
+      // Update session（quiz_sessions 真实列 score/correct_count；无 accuracy/time_spent 列）
       await conn.execute(
-        'UPDATE quiz_sessions SET score = ?, accuracy = ?, correct_count = ?, time_spent = ?, status = "completed", completed_at = NOW() WHERE id = ?',
-        [earnedPoints, accuracy, correctCount, timeSpent, sessionId]
+        'UPDATE quiz_sessions SET score = ?, correct_count = ?, status = "completed", completed_at = NOW() WHERE id = ?',
+        [earnedXp, correctCount, sessionId]
       );
 
       // Award XP
-      var xpEarned = earnedPoints + (accuracy >= 80 ? 10 : accuracy >= 50 ? 5 : 2);
+      var xpEarned = earnedXp + (accuracy >= 80 ? 10 : accuracy >= 50 ? 5 : 2);
       await conn.execute(
         'UPDATE user_profiles SET xp = xp + ?, daily_xp_earned = daily_xp_earned + ? WHERE user_id = ?',
         [xpEarned, xpEarned, req.userId]
       );
 
-      // Update grammar stats
-      await conn.execute(
-        'INSERT INTO user_grammar_stats (user_id, exercises_completed, correct_count, total_points, last_activity) VALUES (?, 1, ?, ?, NOW()) ' +
-        'ON DUPLICATE KEY UPDATE exercises_completed = exercises_completed + 1, correct_count = correct_count + ?, total_points = total_points + ?, last_activity = NOW()',
-        [req.userId, correctCount, earnedPoints, correctCount, earnedPoints]
-      );
+      // Update per-topic progress（grammar_progress，014 真实表；uk_user_topic 唯一键）
+      var touchedTopicIds = [];
+      for (var tId in topicDelta) {
+        if (!Object.prototype.hasOwnProperty.call(topicDelta, tId)) continue;
+        var delta = topicDelta[tId];
+        var tid = parseInt(tId);
+        touchedTopicIds.push(tid);
+        await conn.execute(
+          'INSERT INTO grammar_progress (user_id, topic_id, exercises_completed, correct_count, accuracy, last_practiced, updated_at) ' +
+          'VALUES (?, ?, ?, ?, 0, NOW(), NOW()) ' +
+          'ON DUPLICATE KEY UPDATE exercises_completed = exercises_completed + ?, correct_count = correct_count + ?, ' +
+          'last_practiced = NOW(), updated_at = NOW()',
+          [req.userId, tid, delta.total, delta.correct, delta.total, delta.correct]
+        );
+        await conn.execute(
+          'INSERT INTO grammar_stats (user_id, topic, correct, total) VALUES (?, ?, ?, ?) ' +
+          'ON DUPLICATE KEY UPDATE total = total + ?, correct = correct + ?',
+          [req.userId, String(tid), delta.correct, delta.total, delta.total, delta.correct]
+        );
+      }
+      // 重算所触及主题的 accuracy（与增量更新分离，避免 ODKU 赋值顺序歧义）
+      if (touchedTopicIds.length > 0) {
+        var accPh = touchedTopicIds.map(function() { return '?'; }).join(',');
+        await conn.execute(
+          'UPDATE grammar_progress SET accuracy = ROUND(correct_count * 100.0 / NULLIF(exercises_completed, 0), 1) ' +
+          'WHERE user_id = ? AND topic_id IN (' + accPh + ')',
+          [req.userId].concat(touchedTopicIds)
+        );
+      }
 
-      // Log activity
+      // Log activity（timeSpent 一并入 metadata：quiz_sessions 无 time_spent 列）
       await conn.execute(
         'INSERT INTO learning_activities (user_id, activity_type, item_type, item_id, metadata, created_at) VALUES (?, ?, ?, ?, ?, NOW())',
-        [req.userId, 'complete_grammar_quiz', 'quiz_session', sessionId, JSON.stringify({ score: earnedPoints, accuracy: accuracy, correctCount: correctCount, xpEarned: xpEarned })]
+        [req.userId, 'complete_grammar_quiz', 'quiz_session', sessionId, JSON.stringify({ score: earnedXp, accuracy: accuracy, correctCount: correctCount, xpEarned: xpEarned, timeSpent: timeSpent })]
       );
 
       await conn.commit();
+    } catch (txErr) {
+      if (conn) { try { await conn.rollback(); } catch (rbErr) { /* 连接归还时兜底 */ } }
+      throw txErr;
     } finally {
       if (conn) conn.release();
     }
 
     res.json({
       message: '测验提交完成',
-      score: earnedPoints,
-      totalPoints: totalPoints,
+      score: earnedXp,
+      totalPoints: totalXpPool, // 旧契约键名保留（即可得 xp_reward 总额）
       accuracy: accuracy,
       correctCount: correctCount,
       totalQuestions: answers.length,
@@ -378,12 +424,12 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(req, re
 });
 
 /**
- * Compare user answer with correct answer based on exercise type.
+ * Compare user answer with correct answer based on question type.
  */
-function _compareGrammarAnswer(userAnswer, correctAnswer, exerciseType) {
+function _compareGrammarAnswer(userAnswer, correctAnswer, questionType) {
   if (!userAnswer || !correctAnswer) return false;
 
-  switch (exerciseType) {
+  switch (questionType) {
     case 'multiple_choice':
       return String(userAnswer).trim().toLowerCase() === String(correctAnswer).trim().toLowerCase();
 
@@ -415,83 +461,18 @@ function _compareGrammarAnswer(userAnswer, correctAnswer, exerciseType) {
 
 // ============================================================
 // GET /stats - Grammar learning statistics
+// （委托 GrammarService.getStats：grammar_stats/grammar_results/grammar_exercises/
+//   grammar_topics 全真实表；返回结构对齐 service：overview/byTopic/recentActivity/
+//   accuracyTrend/weakAreas）
 // ============================================================
 router.get('/stats', authenticateToken, async function(req, res, next) {
   try {
-    // Overall stats from user_grammar_stats
-    var [statsRow] = await pool.execute(
-      'SELECT * FROM user_grammar_stats WHERE user_id = ?',
-      [req.userId]
-    );
+    var result = await GrammarService.getStats(req.userId);
+    if (!result.success) {
+      return res.status(500).json({ error: result.error || '获取语法统计失败' });
+    }
 
-    var stats = statsRow[0] || { exercises_completed: 0, correct_count: 0, total_points: 0 };
-
-    // By topic performance
-    var [topicStats] = await pool.execute(
-      'SELECT gt.id, gt.title, gt.category_id, gc.name AS category_name, ' +
-      'COUNT(DISTINCT ua.exercise_id) AS attempts, SUM(CASE WHEN ua.is_correct = 1 THEN 1 ELSE 0 END) AS correct, ' +
-      'AVG(ua.score) AS avg_score, MAX(ua.score) AS best_score ' +
-      'FROM grammar_exercises ge ' +
-      'INNER JOIN grammar_topics gt ON gt.id = ge.topic_id ' +
-      'INNER JOIN grammar_categories gc ON gc.id = gt.category_id ' +
-      'LEFT JOIN user_answers ua ON ua.exercise_id = ge.id AND ua.item_type = "grammar" AND ua.user_id = ? ' +
-      'WHERE ge.is_active = 1 GROUP BY gt.id ORDER BY correct DESC LIMIT 20',
-      [req.userId]
-    );
-
-    // By exercise type breakdown
-    var [typeStats] = await pool.execute(
-      'SELECT ge.exercise_type, COUNT(*) AS total, SUM(CASE WHEN ua.is_correct = 1 THEN 1 ELSE 0 END) AS correct, ' +
-      'ROUND(AVG(CASE WHEN ua.is_correct = 1 THEN 100 ELSE 0 END), 1) AS accuracy_rate ' +
-      'FROM grammar_exercises ge LEFT JOIN user_answers ua ON ua.exercise_id = ge.id AND ua.item_type = "grammar" AND ua.user_id = ? ' +
-      'WHERE ge.is_active = 1 GROUP BY ge.exercise_type',
-      [req.userId]
-    );
-
-    // By difficulty distribution
-    var [diffStats] = await pool.execute(
-      'SELECT ge.difficulty, COUNT(*) AS total, SUM(CASE WHEN ua.is_correct = 1 THEN 1 ELSE 0 END) AS correct ' +
-      'FROM grammar_exercises ge LEFT JOIN user_answers ua ON ua.exercise_id = ge.id AND ua.item_type = "grammar" AND ua.user_id = ? ' +
-      'WHERE ge.is_active = 1 GROUP BY ge.difficulty ORDER BY ge.difficulty',
-      [req.userId]
-    );
-
-    // Recent quiz sessions
-    var [recentQuizzes] = await pool.execute(
-      'SELECT qs.id, qs.total_questions, qs.score, qs.accuracy, qs.correct_count, qs.time_spent, qs.completed_at, qs.status ' +
-      'FROM quiz_sessions qs WHERE qs.user_id = ? AND qs.session_type = "grammar" ORDER BY qs.completed_at DESC LIMIT 10',
-      [req.userId]
-    );
-
-    // Weak areas (lowest accuracy topics with at least 3 attempts)
-    var [weakAreas] = await pool.execute(
-      'SELECT gt.title, gc.name AS category_name, COUNT(*) AS attempts, ' +
-      'ROUND(SUM(CASE WHEN ua.is_correct = 1 THEN 1 ELSE 0 END) / COUNT(*) * 100, 1) AS accuracy ' +
-      'FROM user_answers ua INNER JOIN grammar_exercises ge ON ge.id = ua.exercise_id ' +
-      'INNER JOIN grammar_topics gt ON gt.id = ge.topic_id ' +
-      'INNER JOIN grammar_categories gc ON gc.id = gt.category_id ' +
-      'WHERE ua.user_id = ? AND ua.item_type = "grammar" GROUP BY gt.id HAVING attempts >= 3 ORDER BY accuracy ASC LIMIT 5',
-      [req.userId]
-    );
-
-    // Streak data
-    var [streakData] = await pool.execute(
-      'SELECT COUNT(DISTINCT DATE(submitted_at)) AS active_days FROM user_answers WHERE user_id = ? AND item_type = "grammar" AND submitted_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)',
-      [req.userId]
-    );
-
-    res.json({
-      exercisesCompleted: stats.exercises_completed || 0,
-      correctAnswers: stats.correct_count || 0,
-      totalPoints: stats.total_points || 0,
-      overallAccuracy: stats.exercises_completed > 0 ? Math.round((stats.correct_count / stats.exercises_completed) * 100) : 0,
-      activeDaysLast30: streakData[0].active_days || 0,
-      byTopic: topicStats,
-      byExerciseType: typeStats,
-      byDifficulty: diffStats,
-      recentQuizzes: recentQuizzes,
-      weakAreas: weakAreas
-    });
+    res.json(result.data);
   } catch (err) {
     next(err);
   }
@@ -499,6 +480,7 @@ router.get('/stats', authenticateToken, async function(req, res, next) {
 
 // ============================================================
 // GET /progress - Detailed progress tracking over time
+// （改写为 grammar_results 真实表；首答/重试对比以每题 MIN(id) 判定首答）
 // ============================================================
 router.get('/progress', authenticateToken, async function(req, res, next) {
   try {
@@ -506,43 +488,44 @@ router.get('/progress', authenticateToken, async function(req, res, next) {
 
     var dateFilter = '';
     switch (range) {
-      case '30days': dateFilter = 'AND submitted_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)'; break;
-      case '90days': dateFilter = 'AND submitted_at >= DATE_SUB(NOW(), INTERVAL 90 DAY)'; break;
-      case '180days': dateFilter = 'AND submitted_at >= DATE_SUB(NOW(), INTERVAL 180 DAY)'; break;
+      case '30days': dateFilter = 'AND gr.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)'; break;
+      case '90days': dateFilter = 'AND gr.created_at >= DATE_SUB(NOW(), INTERVAL 90 DAY)'; break;
+      case '180days': dateFilter = 'AND gr.created_at >= DATE_SUB(NOW(), INTERVAL 180 DAY)'; break;
       default: dateFilter = ''; break;
     }
 
     // Daily accuracy trend
     var [dailyTrend] = await pool.execute(
-      'SELECT DATE(submitted_at) AS date, COUNT(*) AS attempts, SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) AS correct, ' +
-      'ROUND(AVG(CASE WHEN is_correct = 1 THEN 100 ELSE 0 END), 1) AS accuracy ' +
-      'FROM user_answers WHERE user_id = ? AND item_type = "grammar" ' + dateFilter +
-      ' GROUP BY DATE(submitted_at) ORDER BY date',
+      'SELECT DATE(gr.created_at) AS date, COUNT(*) AS attempts, SUM(gr.is_correct) AS correct, ' +
+      'ROUND(AVG(gr.is_correct) * 100, 1) AS accuracy ' +
+      'FROM grammar_results gr WHERE gr.user_id = ? ' + dateFilter +
+      ' GROUP BY DATE(gr.created_at) ORDER BY date',
       [req.userId]
     );
 
     // Topic mastery progression
     var [topicMastery] = await pool.execute(
-      'SELECT gt.title, gc.name AS category, ' +
-      'COUNT(*) AS total_attempts, ROUND(AVG(CASE WHEN is_correct = 1 THEN 100 ELSE 0 END), 1) AS overall_accuracy, ' +
-      'COUNT(DISTINCT CASE WHEN is_correct = 1 THEN exercise_id END) AS mastered_exercises, ' +
-      '(SELECT COUNT(*) FROM grammar_exercises WHERE topic_id = gt.id AND is_active = 1) AS total_exercises_in_topic ' +
-      'FROM user_answers ua INNER JOIN grammar_exercises ge ON ge.id = ua.exercise_id ' +
-      'INNER JOIN grammar_topics gt ON gt.id = ge.topic_id ' +
-      'INNER JOIN grammar_categories gc ON gc.id = gt.category_id ' +
-      'WHERE ua.user_id = ? AND ua.item_type = "grammar" ' + dateFilter +
+      'SELECT gt.title, gt.category AS category, ' +
+      'COUNT(*) AS total_attempts, ROUND(AVG(gr.is_correct) * 100, 1) AS overall_accuracy, ' +
+      'COUNT(DISTINCT CASE WHEN gr.is_correct = 1 THEN gr.exercise_id END) AS mastered_exercises, ' +
+      '(SELECT COUNT(*) FROM grammar_exercises ge2 WHERE ge2.topic_id = gt.id AND ge2.is_active = 1) AS total_exercises_in_topic ' +
+      'FROM grammar_results gr INNER JOIN grammar_exercises ge ON ge.id = gr.exercise_id ' +
+      'INNER JOIN grammar_topics gt ON gt.id = gr.topic_id ' +
+      'WHERE gr.user_id = ? ' + dateFilter +
       ' GROUP BY gt.id ORDER BY overall_accuracy DESC',
       [req.userId]
     );
 
-    // First attempt vs retry improvement
+    // First attempt vs retry improvement（MIN(id) = 最早一次作答记录）
     var [improvementData] = await pool.execute(
-      'SELECT ge.exercise_type, ' +
-      'AVG(CASE WHEN ua.attempt_number = 1 THEN CASE WHEN ua.is_correct = 1 THEN 100 ELSE 0 END END) AS first_attempt_acc, ' +
-      'AVG(CASE WHEN ua.attempt_number > 1 THEN CASE WHEN ua.is_correct = 1 THEN 100 ELSE 0 END END) AS retry_acc ' +
-      'FROM user_answers ua INNER JOIN grammar_exercises ge ON ge.id = ua.exercise_id ' +
-      'WHERE ua.user_id = ? AND ua.item_type = "grammar" GROUP BY ge.exercise_type',
-      [req.userId]
+      'SELECT ge.question_type, ' +
+      'ROUND(100 * AVG(CASE WHEN gr.id = fa.first_id THEN gr.is_correct END), 1) AS first_attempt_acc, ' +
+      'ROUND(100 * AVG(CASE WHEN gr.id > fa.first_id THEN gr.is_correct END), 1) AS retry_acc ' +
+      'FROM grammar_results gr INNER JOIN grammar_exercises ge ON ge.id = gr.exercise_id ' +
+      'INNER JOIN (SELECT exercise_id, MIN(id) AS first_id FROM grammar_results WHERE user_id = ? GROUP BY exercise_id) fa ' +
+      'ON fa.exercise_id = gr.exercise_id ' +
+      'WHERE gr.user_id = ? GROUP BY ge.question_type',
+      [req.userId, req.userId]
     );
 
     res.json({
@@ -558,6 +541,7 @@ router.get('/progress', authenticateToken, async function(req, res, next) {
 
 // ============================================================
 // GET /recommendations - Personalized grammar recommendations
+// （改写为 grammar_results 真实表；difficulty 用真实取值 'easy'）
 // ============================================================
 router.get('/recommendations', authenticateToken, async function(req, res, next) {
   try {
@@ -566,12 +550,12 @@ router.get('/recommendations', authenticateToken, async function(req, res, next)
 
     // Find weak areas (low accuracy topics)
     var [weakTopics] = await pool.execute(
-      'SELECT gt.id AS topic_id, gt.title, gt.level, gt.category_id, ' +
-      'COUNT(*) AS attempts, SUM(CASE WHEN ua.is_correct = 1 THEN 1 ELSE 0 END) AS correct, ' +
-      'ROUND(SUM(CASE WHEN ua.is_correct = 1 THEN 1 ELSE 0 END) / COUNT(*) * 100, 1) AS accuracy ' +
-      'FROM user_answers ua INNER JOIN grammar_exercises ge ON ge.id = ua.exercise_id ' +
+      'SELECT gt.id AS topic_id, gt.title, gt.level, gt.category, ' +
+      'COUNT(*) AS attempts, SUM(gr.is_correct) AS correct, ' +
+      'ROUND(SUM(gr.is_correct) / COUNT(*) * 100, 1) AS accuracy ' +
+      'FROM grammar_results gr INNER JOIN grammar_exercises ge ON ge.id = gr.exercise_id ' +
       'INNER JOIN grammar_topics gt ON gt.id = ge.topic_id ' +
-      'WHERE ua.user_id = ? AND ua.item_type = "grammar" GROUP BY gt.id ' +
+      'WHERE gr.user_id = ? GROUP BY gt.id ' +
       'HAVING attempts >= 3 AND accuracy < 70 ORDER BY accuracy ASC LIMIT 5',
       [req.userId]
     );
@@ -585,10 +569,10 @@ router.get('/recommendations', authenticateToken, async function(req, res, next)
       var placeholders = weakTopicIds.map(function() { return '?'; }).join(',');
 
       var [newExercises] = await pool.execute(
-        'SELECT ge.id, ge.question_text, ge.exercise_type, ge.difficulty, ge.points, ge.topic_id, gt.title AS topic_title ' +
+        'SELECT ge.id, ge.question_text, ge.question_type, ge.difficulty, ge.xp_reward, ge.topic_id, gt.title AS topic_title ' +
         'FROM grammar_exercises ge INNER JOIN grammar_topics gt ON gt.id = ge.topic_id ' +
         'WHERE ge.topic_id IN (' + placeholders + ') AND ge.is_active = 1 AND ge.id NOT IN ' +
-        '(SELECT exercise_id FROM user_answers WHERE user_id = ? AND item_type = "grammar" AND is_correct = 1) ' +
+        '(SELECT exercise_id FROM grammar_results WHERE user_id = ? AND is_correct = 1) ' +
         'ORDER BY RAND() LIMIT ?',
         weakTopicIds.concat([req.userId, String(limit)])
       );
@@ -598,10 +582,10 @@ router.get('/recommendations', authenticateToken, async function(req, res, next)
     } else {
       // No weakness data yet - recommend beginner-friendly topics
       var [starterExercises] = await pool.execute(
-        'SELECT ge.id, ge.question_text, ge.exercise_type, ge.difficulty, ge.points, ge.topic_id, gt.title AS topic_title ' +
+        'SELECT ge.id, ge.question_text, ge.question_type, ge.difficulty, ge.xp_reward, ge.topic_id, gt.title AS topic_title ' +
         'FROM grammar_exercises ge INNER JOIN grammar_topics gt ON gt.id = ge.topic_id ' +
-        'WHERE ge.is_active = 1 AND ge.difficulty <= 2 AND ge.id NOT IN ' +
-        '(SELECT exercise_id FROM user_answers WHERE user_id = ? AND item_type = "grammar") ' +
+        'WHERE ge.is_active = 1 AND ge.difficulty = "easy" AND ge.id NOT IN ' +
+        '(SELECT exercise_id FROM grammar_results WHERE user_id = ?) ' +
         'ORDER BY ge.difficulty ASC, RAND() LIMIT ?',
         [req.userId, String(limit)]
       );
@@ -622,6 +606,7 @@ router.get('/recommendations', authenticateToken, async function(req, res, next)
 
 // ============================================================
 // GET /search - Search grammar content
+// （SearchService.searchGrammar 走 grammar_topics 真实表，P1 已核对）
 // ============================================================
 router.get('/search', authenticateToken, async function(req, res, next) {
   try {
