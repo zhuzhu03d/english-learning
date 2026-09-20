@@ -1,14 +1,15 @@
-# PROGRESS — P1 收口：后端模块上线收尾 + 质量门禁修复
+# PROGRESS — P1 切片：listening 模块上线（PLAN_20260919 批次）
 
-- **计划文档**: docs/plans/PLAN_20260920_backend-p1-close.md
+- **计划文档**: docs/plans/PLAN_20260919_next-slices.md
 - **开始时间**: 2026-09-20
-- **状态**: ✅ 已完成（2026-09-20，7/7 块全部 ✅，Block 6 缓冲块改用途修 grammar 路由）
-- **历史任务**: games 上线见 git 3b549a7/033d3f3；grammar 上线见 git cbc72ca；更早的 security/perf/vocab 进度见 PROGRESS_*_done.md
+- **状态**: 🔄 进行中（切片 1 reading / 切片 2 listening / notifications 已完成，下一片 writing）
+- **历史任务**: 后端收口 PLAN_20260920（reading/search/notifications/achievements 上线 + grammar 修复 + lint 0 error，git 7ea5790..4946356）；games 上线见 git 3b549a7/033d3f3；grammar 上线见 git cbc72ca；更早的 security/perf/vocab 进度见 PROGRESS_*_done.md
 
 ## 当前位置
 
-- **下一块**: 无（本计划完成）。P1 后端侧收口；剩余 P1 项：API 文档、1 条 E2E、内容量扩充；P2 前端绞杀迁移未启动（就绪度见 2026-09-20 审计，首迁目标 vocabulary ~3,200 行）
-- **挂载全景**: 已上线 20 个路由（vocabulary/games/grammar/reading/search/notifications/achievements 新增 7 个），未挂载 6 个：listening(L)/writing(L)/speaking(M-L)/messages(M-L)/groups(L)/upload(S-M)/reports(M)——工作量与就绪度见 docs/plans/PLAN_20260920_backend-p1-close.md 审计输入
+- **下一块**: 切片 3 writing 上线（PLAN_20260919 Slice 3，入口：routes/writing.js:106 契约断裂——读 result.data 而 submitEssay 返回顶层 essayId，:109 undefined.essayId 必 500）
+- **挂载全景**: 已上线 21 个路由（本次 +listening/018）；未挂载 6 个：writing(L)/speaking(M-L)/messages(M-L)/groups(L)/upload(S-M)/reports(M)
+- **已知破绽**: /api/social 大部分端点缺 posts/likes/comments 表（500，归社交批次）；writing/speaking 的 AI 评估缺口按计划降级本地实现；js/speaking-scenario-ui.js 等前端在途改动未提交（并行会话工作区，勿动勿夹带）
 
 ---
 
@@ -76,3 +77,14 @@
 - 模块上线 +4（reading/search/notifications/achievements），存量 bug 修复 5 处（games 排行榜、grammar 想象 schema、notebook LIMIT、vocabulary 搜索参数序、_searchVocabulary 未定义变量）
 - 死代码 -2,270 行；测试 51→123（+72）；lint 1 error→0
 - 下一步建议：P1 剩余（API 文档、1 条 E2E）或 P2 前端 vocabulary 迁移（入口：app.js 24-3002 词库段 + 6382-6574 vocabModule，参照范式 js/speaking-scenario-ui.js + docs/架构迁移策略.md 2.2 节）
+
+---
+
+## Block 8: listening 模块上线（PLAN_20260919 切片 2）✅ (~110m / 预算 120m)
+- 完成: 018_listening_schema 建 7 表（计划书 6 表之外补 listening_questions——/submit 判题需要题目存储，与 reading_questions 同先例）；listening.service 整体重写为 B 代 8 方法（旧 A 代 5 方法引用幻影表 listening_materials 系且零调用方，同 block5 清理先例）；路由 /dictation 下沉 service、/stats 富化 SQL 下沉并修 UNION 第二分支缺 SELECT、/history 整段重写（原 UNION 语法错误无法参数化修）、砍 /search（searchListening 不存在）；XP 双口径统一走 XpService（理解题 10+floor(acc/10)*2、听写 max(2,round(acc/10))）；LIMIT/OFFSET 全部钳制后内联不绑定（block4 ER_WRONG_ARGUMENTS 教训）；seed-listening 内联 18 条内容（10 dialogue + 8 dictation / 34 段 / 72 题，paragraph_order 从 0 起、difficulty 由 level 推导、duration 按词数估算）；顺手修 data/listening/listening-exercises.js 4 处未转义内嵌引号（该文件此前无法被 require，eval/语法均报错）
+- 产出文件: server/migrations/018_listening_schema.sql(新)、services/listening.service.js(重写)、routes/listening.js、server.js(挂载)、scripts/seed-listening.js(新)、package.json(+seed:listening)、tests/listening.service.test.js(新 18 用例)、data/listening/listening-exercises.js(引号修复)、docs/api-reference.md(listening 移出 Pending + Ready 段，并修正 grammar/reading/games/search/achievements/notifications 已上线却仍列 Pending 的过期行)
+- 验证: npm test 141/141（存量 123 + 新增 18）；lint 0 error（39 warnings）；真库 migrate 018 应用成功 + seed:listening（10/8/34/72）+ 起服全端点冒烟 15 项全过（列表/筛选/详情无答案泄漏/双族提交 201/重复提交 attempts 累加+best_score GREATEST/听写满分+部分分+坏段落 404/stats 富化字段/history 双族合并与 type 筛选/已砍的 /search 404）；真库另抓到 SUM 返回字符串拼接 bug（"35"+"45"="3545" → 统计显示 59 分钟，Number() 强转修复，mock 单测无法暴露）
+- 提交: 53c0488
+- 未完成/偏离: api-reference.md 其余段落的全量核对仍留待 PLAN_20260919 切片 5 批量收尾；listening 素材无真实音频（浏览器 TTS 播放），时长为估算值
+- 下一块入口: 切片 3 writing 上线——从 server/routes/writing.js:106 的 result.data 契约断裂开始（修为顶层 essayId），按 docs/plans/PLAN_20260919_next-slices.md Slice 3 步骤表执行（0NN_writing_schema 以 service 模型为准建 writing_topics/essays/essay_evaluations）
+- 阻塞/决策点: 无
