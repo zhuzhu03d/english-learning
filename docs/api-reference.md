@@ -53,31 +53,41 @@ All routes are prefixed with `/api`. Authenticated routes require `Authorization
 
 ---
 
+## [B] Ready — Listening module (mounted, schema `018_listening_schema.sql`)
+
+| Route | Methods | Purpose |
+|---|---|---|
+| `/api/listening` | `GET /dialogues`, `GET /dialogues/:id` | Dialogue list (level/category/difficulty filters) / detail with lines & questions |
+| | `GET /scripts`, `GET /scripts/:id` | Dictation-material list / detail with paragraphs & questions |
+| | `POST /submit` | Comprehension answers (`itemType`: `dialogue` \| `script`) → judging, completion upsert, XP |
+| | `POST /dictation` | Word-level dictation check per paragraph → accuracy + XP |
+| | `GET /stats` | Listening dashboard (completions / averages / total minutes / best scores by type) |
+| | `GET /history` | Merged practice history (dialogues + scripts, `type` filter, pagination) |
+
+**Schema:** `listening_dialogues`, `listening_scripts`, `script_paragraphs`, `listening_questions`, `listening_completions`, `script_completions`, `dictation_results` (migration `018`).
+**Seed:** `npm run seed:listening` (10 dialogues + 8 dictation scripts inlined from `data/listening/`).
+**Note:** XP 统一走 `XpService`（理解题 `10+acc/10*2`、听写 `max(2,acc/10)`）；`GET /search` 已移除（无 `searchListening` 实现）。
+
+---
+
 ## [B] Pending — Module routes (unmounted, schema not yet built)
 
 These return `404` until a vertical-slice migration + seed are added, then they are
-re-mounted one by one (planned order: `vocabulary → grammar → reading → listening →
-writing → speaking → games → …`).
+re-mounted one by one (remaining planned order: `writing → speaking → …`; social/utility
+batch afterwards).
 
 | Route | Schema tables needed (referenced by route/service) |
 |---|---|
-| `/api/grammar` | `grammar_topics`, grammar exercises |
-| `/api/reading` | `reading_passages`, reading progress |
-| `/api/listening` | `listening_exercises`, listening progress |
 | `/api/writing` | `essays`, `writing_topics` |
 | `/api/speaking` | speaking exercises / recordings |
-| `/api/games` | `game_results` |
-| `/api/achievements` | `user_achievements` |
-| `/api/notifications` | notifications |
 | `/api/messages` | messages |
 | `/api/groups` | study groups |
-| `/api/search` | cross-content search (uses multiple B-gen tables) |
 | `/api/reports` | reports |
 | `/api/upload` | `file_uploads` (uses `multer`) |
 
-> To bring a module online: add `013_<module>_schema.sql`, write a seed, re-enable its
-> `app.use(...)` line in `server.js`, and run the corresponding end-to-end smoke test
-> (see `vocabulary` as the reference implementation).
+> To bring a module online: add `0NN_<module>_schema.sql` (number follows the latest applied
+> migration), write a seed, re-enable its `app.use(...)` line in `server.js`, and run the
+> corresponding end-to-end smoke test (see `vocabulary` / `listening` as reference implementations).
 
 ---
 

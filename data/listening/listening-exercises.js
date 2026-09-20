@@ -514,7 +514,7 @@ var listeningExercises = [
       { speaker: "Sarah", text: "Those sound reasonable, but who defines 'high-risk'? Bureaucrats often lack technical expertise. I worry about regulations written by people who don't understand the technology." },
       { speaker: "Moderator", text: "This is exactly the kind of debate we need. Perhaps the answer lies somewhere between these positions - smart regulation that protects society while enabling innovation." }
     ],
-    translation: "主持人：今天的辩论题目是："人工智能应该受到监管吗？"代表支持监管一方的是James Chen。反对监管的是Sarah Miller。James，请开始发言。\nJames：谢谢。人工智能的发展速度超过了我们理解其影响的能力。如果没有适当的监管，我们将面临大规模的工作岗位流失、隐私侵犯的风险，甚至自主武器在没有人类监督的情况下做出生死决定。\nSarah：恕我直言，我认为监管会扼杀创新。互联网也曾引发同样的担忧，但它却使社会变得更好。过度监管可能导致我们在与限制较少的国家竞争中落后。\nJames：但互联网没有直接影响人们生活的潜力。AI系统在招聘、贷款和刑事司法方面已经表现出偏见。当AI做出错误决定时，谁该负责？\nSarah：可以在不进行政府强力干预的情况下制定问责框架。行业自律结合透明度标准会更有效且更具适应性。\n主持人：让我插一句。你们双方都提出了有道理的观点。James，你具体建议哪些监管措施？\nJames：第一，高风险AI系统的强制性透明度报告。第二，部署前的独立审计。第三，明确的责任法律，规定出问题时谁负责。\nSarah：这些听起来合理，但谁来定义"高风险"？官僚往往缺乏技术专业知识。我担心由不懂技术的人制定的法规。\n主持人：这正是我们需要的那种辩论。也许答案介于这两种立场之间——既能保护社会又能促进创新的明智监管。",
+    translation: "主持人：今天的辩论题目是：“人工智能应该受到监管吗？”代表支持监管一方的是James Chen。反对监管的是Sarah Miller。James，请开始发言。\nJames：谢谢。人工智能的发展速度超过了我们理解其影响的能力。如果没有适当的监管，我们将面临大规模的工作岗位流失、隐私侵犯的风险，甚至自主武器在没有人类监督的情况下做出生死决定。\nSarah：恕我直言，我认为监管会扼杀创新。互联网也曾引发同样的担忧，但它却使社会变得更好。过度监管可能导致我们在与限制较少的国家竞争中落后。\nJames：但互联网没有直接影响人们生活的潜力。AI系统在招聘、贷款和刑事司法方面已经表现出偏见。当AI做出错误决定时，谁该负责？\nSarah：可以在不进行政府强力干预的情况下制定问责框架。行业自律结合透明度标准会更有效且更具适应性。\n主持人：让我插一句。你们双方都提出了有道理的观点。James，你具体建议哪些监管措施？\nJames：第一，高风险AI系统的强制性透明度报告。第二，部署前的独立审计。第三，明确的责任法律，规定出问题时谁负责。\nSarah：这些听起来合理，但谁来定义“高风险”？官僚往往缺乏技术专业知识。我担心由不懂技术的人制定的法规。\n主持人：这正是我们需要的那种辩论。也许答案介于这两种立场之间——既能保护社会又能促进创新的明智监管。",
     questions: [
       {
         question: "What is James's main argument for regulating AI?",
@@ -744,7 +744,7 @@ var listeningExercises = [
       { speaker: "Reviewer", text: "For the main course, I had the seafood pasta with shrimp and clams. The pasta was cooked al dente, and the sauce was amazing. My friend ordered the grilled salmon, which was tender and well-seasoned. We both agreed that the food quality was excellent." },
       { speaker: "Reviewer", text: "The service was friendly and attentive. Our waiter made helpful recommendations and checked on us regularly. The prices were reasonable for the quality. Overall, I would definitely recommend Bella Vista to anyone looking for authentic Italian cuisine. I give it four out of five stars." }
     ],
-    translation: "上周末，我去了一家位于市中心的新开意大利餐厅，名叫"Bella Vista"。我听说过很多关于它的好评，所以很兴奋地去尝试了一下。这家餐厅氛围温馨，灯光温暖，家具是木质的。\n作为前菜，我点了经典的凯撒沙拉，新鲜美味。面包丁烤得恰到好处，调味汁的味道也刚刚好。我的朋友尝了蘑菇汤，她说汤浓郁醇厚。\n主菜我点了海鲜意面，里面有虾和蛤蜊。意面煮得恰到好处（有嚼劲），酱汁也非常棒。我的朋友点了烤三文鱼，鲜嫩可口，调味得当。我们都一致认为食物质量非常好。\n服务友好周到。我们的服务员给出了有用的建议，并且经常过来查看我们的情况。以这样的品质来说价格合理。总的来说，我绝对会向任何寻找正宗意大利美食的人推荐Bella Vista。我给它五星中的四星。",
+    translation: "上周末，我去了一家位于市中心的新开意大利餐厅，名叫“Bella Vista”。我听说过很多关于它的好评，所以很兴奋地去尝试了一下。这家餐厅氛围温馨，灯光温暖，家具是木质的。\n作为前菜，我点了经典的凯撒沙拉，新鲜美味。面包丁烤得恰到好处，调味汁的味道也刚刚好。我的朋友尝了蘑菇汤，她说汤浓郁醇厚。\n主菜我点了海鲜意面，里面有虾和蛤蜊。意面煮得恰到好处（有嚼劲），酱汁也非常棒。我的朋友点了烤三文鱼，鲜嫩可口，调味得当。我们都一致认为食物质量非常好。\n服务友好周到。我们的服务员给出了有用的建议，并且经常过来查看我们的情况。以这样的品质来说价格合理。总的来说，我绝对会向任何寻找正宗意大利美食的人推荐Bella Vista。我给它五星中的四星。",
     questions: [
       {
         question: "What is the name of the restaurant?",
@@ -792,7 +792,7 @@ var listeningExercises = [
       { speaker: "Speaker", text: "So how can we reignite curiosity? First, embrace uncertainty. Don't be afraid to say 'I don't know.' Second, diversify your experiences. Read books outside your field, talk to people from different backgrounds, and visit places you've never been. Third, practice asking better questions. Instead of asking 'what,' ask 'why' and 'how.'" },
       { speaker: "Speaker", text: "Remember: every expert was once a beginner who refused to stop asking questions. Your curiosity is not a weakness; it is your superpower. Nurture it, and it will transform your life in ways you cannot yet imagine." }
     ],
-    translation: "想象这样一个世界：每个孩子一生都在问"为什么"。这个简单的问题推动了人类最伟大的发现。从牛顿的苹果到爱因斯坦的相对论，好奇心一直是进步的动力。\n研究表明，好奇的人学得更快、更适应变化、生活也更充实。哈佛大学的一项研究发现，在解决问题任务中，高好奇心个体的表现明显优于低好奇心个体。\n然而，我们的教育体系常常无意中压制了好奇心。我们教学生记忆答案而不是提出问题。标准化测试奖励从众而非创造力。当学生进入大学时，许多人已经失去了天然的惊奇感。\n那么我们如何重新点燃好奇心呢？首先，拥抱不确定性。不要害怕说"我不知道"。其次，丰富你的经历。阅读专业以外的书籍，与不同背景的人交流，去从未去过的地方。第三，练习提出更好的问题。不要问"什么"，而要问"为什么"和"怎样"。\n记住：每个专家曾经都是一个拒绝停止提问的初学者。你的好奇心不是弱点；它是你的超能力。培养它，它将以你无法想象的方式改变你的生活。",
+    translation: "想象这样一个世界：每个孩子一生都在问“为什么”。这个简单的问题推动了人类最伟大的发现。从牛顿的苹果到爱因斯坦的相对论，好奇心一直是进步的动力。\n研究表明，好奇的人学得更快、更适应变化、生活也更充实。哈佛大学的一项研究发现，在解决问题任务中，高好奇心个体的表现明显优于低好奇心个体。\n然而，我们的教育体系常常无意中压制了好奇心。我们教学生记忆答案而不是提出问题。标准化测试奖励从众而非创造力。当学生进入大学时，许多人已经失去了天然的惊奇感。\n那么我们如何重新点燃好奇心呢？首先，拥抱不确定性。不要害怕说“我不知道”。其次，丰富你的经历。阅读专业以外的书籍，与不同背景的人交流，去从未去过的地方。第三，练习提出更好的问题。不要问“什么”，而要问“为什么”和“怎样”。\n记住：每个专家曾经都是一个拒绝停止提问的初学者。你的好奇心不是弱点；它是你的超能力。培养它，它将以你无法想象的方式改变你的生活。",
     questions: [
       {
         question: "What does the speaker compare curiosity to?",
@@ -884,7 +884,7 @@ var listeningExercises = [
       { speaker: "Speaker", text: "Another notable difference is in the concept of personal space. Americans typically maintain more physical distance during conversations, while people from Latin American and Middle Eastern cultures often stand closer. Neither approach is inherently correct; understanding these differences helps avoid misunderstandings." },
       { speaker: "Speaker", text: "In our increasingly globalized world, cultural intelligence is becoming as important as traditional intelligence. The most successful individuals and organizations are those that can navigate cultural differences with empathy and openness. Rather than judging one culture as superior to another, we should celebrate diversity as a source of collective strength and innovation." }
     ],
-    translation: "在中国和美国长期生活过之后，我观察到了日常沟通方式中迷人的差异。这些差异无所谓好坏；它们只是反映了不同的文化价值观和社会规范。\n在西方文化中，尤其是美国文化中，直接性在沟通中通常受到重视。人们倾向于公开表达自己的意见，并欣赏直截了当的反馈。直接说"不"通常是可以接受的，并不被认为是不礼貌的。相比之下，包括中国文化在内的许多东方文化更重视和谐和保全面子。\n这种差异表现在各个方面。例如，在接受赞美时，美国人可能只是说声"谢谢"并优雅地接受。然而，中国人可能会用谦虚的方式回避赞美，比如说"不不，我还有很多要学的"。\n另一个显著的差异在于个人空间的概念。美国人在交谈时通常会保持更多的身体距离，而来自拉丁美洲和中东文化的人往往会站得更近。两种方式本质上都没有对错；理解这些差异有助于避免误解。\n在我们日益全球化的世界中，文化智力正变得与传统智力一样重要。最成功的个人和组织是那些能够以同理心和开放态度应对文化差异的人。与其判断一种文化优于另一种，我们应该庆祝多样性，将其视为集体力量和创新的源泉。",
+    translation: "在中国和美国长期生活过之后，我观察到了日常沟通方式中迷人的差异。这些差异无所谓好坏；它们只是反映了不同的文化价值观和社会规范。\n在西方文化中，尤其是美国文化中，直接性在沟通中通常受到重视。人们倾向于公开表达自己的意见，并欣赏直截了当的反馈。直接说“不”通常是可以接受的，并不被认为是不礼貌的。相比之下，包括中国文化在内的许多东方文化更重视和谐和保全面子。\n这种差异表现在各个方面。例如，在接受赞美时，美国人可能只是说声“谢谢”并优雅地接受。然而，中国人可能会用谦虚的方式回避赞美，比如说“不不，我还有很多要学的”。\n另一个显著的差异在于个人空间的概念。美国人在交谈时通常会保持更多的身体距离，而来自拉丁美洲和中东文化的人往往会站得更近。两种方式本质上都没有对错；理解这些差异有助于避免误解。\n在我们日益全球化的世界中，文化智力正变得与传统智力一样重要。最成功的个人和组织是那些能够以同理心和开放态度应对文化差异的人。与其判断一种文化优于另一种，我们应该庆祝多样性，将其视为集体力量和创新的源泉。",
     questions: [
       {
         question: "How does the speaker describe cultural differences?",

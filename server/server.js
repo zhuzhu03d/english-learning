@@ -101,7 +101,8 @@ app.use('/api/games', authenticateToken, require('./routes/games'));
 app.use('/api/grammar', authenticateToken, require('./routes/grammar'));
 // P1 切片：reading 模块上线（015_reading_schema + seed-reading + 路由适配 service）
 app.use('/api/reading', authenticateToken, require('./routes/reading'));
-// app.use('/api/listening', authenticateToken, require('./routes/listening'));
+// P1 切片：listening 模块上线（018_listening_schema + seed-listening + service B 代重写）
+app.use('/api/listening', authenticateToken, require('./routes/listening'));
 // app.use('/api/writing', authenticateToken, require('./routes/writing'));
 // app.use('/api/speaking', authenticateToken, require('./routes/speaking'));
 // P1 切片：achievements 模块上线（路由 SQL 对齐 schema + 挂载）

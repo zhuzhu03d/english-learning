@@ -11,6 +11,7 @@
     "seed:games": "node scripts/seed-games.js",
     "seed:grammar": "node scripts/seed-grammar.js",
     "seed:reading": "node scripts/seed-reading.js",
+    "seed:listening": "node scripts/seed-listening.js",
     "validate-content": "node scripts/validate-content.js",
     "lint": "eslint . --ext .js",
     "lint:fix": "eslint . --ext .js --fix",

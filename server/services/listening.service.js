@@ -2,318 +2,563 @@ var pool = require('../config/database');
 var XpService = require('./xp.service');
 
 /**
- * ListeningService - Listening exercises, dictation, audio materials
+ * ListeningService — B 代实现，与 routes/listening.js 契约对齐（schema 018）。
+ *
+ * 口径约定（全模块唯一）：
+ * - 听写比对统一走 _compareTranscripts（词序对齐的词级比对）；
+ * - XP 统一走 XpService.award，禁止直写 user_profiles：
+ *     · 理解题提交 submitAnswers:      xp = 10 + floor(accuracy/10) * 2   （10~30）
+ *     · 听写提交 submitDictation:      xp = max(2, round(accuracy/10))    （2~10）
+ * - LIMIT/OFFSET 一律经 parseInt 钳制后内联，不做占位符绑定
+ *   （mysql2 execute 数字绑定 LIMIT 报 ER_WRONG_ARGUMENTS，见 block4 复盘）。
  */
+
+var LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+var SORT_COLUMNS = { created_at: 'd.created_at', title: 'd.title', duration: 'd.duration', difficulty: 'd.difficulty' };
+
+function clampInt(value, min, max, fallback) {
+  var n = parseInt(value, 10);
+  if (isNaN(n)) return fallback;
+  if (n < min) return min;
+  if (n > max) return max;
+  return n;
+}
+
+function parseJsonField(text, fallback) {
+  if (text === null || text === undefined) return fallback;
+  try {
+    var parsed = JSON.parse(text);
+    return parsed === null ? fallback : parsed;
+  } catch (err) {
+    return fallback;
+  }
+}
+
 var ListeningService = {
 
   /**
-   * Get listening materials list with filtering
-   * @param {number} userId
-   * @param {Object} options - { page, limit, level, category, type }
-   * @returns {Object} Paginated listening materials
+   * 对话列表（GET /dialogues）
+   * @returns {Object} { dialogues, pagination }
    */
-  async getMaterials(userId, options) {
+  async listDialogues(userId, options) {
     try {
-      var page = Math.max(options.page || 1, 1);
-      var limit = Math.min(options.limit || 15, 50);
+      var page = clampInt(options.page, 1, 100000, 1);
+      var limit = clampInt(options.limit, 1, 50, 10);
       var offset = (page - 1) * limit;
-      var params = [userId];
-      var conditions = [];
 
-      if (options.level && ['A1','A2','B1','B2','C1','C2'].indexOf(options.level) !== -1) {
-        conditions.push('lm.level = ?'); params.push(options.level);
+      var conditions = [];
+      var params = [];
+      if (options.level && LEVELS.indexOf(options.level) !== -1) {
+        conditions.push('d.level = ?'); params.push(options.level);
       }
       if (options.category) {
-        conditions.push('lm.category = ?'); params.push(options.category);
+        conditions.push('d.category = ?'); params.push(options.category);
       }
-      if (options.type && ['dialogue','monologue','news','story','lecture'].indexOf(options.type) !== -1) {
-        conditions.push('lm.audio_type = ?'); params.push(options.type);
+      var difficulty = options.difficulty === null || options.difficulty === undefined || options.difficulty === ''
+        ? null : parseInt(options.difficulty, 10);
+      if (difficulty !== null && !isNaN(difficulty) && difficulty >= 1 && difficulty <= 3) {
+        conditions.push('d.difficulty = ?'); params.push(difficulty);
       }
-
       var whereClause = conditions.length > 0 ? 'WHERE ' + conditions.join(' AND ') : '';
+      var countParams = params.slice();
 
-      var countSql = 'SELECT COUNT(*) as total FROM listening_materials lm ' + whereClause;
-      var [countRows] = await pool.query(countSql, params);
+      var sortColumn = SORT_COLUMNS[options.sortBy] || SORT_COLUMNS.created_at;
+      var sortOrder = options.sortOrder === 'asc' ? 'ASC' : 'DESC';
+
+      var countSql = 'SELECT COUNT(*) AS total FROM listening_dialogues d ' + whereClause;
+      var [countRows] = await pool.query(countSql, countParams);
       var total = countRows[0].total;
 
-      var dataSql = `
-        SELECT lm.id, lm.title, lm.level, lm.category, lm.audio_type,
-               lm.duration_sec, lm.speaker_count, lm.speed,
-               lm.topic_tags, lm.transcript_preview, lm.created_at,
-               COALESCE(ll.id IS NOT NULL, 0) as is_completed,
-               ll.completed_at, ll.score, ll.dictation_accuracy
-        FROM listening_materials lm
-        LEFT JOIN listening_logs ll ON ll.material_id = lm.id AND ll.user_id = ?
-        ${whereClause}
-        ORDER BY lm.level ASC, lm.created_at DESC
-        LIMIT ? OFFSET ?
-      `;
-      params.push(limit, offset);
-      var [rows] = await pool.query(dataSql, params);
+      var dataSql =
+        'SELECT d.id, d.title, d.level, d.category, d.difficulty, d.duration, d.play_count, d.created_at, ' +
+        '(SELECT COUNT(*) FROM listening_questions q WHERE q.item_type = \'dialogue\' AND q.item_id = d.id) AS question_count, ' +
+        'lc.status AS user_status, lc.best_score AS user_best_score, lc.attempts AS user_attempts ' +
+        'FROM listening_dialogues d ' +
+        'LEFT JOIN listening_completions lc ON lc.dialogue_id = d.id AND lc.user_id = ? ' +
+        whereClause + ' ' +
+        'ORDER BY ' + sortColumn + ' ' + sortOrder + ' ' +
+        'LIMIT ' + limit + ' OFFSET ' + offset;
+      var [rows] = await pool.query(dataSql, params.concat([userId]));
 
       return {
-        success: true, materials: rows,
+        dialogues: rows,
         pagination: { page: page, limit: limit, total: total, totalPages: Math.ceil(total / limit) }
       };
     } catch (err) {
-      console.error('Get listening materials error:', err);
-      return { success: false, error: 'Failed to get materials' };
+      console.error('List listening dialogues error:', err);
+      throw err;
     }
   },
 
   /**
-   * Get a specific listening material with full transcript and questions
-   * @param {number} materialId
-   * @param {number} userId
-   * @returns {Object} Material detail
+   * 对话详情（GET /dialogues/:id），剥掉 correct_index 不下发
+   * @returns {Object} { success, notFound?, message?, data }
    */
-  async getMaterialDetail(materialId, userId) {
-    var conn;
+  async getDialogueDetail(userId, dialogueId) {
     try {
-      conn = await pool.getConnection();
-
-      var matSql = `
-        SELECT lm.*, COALESCE(ll.score, NULL) as previous_score,
-               COALESCE(ll.dictation_accuracy, NULL) as prev_dictation_acc,
-               COALESCE(ll.completed_at, NULL) as last_completed_at
-        FROM listening_materials lm
-        LEFT JOIN listening_logs ll ON ll.material_id = lm.id AND ll.user_id = ?
-        WHERE lm.id = ?
-      `;
-      var [matRows] = await conn.query(matSql, [userId, materialId]);
-      if (matRows.length === 0) {
-        return { success: false, error: 'Listening material not found' };
+      var [rows] = await pool.query(
+        'SELECT d.*, lc.status AS user_status, lc.best_score AS user_best_score, ' +
+        'lc.attempts AS user_attempts, lc.last_practiced AS user_last_practiced ' +
+        'FROM listening_dialogues d ' +
+        'LEFT JOIN listening_completions lc ON lc.dialogue_id = d.id AND lc.user_id = ? ' +
+        'WHERE d.id = ?',
+        [userId, dialogueId]
+      );
+      if (rows.length === 0) {
+        return { success: false, notFound: true, message: '听力对话不存在' };
       }
 
-      var material = matRows[0];
-
-      // Get comprehension questions for this material
-      var qSql = `
-        SELECT lq.id, lq.question_text, lq.options, lq.correct_answer,
-               lq.explanation, lq.order_index, lq.difficulty
-        FROM listening_questions lq
-        WHERE lq.material_id = ? AND lq.is_active = 1
-        ORDER BY lq.order_index ASC
-      `;
-      var [qRows] = await conn.query(qSql, [materialId]);
-      material.questions = qRows;
-      for (var i = 0; i < material.questions.length; i++) {
-        delete material.questions[i].correct_answer;
-      }
-
-      // Get vocabulary from this material
-      var vocabSql = `
-        SELECT lv.word, lv.phonetic, lv.definition, lv.translation,
-               lv.timestamp_start, lv.timestamp_end
-        FROM listening_vocabulary lv WHERE lv.material_id = ?
-        ORDER BY lv.timestamp_start ASC
-      `;
-      var [vocabRows] = await conn.query(vocabSql, [materialId]);
-      material.vocabulary = vocabRows;
-
-      await conn.query(
-        'UPDATE listening_materials SET play_count = COALESCE(play_count, 0) + 1 WHERE id = ?',
-        [materialId]
+      var dialogue = rows[0];
+      var [questionRows] = await pool.query(
+        'SELECT id, question_text, options, order_index FROM listening_questions ' +
+        'WHERE item_type = \'dialogue\' AND item_id = ? ORDER BY order_index ASC',
+        [dialogueId]
       );
 
-      return { success: true, material: material };
+      await pool.query('UPDATE listening_dialogues SET play_count = play_count + 1 WHERE id = ?', [dialogueId]);
+
+      var questions = questionRows.map(function (q) {
+        return {
+          id: q.id,
+          questionText: q.question_text,
+          options: parseJsonField(q.options, []),
+          orderIndex: q.order_index
+        };
+      });
+
+      var data = {
+        id: dialogue.id,
+        title: dialogue.title,
+        level: dialogue.level,
+        category: dialogue.category,
+        difficulty: dialogue.difficulty,
+        duration: dialogue.duration,
+        lines: parseJsonField(dialogue.dialogue_lines, []),
+        translation: dialogue.translation,
+        keyPhrases: parseJsonField(dialogue.key_phrases, []),
+        questions: questions,
+        userProgress: {
+          status: dialogue.user_status,
+          bestScore: dialogue.user_best_score,
+          attempts: dialogue.user_attempts,
+          lastPracticed: dialogue.user_last_practiced
+        }
+      };
+      return { success: true, data: data };
     } catch (err) {
-      console.error('Get material detail error:', err);
-      return { success: false, error: 'Failed to get material detail' };
-    } finally {
-      if (conn) conn.release();
+      console.error('Get listening dialogue detail error:', err);
+      throw err;
     }
   },
 
   /**
-   * Submit dictation results (user types what they hear)
-   * @param {number} userId
-   * @param {number} materialId
-   * @param {string} userTranscript - What the user typed/heard
-   * @param {Object} metadata - { timeSpent, attempts }
-   * @returns {Object} Dictation result with accuracy analysis
+   * 短文/听写材料列表（GET /scripts）
+   * @returns {Object} { scripts, pagination }
    */
-  async submitDictation(userId, materialId, userTranscript, metadata) {
+  async listScripts(userId, options) {
     try {
-      // Get the correct transcript
-      var [matRows] = await pool.query(
-        'SELECT id, title, transcript, level FROM listening_materials WHERE id = ?', [materialId]
-      );
-      if (matRows.length === 0) {
-        return { success: false, error: 'Material not found' };
+      var page = clampInt(options.page, 1, 100000, 1);
+      var limit = clampInt(options.limit, 1, 50, 10);
+      var offset = (page - 1) * limit;
+
+      var conditions = [];
+      var params = [];
+      if (options.level && LEVELS.indexOf(options.level) !== -1) {
+        conditions.push('s.level = ?'); params.push(options.level);
       }
+      if (options.category) {
+        conditions.push('s.category = ?'); params.push(options.category);
+      }
+      var whereClause = conditions.length > 0 ? 'WHERE ' + conditions.join(' AND ') : '';
+      var countParams = params.slice();
 
-      var material = matRows[0];
-      var correctTranscript = material.transcript || '';
+      var countSql = 'SELECT COUNT(*) AS total FROM listening_scripts s ' + whereClause;
+      var [countRows] = await pool.query(countSql, countParams);
+      var total = countRows[0].total;
 
-      // Calculate word-level accuracy
-      var correctWords = this._compareTranscripts(correctTranscript, userTranscript);
-      var totalWords = correctTranscript.split(/\s+/).filter(function(w) { return w.length > 0; }).length;
-      var userWordCount = userTranscript.split(/\s+/).filter(function(w) { return w.length > 0; }).length;
-      var accuracy = totalWords > 0 ? Math.round((correctWords.match / totalWords) * 100) : 0;
-
-      // Record the result
-      var logSql = `
-        INSERT INTO listening_logs (
-          user_id, material_id, activity_type, user_transcript,
-          word_accuracy, correct_words, total_words, time_spent, created_at
-        ) VALUES (?, ?, 'dictation', ?, ?, ?, ?, ?, NOW())
-      `;
-      await pool.query(logSql, [
-        userId, materialId, userTranscript,
-        accuracy, correctWords.match, totalWords, metadata.timeSpent || 0
-      ]);
-
-      // Award XP
-      var xpEarned = Math.max(5, Math.floor(accuracy / 10) * 3);
-      await XpService.award(userId, xpEarned); // 审计 Q2：统一走 XpService
+      var dataSql =
+        'SELECT s.id, s.title, s.level, s.category, s.difficulty, s.duration, s.play_count, s.created_at, ' +
+        '(SELECT COUNT(*) FROM script_paragraphs p WHERE p.script_id = s.id) AS paragraph_count, ' +
+        '(SELECT COUNT(*) FROM listening_questions q WHERE q.item_type = \'script\' AND q.item_id = s.id) AS question_count, ' +
+        'sc.status AS user_status, sc.best_score AS user_best_score, sc.attempts AS user_attempts ' +
+        'FROM listening_scripts s ' +
+        'LEFT JOIN script_completions sc ON sc.script_id = s.id AND sc.user_id = ? ' +
+        whereClause + ' ' +
+        'ORDER BY s.created_at DESC ' +
+        'LIMIT ' + limit + ' OFFSET ' + offset;
+      var [rows] = await pool.query(dataSql, params.concat([userId]));
 
       return {
-        success: true,
-        accuracy: accuracy,
-        correctWords: correctWords.match,
-        totalWords: totalWords,
-        errors: correctWords.errors,
-        xpEarned: xpEarned,
-        message: 'Dictation completed! Accuracy: ' + accuracy + '%'
+        scripts: rows,
+        pagination: { page: page, limit: limit, total: total, totalPages: Math.ceil(total / limit) }
       };
-
     } catch (err) {
-      console.error('Submit dictation error:', err);
-      return { success: false, error: 'Failed to submit dictation' };
+      console.error('List listening scripts error:', err);
+      throw err;
     }
   },
 
   /**
-   * Submit listening comprehension answers
-   * @param {number} userId
-   * @param {number} materialId
-   * @param {Array} answers - Array of {questionId, answer}
-   * @returns {Object} Comprehension results
+   * 短文详情含段落与题目（GET /scripts/:id），题目剥掉 correct_index
+   * @returns {Object} { success, notFound?, message?, data }
    */
-  async submitComprehension(userId, materialId, answers) {
+  async getScriptDetail(userId, scriptId) {
+    try {
+      var [rows] = await pool.query(
+        'SELECT s.*, sc.status AS user_status, sc.best_score AS user_best_score, ' +
+        'sc.attempts AS user_attempts, sc.last_practiced AS user_last_practiced ' +
+        'FROM listening_scripts s ' +
+        'LEFT JOIN script_completions sc ON sc.script_id = s.id AND sc.user_id = ? ' +
+        'WHERE s.id = ?',
+        [userId, scriptId]
+      );
+      if (rows.length === 0) {
+        return { success: false, notFound: true, message: '听力短文不存在' };
+      }
+
+      var script = rows[0];
+      var [paragraphRows] = await pool.query(
+        'SELECT id, paragraph_order, speaker, english_text, cn_text FROM script_paragraphs ' +
+        'WHERE script_id = ? ORDER BY paragraph_order ASC',
+        [scriptId]
+      );
+      var [questionRows] = await pool.query(
+        'SELECT id, question_text, options, order_index FROM listening_questions ' +
+        'WHERE item_type = \'script\' AND item_id = ? ORDER BY order_index ASC',
+        [scriptId]
+      );
+
+      await pool.query('UPDATE listening_scripts SET play_count = play_count + 1 WHERE id = ?', [scriptId]);
+
+      var questions = questionRows.map(function (q) {
+        return {
+          id: q.id,
+          questionText: q.question_text,
+          options: parseJsonField(q.options, []),
+          orderIndex: q.order_index
+        };
+      });
+
+      var data = {
+        id: script.id,
+        title: script.title,
+        level: script.level,
+        category: script.category,
+        difficulty: script.difficulty,
+        duration: script.duration,
+        paragraphs: paragraphRows,
+        questions: questions,
+        userProgress: {
+          status: script.user_status,
+          bestScore: script.user_best_score,
+          attempts: script.user_attempts,
+          lastPracticed: script.user_last_practiced
+        }
+      };
+      return { success: true, data: data };
+    } catch (err) {
+      console.error('Get listening script detail error:', err);
+      throw err;
+    }
+  },
+
+  /**
+   * 理解题提交（POST /submit，itemType = dialogue | script）
+   * 判分 + completions upsert（attempts 累加、best_score 取 GREATEST）+ XpService 发 XP。
+   * @returns {Object} { success, notFound?, message?, data }
+   */
+  async submitAnswers(userId, itemType, itemId, answers, timeSpent) {
     var conn;
     try {
-      conn = await pool.getConnection();
-      await conn.beginTransaction(); // 复审 Q1-new：原代码多写操作无事务（Q3 同类 bug）
+      var table = itemType === 'dialogue' ? 'listening_dialogues' : 'listening_scripts';
+      var completionTable = itemType === 'dialogue' ? 'listening_completions' : 'script_completions';
+      var fkColumn = itemType === 'dialogue' ? 'dialogue_id' : 'script_id';
 
-      var [matRows] = await conn.query(
-        'SELECT id, title, level FROM listening_materials WHERE id = ?', [materialId]
-      );
-      if (matRows.length === 0) {
-        return { success: false, error: 'Material not found' };
+      conn = await pool.getConnection();
+      await conn.beginTransaction();
+
+      var [itemRows] = await conn.query('SELECT id, title, level FROM ' + table + ' WHERE id = ?', [itemId]);
+      if (itemRows.length === 0) {
+        await conn.rollback();
+        return { success: false, notFound: true, message: itemType === 'dialogue' ? '听力对话不存在' : '听力短文不存在' };
       }
 
-      var material = matRows[0];
-      var results = [];
-      var totalCorrect = 0;
+      var [questionRows] = await conn.query(
+        'SELECT id, correct_index, options FROM listening_questions WHERE item_type = ? AND item_id = ?',
+        [itemType, itemId]
+      );
+      var questionMap = {};
+      for (var qi = 0; qi < questionRows.length; qi++) {
+        questionMap[questionRows[qi].id] = questionRows[qi];
+      }
 
+      var results = [];
+      var correctCount = 0;
       for (var i = 0; i < answers.length; i++) {
         var ans = answers[i];
-        var qSql = `SELECT correct_answer, explanation FROM listening_questions WHERE id = ? AND material_id = ?`;
-        var [qRows] = await conn.query(qSql, [ans.questionId, materialId]);
-        if (qRows.length === 0) continue;
-
-        var question = qRows[0];
-        var isCorrect = String(ans.answer).trim().toLowerCase() === String(question.correct_answer).trim().toLowerCase();
-        if (isCorrect) totalCorrect++;
+        var questionId = parseInt(ans.questionId, 10);
+        var question = questionMap[questionId];
+        var options = question ? parseJsonField(question.options, []) : [];
+        var userIndex = parseInt(ans.answer, 10);
+        var isCorrect = question ? userIndex === question.correct_index : false;
+        if (isCorrect) correctCount++;
 
         results.push({
-          questionId: ans.questionId, userAnswer: ans.answer, correct: isCorrect,
-          correctAnswer: question.correct_answer, explanation: question.explanation
+          questionId: questionId,
+          userAnswer: ans.answer,
+          correct: isCorrect,
+          correctIndex: question ? question.correct_index : null,
+          correctAnswer: (question && options[question.correct_index] !== undefined) ? options[question.correct_index] : null
         });
-
-        await conn.query(
-          'INSERT INTO listening_answers (user_id, material_id, question_id, user_answer, is_correct, created_at) VALUES (?, ?, ?, ?, ?, NOW())',
-          [userId, materialId, ans.questionId, ans.answer, isCorrect ? 1 : 0]
-        );
       }
 
-      var accuracy = answers.length > 0 ? Math.round((totalCorrect / answers.length) * 100) : 0;
+      var totalQuestions = answers.length;
+      var accuracy = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+      var timeSpentSec = clampInt(timeSpent, 0, 86400, 0);
 
-      // Update or create log entry
-      var logSql = `
-        INSERT INTO listening_logs (user_id, material_id, activity_type, score, created_at)
-        VALUES (?, ?, 'comprehension', ?, NOW())
-        ON DUPLICATE KEY UPDATE score = GREATEST(?, score), completed_at = NOW()
-      `;
-      await conn.query(logSql, [userId, materialId, accuracy, accuracy]);
+      var upsertSql =
+        'INSERT INTO ' + completionTable + ' (user_id, ' + fkColumn + ', status, score, accuracy, attempts, best_score, time_spent, last_practiced) ' +
+        'VALUES (?, ?, \'completed\', ?, ?, 1, ?, ?, NOW()) ' +
+        'ON DUPLICATE KEY UPDATE attempts = attempts + 1, score = VALUES(score), accuracy = VALUES(accuracy), ' +
+        'best_score = GREATEST(best_score, VALUES(score)), status = \'completed\', last_practiced = NOW(), ' +
+        'time_spent = time_spent + VALUES(time_spent)';
+      await conn.query(upsertSql, [userId, itemId, accuracy, accuracy, accuracy, timeSpentSec]);
 
-      var xpEarned = 10 + Math.floor(accuracy / 10) * 2;
-      // 注：此处 conn.query 在事务内，不能用 XpService（pool 会脱离事务），保留 conn 直写
       await conn.query(
-        'UPDATE user_profiles SET xp = COALESCE(xp, 0) + ?, daily_xp_earned = COALESCE(daily_xp_earned, 0) + ? WHERE user_id = ?',
-        [xpEarned, xpEarned, userId]
+        'INSERT INTO learning_activities (user_id, activity_type, item_type, item_id, metadata, created_at) ' +
+        'VALUES (?, \'comprehension\', ?, ?, ?, NOW())',
+        [userId, itemType === 'dialogue' ? 'listening_dialogue' : 'listening_script', itemId,
+          JSON.stringify({ accuracy: accuracy, correct: correctCount, total: totalQuestions })]
       );
 
       await conn.commit();
-      return {
-        success: true, results: results,
-        summary: { totalQuestions: answers.length, correct: totalCorrect, accuracy: accuracy, xpEarned: xpEarned },
-        message: 'Comprehension complete! Score: ' + accuracy + '%'
-      };
 
+      // XP 在事务外统一走 XpService（pool 连接会脱离事务）
+      var xpEarned = 10 + Math.floor(accuracy / 10) * 2;
+      await XpService.award(userId, xpEarned);
+
+      return {
+        success: true,
+        data: {
+          results: results,
+          summary: {
+            totalQuestions: totalQuestions,
+            correct: correctCount,
+            accuracy: accuracy,
+            xpEarned: xpEarned
+          }
+        }
+      };
     } catch (err) {
-      console.error('Submit comprehension error:', err);
-      if (conn) { try { await conn.rollback(); } catch (rbErr) {} } // 复审 Q1-new
-      return { success: false, error: 'Failed to submit comprehension' };
+      console.error('Submit listening answers error:', err);
+      if (conn) { try { await conn.rollback(); } catch (rbErr) { /* rollback 失败仅记日志 */ } }
+      throw err;
     } finally {
       if (conn) conn.release();
     }
   },
 
   /**
-   * Get listening progress statistics
-   * @param {number} userId
-   * @returns {Object} Listening statistics
+   * 听写提交（POST /dictation 的实现体）
+   * 比对统一 _compareTranscripts；/dictation 的 XP 口径（max(2, acc/10)）保留但走 XpService。
+   * @returns {Object} { success, notFound?, message?, data }
    */
-  async getProgress(userId) {
+  async submitDictation(userId, scriptId, paragraphIndex, userText, timeSpent) {
     try {
-      var sql = `
-        SELECT
-          COUNT(*) as total_listened,
-          SUM(CASE WHEN activity_type = 'dictation' THEN 1 ELSE 0 END) as dictations,
-          SUM(CASE WHEN activity_type = 'comprehension' THEN 1 ELSE 0 END) as comprehensions,
-          ROUND(AVG(word_accuracy), 1) as avg_dictation_accuracy,
-          ROUND(AVG(score), 1) as avg_comprehension_score,
-          SUM(time_spent) as total_time_spent,
-          COUNT(DISTINCT DATE(created_at)) as active_days
-        FROM listening_logs WHERE user_id = ?
-      `;
-      var [rows] = await pool.query(sql, [userId]);
-      return { success: true, data: rows[0] };
+      var [paragraphRows] = await pool.query(
+        'SELECT english_text FROM script_paragraphs WHERE script_id = ? AND paragraph_order = ?',
+        [scriptId, paragraphIndex]
+      );
+      if (paragraphRows.length === 0) {
+        return { success: false, notFound: true, message: '段落不存在' };
+      }
+
+      var correctText = paragraphRows[0].english_text;
+      var comparison = this._compareTranscripts(correctText, userText);
+      var accuracy = comparison.total > 0 ? Math.round((comparison.match / comparison.total) * 100) : 0;
+      var timeSpentSec = clampInt(timeSpent, 0, 86400, 0);
+
+      await pool.query(
+        'INSERT INTO dictation_results (user_id, script_id, paragraph_index, user_text, correct_text, accuracy, correct_count, total_words, time_spent, created_at) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())',
+        [userId, scriptId, paragraphIndex, userText, correctText, accuracy, comparison.match, comparison.total, timeSpentSec]
+      );
+
+      await pool.query(
+        'INSERT INTO learning_activities (user_id, activity_type, item_type, item_id, metadata, created_at) ' +
+        'VALUES (?, \'dictation\', \'listening_script\', ?, ?, NOW())',
+        [userId, scriptId, JSON.stringify({ accuracy: accuracy, correctCount: comparison.match, totalWords: comparison.total })]
+      );
+
+      var xpEarned = Math.max(2, Math.round(accuracy / 10));
+      await XpService.award(userId, xpEarned);
+
+      return {
+        success: true,
+        data: {
+          message: '听写结果已保存',
+          accuracy: accuracy,
+          correctCount: comparison.match,
+          totalWords: comparison.total,
+          xpEarned: xpEarned,
+          wordResults: comparison.wordResults
+        }
+      };
     } catch (err) {
-      console.error('Get listening progress error:', err);
-      return { success: false, error: 'Failed to get listening progress' };
+      console.error('Submit listening dictation error:', err);
+      throw err;
     }
   },
 
   /**
-   * Compare two transcripts and calculate word-level accuracy
-   * @private
+   * 听力统计（GET /stats，含原路由内的时长富化与分族最高分；
+   * 原 UNION ALL 第二分支缺 SELECT 的语法错误一并修复）
+   * @returns {Object} { success, data }
    */
-  _compareTranscripts: function(correct, user) {
-    var correctWords = correct.toLowerCase().split(/\s+/).filter(function(w) { return w.replace(/[^\w]/g, '').length > 0; });
-    var userWords = user.toLowerCase().split(/\s+/).filter(function(w) { return w.replace(/[^\w]/g, '').length > 0; });
-    var matchCount = 0;
-    var errors = [];
+  async getUserStats(userId) {
+    try {
+      var [dialogueRows] = await pool.query(
+        "SELECT COUNT(*) AS completions, COALESCE(SUM(attempts), 0) AS attempts, " +
+        "COALESCE(ROUND(AVG(score), 1), 0) AS avg_score, COALESCE(ROUND(AVG(accuracy), 1), 0) AS avg_accuracy " +
+        "FROM listening_completions WHERE user_id = ? AND status = 'completed'",
+        [userId]
+      );
+      var [scriptRows] = await pool.query(
+        "SELECT COUNT(*) AS completions, COALESCE(SUM(attempts), 0) AS attempts, " +
+        "COALESCE(ROUND(AVG(score), 1), 0) AS avg_score, COALESCE(ROUND(AVG(accuracy), 1), 0) AS avg_accuracy " +
+        "FROM script_completions WHERE user_id = ? AND status = 'completed'",
+        [userId]
+      );
+      var [dictationRows] = await pool.query(
+        'SELECT COUNT(*) AS completions, COALESCE(ROUND(AVG(accuracy), 1), 0) AS avg_accuracy ' +
+        'FROM dictation_results WHERE user_id = ?',
+        [userId]
+      );
+      var [dialogueDurationRows] = await pool.query(
+        "SELECT COALESCE(SUM(d.duration), 0) AS dialogue_duration FROM listening_dialogues d " +
+        "INNER JOIN listening_completions lc ON lc.dialogue_id = d.id " +
+        "WHERE lc.user_id = ? AND lc.status = 'completed'",
+        [userId]
+      );
+      var [scriptDurationRows] = await pool.query(
+        "SELECT COALESCE(SUM(ls.duration), 0) AS script_duration FROM listening_scripts ls " +
+        "INNER JOIN script_completions sc ON sc.script_id = ls.id " +
+        "WHERE sc.user_id = ? AND sc.status = 'completed'",
+        [userId]
+      );
+      var [bestScoreRows] = await pool.query(
+        "(SELECT 'dialogue' AS type, MAX(lc.best_score) AS best_score FROM listening_completions lc WHERE lc.user_id = ?) " +
+        "UNION ALL (SELECT 'script' AS type, MAX(sc.best_score) AS best_score FROM script_completions sc WHERE sc.user_id = ?)",
+        [userId, userId]
+      );
 
+      // SUM() 在 mysql2 里返回字符串，必须 Number() 强转，否则 "35"+"45"="3545"
+      var totalSeconds = Number(dialogueDurationRows[0].dialogue_duration || 0) +
+        Number(scriptDurationRows[0].script_duration || 0);
+
+      return {
+        success: true,
+        data: {
+          dialoguesCompleted: dialogueRows[0].completions,
+          dialogueAttempts: dialogueRows[0].attempts,
+          dialoguesAvgScore: dialogueRows[0].avg_score,
+          dialoguesAvgAccuracy: dialogueRows[0].avg_accuracy,
+          scriptsCompleted: scriptRows[0].completions,
+          scriptAttempts: scriptRows[0].attempts,
+          scriptsAvgScore: scriptRows[0].avg_score,
+          scriptsAvgAccuracy: scriptRows[0].avg_accuracy,
+          dictationsCompleted: dictationRows[0].completions,
+          dictationsAvgAccuracy: dictationRows[0].avg_accuracy,
+          totalListeningMinutes: Math.round(totalSeconds / 60),
+          bestScoresByType: bestScoreRows
+        }
+      };
+    } catch (err) {
+      console.error('Get listening stats error:', err);
+      throw err;
+    }
+  },
+
+  /**
+   * 练习历史（GET /history 的实现体；修复原路由 UNION 第二分支缺 SELECT 的语法错误）
+   * @returns {Object} { history, pagination }
+   */
+  async getHistory(userId, options) {
+    try {
+      var page = clampInt(options.page, 1, 100000, 1);
+      var limit = clampInt(options.limit, 1, 50, 15);
+      var offset = (page - 1) * limit;
+      var type = options.type === 'dialogue' || options.type === 'script' ? options.type : '';
+
+      var dialogueFilter = type === '' || type === 'dialogue';
+      var scriptFilter = type === '' || type === 'script';
+
+      var unionParts = [];
+      var unionParams = [];
+      if (dialogueFilter) {
+        unionParts.push(
+          "(SELECT 'dialogue' AS type, lc.dialogue_id AS item_id, d.title, lc.score, lc.accuracy, lc.attempts, lc.last_practiced AS date " +
+          'FROM listening_completions lc INNER JOIN listening_dialogues d ON d.id = lc.dialogue_id WHERE lc.user_id = ?)'
+        );
+        unionParams.push(userId);
+      }
+      if (scriptFilter) {
+        unionParts.push(
+          "(SELECT 'script' AS type, sc.script_id AS item_id, s.title, sc.score, sc.accuracy, sc.attempts, sc.last_practiced AS date " +
+          'FROM script_completions sc INNER JOIN listening_scripts s ON s.id = sc.script_id WHERE sc.user_id = ?)'
+        );
+        unionParams.push(userId);
+      }
+      if (unionParts.length === 0) {
+        return { history: [], pagination: { page: page, limit: limit, total: 0, totalPages: 0 } };
+      }
+
+      var historySql = unionParts.join(' UNION ALL ') + ' ORDER BY date DESC LIMIT ' + limit + ' OFFSET ' + offset;
+      var [history] = await pool.query(historySql, unionParams);
+
+      var total = 0;
+      if (dialogueFilter) {
+        var [dcRows] = await pool.query(
+          'SELECT COUNT(*) AS cnt FROM listening_completions WHERE user_id = ?', [userId]);
+        total += dcRows[0].cnt;
+      }
+      if (scriptFilter) {
+        var [scRows] = await pool.query(
+          'SELECT COUNT(*) AS cnt FROM script_completions WHERE user_id = ?', [userId]);
+        total += scRows[0].cnt;
+      }
+
+      return {
+        history: history,
+        pagination: { page: page, limit: limit, total: total, totalPages: Math.ceil(total / limit) }
+      };
+    } catch (err) {
+      console.error('Get listening history error:', err);
+      throw err;
+    }
+  },
+
+  /**
+   * 词序对齐的词级听写比对（全模块唯一比对口径）
+   * @returns {Object} { match, total, wordResults } — wordResults 元素: { index, expected, spoken, isCorrect }
+   */
+  _compareTranscripts: function (correct, user) {
+    var correctWords = String(correct).toLowerCase().split(/\s+/).filter(function (w) { return w.length > 0; });
+    var userWords = String(user).toLowerCase().split(/\s+/).filter(function (w) { return w.length > 0; });
+    var strip = function (w) { return w.replace(/[^\w']/g, ''); };
+
+    var matchCount = 0;
+    var wordResults = [];
     var maxLen = Math.max(correctWords.length, userWords.length);
     for (var i = 0; i < maxLen; i++) {
-      if (i < correctWords.length && i < userWords.length) {
-        var cw = correctWords[i].replace(/[^\w']/g, '');
-        var uw = userWords[i].replace(/[^\w']/g, '');
-        if (cw === uw) {
-          matchCount++;
-        } else {
-          errors.push({ position: i, expected: cw, got: uw });
-        }
-      } else if (i < correctWords.length) {
-        errors.push({ position: i, expected: correctWords[i], got: '(missing)' });
-      }
+      var expected = i < correctWords.length ? correctWords[i] : '';
+      var spoken = i < userWords.length ? userWords[i] : '';
+      var isMatch = expected !== '' && spoken !== '' && strip(expected) === strip(spoken);
+      if (isMatch) matchCount++;
+      wordResults.push({ index: i + 1, expected: expected, spoken: spoken, isCorrect: isMatch });
     }
 
-    return { match: matchCount, errors: errors, total: correctWords.length };
+    return { match: matchCount, total: correctWords.length, wordResults: wordResults };
   }
 };
 
