@@ -70,15 +70,35 @@ All routes are prefixed with `/api`. Authenticated routes require `Authorization
 
 ---
 
+## [B] Ready — Writing module (mounted, schema `019_writing_schema.sql`)
+
+| Route | Methods | Purpose |
+|---|---|---|
+| `/api/writing` | `GET /topics` | 题目列表：`page`/`limit`/`level`（CEFR 或 beginner/intermediate/advanced 别名）/`category`/`type`/`difficulty`；固定 `ORDER BY level,id` 确定序 → 200 `{topics, pagination}`（修前 500：service 无 `listTopics`） |
+| | `GET /topics/:id` | 题目详情，含 `sample_essay`/`tips`/`vocabulary`/`scoring_criteria`（JSON 已 parse）；404 `{error}` |
+| | `POST /submit` | 提交作文：`topicId` + `content` 20..10000 字符，字数服务端重算；`timeSpent` 钳 0..86400、`title` 截 200；本地规则评估；XP 基础 `min(20,floor(words/20))` + 奖励 `floor(score/10)` 走 `XpService`；事务内一律 `conn.query` → **201 直发 service `result.data`**（`essayId`/`status`/`wordCount`/`score`/`evaluation`/`textAnalysis`/`xpEarned`/`evaluationXpEarned`；修前 :106 契约断裂必 500）；400/404 |
+| | `POST /evaluate` | 独立本地评估（`aiLimiter`）→ `{success, evaluation, textAnalysis, estimatedCEFR}`（修前 500：`AIService.evaluateWriting` 不存在） |
+| | `POST /ai-correct` | `/evaluate` 同 handler 别名（前端 `js/utils/constants.js:246` 契约） |
+| | `POST /analyze` | 纯本地 TextAnalysis → `{success, analysis, complexityMarkers, topVocabulary}`（契约原样保留，回归项） |
+| | `GET /history` | 作文历史分页（`status`/`type` 白名单）→ 200 `{essays, pagination}`，列表不下发 `content` 大字段（修前 500：`getEssayHistory` 不存在） |
+| | `GET /history/:id` | 作文详情，含评价列与 `detailed_feedback`（`WHERE id AND user_id` 归属校验，他人作文 404） |
+| | `GET /stats` | 统计 + `cefrDistribution`（SQL 别名即键名）→ 200 解包 data 恰十键 camelCase：`totalEssays`/`evaluatedCount`/`avgWordCount`/`totalWords`/`avgScore`/`bestScore`/`totalTimeSpent`/`activeDays`/`recentCount`/`cefrDistribution`（修前 500：`getUserStats` 不存在） |
+| | ~~`GET /templates`~~ | 已砍除：`writing_templates` 幻影表不建（PLAN_20260919 既定），请求落 API 404 兜底而非 500 |
+
+**Schema:** `writing_topics`, `writing_essays`（migration `019`；评价列内嵌 `writing_essays`，不建独立评价表）.
+**Seed:** `npm run seed:writing`（20 条题目内联自 `data/writing/`；源文件 `writing-prompts.js` 有语法错误，seed 不 require 它）.
+**Note:** 评估为本地规则启发式（`utils/essay-evaluator.js`），非 AI 语义批改；`/evaluate` 与 `/ai-correct` 共用 handler 并限 `aiLimiter`。
+
+---
+
 ## [B] Pending — Module routes (unmounted, schema not yet built)
 
 These return `404` until a vertical-slice migration + seed are added, then they are
-re-mounted one by one (remaining planned order: `writing → speaking → …`; social/utility
+re-mounted one by one (remaining planned order: `speaking → …`; social/utility
 batch afterwards).
 
 | Route | Schema tables needed (referenced by route/service) |
 |---|---|
-| `/api/writing` | `essays`, `writing_topics` |
 | `/api/speaking` | speaking exercises / recordings |
 | `/api/messages` | messages |
 | `/api/groups` | study groups |

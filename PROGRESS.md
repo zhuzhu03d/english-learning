@@ -88,3 +88,29 @@
 - 未完成/偏离: api-reference.md 其余段落的全量核对仍留待 PLAN_20260919 切片 5 批量收尾；listening 素材无真实音频（浏览器 TTS 播放），时长为估算值
 - 下一块入口: 切片 3 writing 上线——从 server/routes/writing.js:106 的 result.data 契约断裂开始（修为顶层 essayId），按 docs/plans/PLAN_20260919_next-slices.md Slice 3 步骤表执行（0NN_writing_schema 以 service 模型为准建 writing_topics/essays/essay_evaluations）
 - 阻塞/决策点: 无
+
+---
+
+## Block 9: writing 模块上线（PLAN_20261015_writing-slice，P1 切片 3）✅ (2026-10-16 收尾)
+
+- 完成: 019_writing_schema 两表（writing_topics + writing_essays；评价列内嵌作文表不建独立评价表；writing_templates 幻影表不建，/templates 端点砍除落 server.js 404 兜底而非 500）；seed-writing 内联 20 条题目（源 data/writing/writing-prompts.js:100 缺引号无法 require，内联时顺手修复 write-004 promptCn 引号，源文件不动）；writing.service 整文件重写 7 方法（DB 错 throw 交 next 不再吞错返 200；LIMIT/OFFSET clampInt 后内联不绑定；/stats 的 CEFR SQL 迁入 service 且 data 恰十键 camelCase；事务内一律 conn.query）；utils/essay-evaluator.js 新建本地规则评估器（AI 评估降级本地，纯函数可单测）；routes/writing.js 整文件重写销 7 项在册缺陷——①方法名错位（listTopics/getEssayHistory/getUserStats→getTopics/getEssays/getStats）②submit 契约断裂（service 返 {success,data:{essayId}}、路由 201 读 result.data；修前 INSERT+XP 已落库但响应 500）④AIService.evaluateWriting 不存在（改走本地评估器）⑤死导入 PdfGenerator/sanitizeInput/ai.service ⑥口径漂移（阈值统一 20/10000、ORDER BY RAND()→level,id 确定序、服务端重算字数、timeSpent 钳 0..86400、title 截 200）⑦新增 POST /ai-correct（/evaluate 同 handler 别名，前端 constants.js:246 契约）；XP 统一 XpService 事务外发放（基础 min(20,floor(words/20)) + 奖励 floor(score/10)）；server.js:106-107 取消注释挂载
+- 产出文件: server/migrations/019_writing_schema.sql(新)、scripts/seed-writing.js(新，20 条)、utils/essay-evaluator.js(新)、services/writing.service.js(重写)、routes/writing.js(重写)、server.js(挂载两行)、package.json(+seed:writing)、tests/writing.service.test.js(14 用例)+essay-evaluator.test.js(7)+writing.route.test.js(9) 共 30 用例、docs/plans/PLAN_20261015_writing-slice.md(计划)、docs/api-reference.md(writing 移出 [B] Pending、新增 [B] Ready 段登记 9 端点契约)
+- 验证: lint **0 error**（35 warnings）；npm test **171/171**（存量 141 + 新增 30；首跑出现 1 例瞬时失败未复现，其后连续 4 次全绿）；真库 migrate 019 + seed:writing 实跑、起服冒烟全端点通过（切片会话完成，冒烟清单见 PLAN_20261015 §9：topics 分页/level 别名、submit 201/400/404、evaluate 与 ai-correct 同形、analyze 回归、history(+/:id 归属 404)、stats 十键、templates 404）
+- 提交: 未提交（本会话与切片均禁 git 写操作；工作树前端在途改动勿夹带，逐文件 add 清单见 PLAN_20261015 §11/§12）
+- 已知限制: 评估为本地规则启发式非 AI 语义批改（与 listening/speaking 降级先例同款）；C1/C2 题目空缺（列先行）；9/20 范文词数偏离声明区间（计划 D6 记录不改文）
+- 下一块入口: 切片 4 speaking(M-L)（PLAN_20260919_next-slices.md Slice 4；js/speaking-scenario-ui.js 等前端在途改动仍未提交，勿动勿夹带）
+- 阻塞/决策点: 无
+
+## Block: 安全审计 AUDIT_20261016 + 两轮修复 ✅ (2026-10-16)
+- 完成: 全栈安全审计（3 并行审计代理 + 运行时 PoC）：🔴×2（上传存储型 XSS / 昵称跨用户 XSS，均 PoC 实锤）+ 🟠×7 + 🟡×18 + 依赖 1 critical；两轮修复（第一轮 🔴×2 手修，第二轮 3 并行代理修 🟠×7 + 🟡×14 + npm audit fix）
+- 关键修复: upload 魔数判型+扩展名服务端映射；昵称白名单×3 写入点+escapeHtml；根静态封锁中间件（源码/logs/审计文档不再可下载）；CSP 启用（unsafe-hashes 精确放行 5 个内联 onclick）；quiz answers 上限+去重+FOR UPDATE 竞态封堵；games/grammar 答案泄露剥离；XP 钳制+每日上限；LIKE 转义 15+ 处；登录分段退避；密码策略 8 位+弱口令黑名单；proxy-addr critical 已升
+- 产出文件: server.js、middleware/(authMiddleware|rateLimiter).js、routes/(upload|auth|state|grammar|games|writing|email|sessions).js、services/(grammar|listening|writing|search|vocabulary|reading).service.js、utils/(escape-like|password-policy).js、app.js（排行榜/好友 escapeHtml）、.gitignore、tests/（+95 条防回归，共 282）
+- 验证: lint 0 error；jest 282/282；PoC 复测全拦截；curl 实测封锁 6 路径 404+前端资产 200；浏览器五页面零 CSP 违规
+- 未完成: 🟡-4 audio 免鉴权下载、🟡-7 JWT localStorage（架构）、🟡-8 前端 FNV（前端在途）、data.js import XP、vocabulary.js:569 LIKE——见 AUDIT_20261016_security.md 修复实录节
+- 下一块入口: 按 PLAN_20260919 继续 speaking 切片(M-L)；或先收审计遗留小项
+
+## Block: 前端 E2E 测试落地（Playwright）✅ (2026-10-17)
+- 完成: e2e/ 独立脚手架（webServer 自动拉起 server 于 3123 端口）+ 27 用例 5 spec（认证/游客、五大学习模块、领域词汇、游戏挑战、口语+全站巡检、安全回归）+ CI e2e job（MySQL service + chromium）；归档死测试（test.html/tests/frontend-tests.js → docs/archive/frontend-tests-legacy/）
+- e2e 抓出并修复 3 个真问题: ①阅读结果面板从未显示（.reading-result 靠 .show 类但代码只设 style.display=''，改 classList）②CSP unsafe-hashes 组被 chromium 报 script-src-attr 违规——5 个内联 onclick chips 重构为 data-chat-prompt+事件委托，CSP 净化为纯 script-src 'self' ③口语场景卡非 button 标签（测试侧修正）
+- 验证: e2e 27/27 全绿（本地 chromium headless）；后端 lint 0 error
+- 提交: 未提交（待用户确认）
