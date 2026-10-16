@@ -15,13 +15,22 @@
     "AppConfig": "readonly",
     "Storage": "readonly",
     "apiAdapter": "readonly",
-    "state": "writable"
+    "state": "writable",
+    "DOMAIN_VOCAB": "readonly"
   },
   "rules": {
     "no-undef": "warn",
-    "no-unused-vars": ["warn", { "args": "none" }],
+    "no-unused-vars": [
+      "warn",
+      {
+        "args": "none"
+      }
+    ],
     "no-console": "off",
-    "eqeqeq": ["warn", "smart"],
+    "eqeqeq": [
+      "warn",
+      "smart"
+    ],
     "no-dupe-keys": "error",
     "no-duplicate-case": "error",
     "no-unreachable": "error",
@@ -29,12 +38,24 @@
     "no-empty": "warn",
     "no-extra-semi": "warn",
     "no-unexpected-multiline": "error",
-    "curly": ["warn", "multi-line"],
+    "curly": [
+      "warn",
+      "multi-line"
+    ],
     "no-redeclare": "warn",
     "no-shadow": "warn",
-    "semi": ["warn", "always"],
+    "semi": [
+      "warn",
+      "always"
+    ],
     "no-trailing-spaces": "warn",
     "no-mixed-spaces-and-tabs": "warn",
-    "indent": ["warn", 2, { "SwitchCase": 1 }]
+    "indent": [
+      "warn",
+      2,
+      {
+        "SwitchCase": 1
+      }
+    ]
   }
 }

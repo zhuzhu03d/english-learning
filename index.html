@@ -61,6 +61,10 @@
                 </div>
                 <button type="submit" class="auth-btn">注 册</button>
             </form>
+            <div class="auth-guest">
+                <button type="button" class="auth-guest-btn" id="authGuestBtn">游客模式</button>
+                <div class="auth-guest-hint">无需注册，学习数据仅保存在本浏览器</div>
+            </div>
         </div>
     </div>
 
@@ -75,25 +79,45 @@
         </div>
         <div class="nav-links">
             <a href="#" class="nav-link active" data-page="home">首页</a>
-            <a href="#" class="nav-link" data-page="vocabulary">单词学习</a>
-            <a href="#" class="nav-link" data-page="grammar">语法练习</a>
-            <a href="#" class="nav-link" data-page="reading">阅读理解</a>
-            <a href="#" class="nav-link" data-page="listening">听力练习</a>
-            <a href="#" class="nav-link" data-page="writing">写作练习</a>
-            <a href="#" class="nav-link" data-page="cloze">完形填空</a>
-            <a href="#" class="nav-link" data-page="speaking">口语练习</a>
-            <a href="#" class="nav-link" data-page="games">单词游戏</a>
-            <a href="#" class="nav-link" data-page="challenge">每日挑战</a>
-            <a href="#" class="nav-link" data-page="test">水平测试</a>
-            <a href="#" class="nav-link" data-page="reference">语法手册</a>
-            <a href="#" class="nav-link" data-page="progress">学习进度</a>
-            <a href="#" class="nav-link" data-page="ai">AI 助手</a>
-            <a href="#" class="nav-link" data-page="translate">翻译分析</a>
-            <a href="#" class="nav-link" data-page="notebook">错题本</a>
-            <a href="#" class="nav-link" data-page="dashboard">数据统计</a>
-            <a href="#" class="nav-link" data-page="studyplan">学习计划</a>
-            <a href="#" class="nav-link" data-page="leaderboard">排行榜</a>
-            <a href="#" class="nav-link" data-page="friends">好友</a>
+            <div class="nav-group">
+                <button type="button" class="nav-group-toggle" aria-expanded="false">📚 学习内容</button>
+                <div class="nav-group-items">
+                    <a href="#" class="nav-link" data-page="vocabulary">单词学习</a>
+                    <a href="#" class="nav-link" data-page="grammar">语法练习</a>
+                    <a href="#" class="nav-link" data-page="reading">阅读理解</a>
+                    <a href="#" class="nav-link" data-page="listening">听力练习</a>
+                    <a href="#" class="nav-link" data-page="writing">写作练习</a>
+                    <a href="#" class="nav-link" data-page="cloze">完形填空</a>
+                    <a href="#" class="nav-link" data-page="speaking">口语练习</a>
+                    <a href="#" class="nav-link" data-page="reference">语法手册</a>
+                </div>
+            </div>
+            <div class="nav-group">
+                <button type="button" class="nav-group-toggle" aria-expanded="false">🎮 游戏与测评</button>
+                <div class="nav-group-items">
+                    <a href="#" class="nav-link" data-page="games">单词游戏</a>
+                    <a href="#" class="nav-link" data-page="challenge">每日挑战</a>
+                    <a href="#" class="nav-link" data-page="test">水平测试</a>
+                </div>
+            </div>
+            <div class="nav-group">
+                <button type="button" class="nav-group-toggle" aria-expanded="false">🤖 AI 工具</button>
+                <div class="nav-group-items">
+                    <a href="#" class="nav-link" data-page="ai">AI 助手</a>
+                    <a href="#" class="nav-link" data-page="translate">翻译分析</a>
+                </div>
+            </div>
+            <div class="nav-group">
+                <button type="button" class="nav-group-toggle" aria-expanded="false">👤 个人中心</button>
+                <div class="nav-group-items">
+                    <a href="#" class="nav-link" data-page="progress">学习进度</a>
+                    <a href="#" class="nav-link" data-page="notebook">错题本</a>
+                    <a href="#" class="nav-link" data-page="dashboard">数据统计</a>
+                    <a href="#" class="nav-link" data-page="studyplan">学习计划</a>
+                    <a href="#" class="nav-link" data-page="leaderboard">排行榜</a>
+                    <a href="#" class="nav-link" data-page="friends">好友</a>
+                </div>
+            </div>
             <a href="#" class="nav-link" data-page="admin" id="adminNavLink" style="display:none;">管理后台</a>
         </div>
         <div class="nav-stats">
@@ -221,6 +245,12 @@
             <h1>📚 单词学习</h1>
             <p>使用闪卡模式记忆单词，点击卡片翻转查看释义</p>
         </div>
+        <!-- 学习模式切换：分级词汇 / 领域词汇 -->
+        <div class="vocab-mode-toggle" role="tablist" aria-label="学习模式">
+            <button class="vocab-mode-btn active" id="modeBtnLevel" role="tab" aria-selected="true">分级词汇</button>
+            <button class="vocab-mode-btn" id="modeBtnDomain" role="tab" aria-selected="false">领域词汇</button>
+        </div>
+        <div id="vocabLevelMode">
         <div class="vocab-controls">
             <select id="vocabLevel" aria-label="选择单词级别">
                 <option value="beginner">初级 (A1-A2)</option>
@@ -265,6 +295,58 @@
             <h3>已掌握单词 <span id="learnedCount">0</span> 个</h3>
             <div class="learned-words-grid" id="learnedWordsGrid"></div>
         </div>
+        </div><!-- /vocabLevelMode -->
+
+        <!-- ==== 领域词汇模式（domain vocabulary） ==== -->
+        <div id="vocabDomainMode" style="display:none;">
+            <div class="domain-controls">
+                <select id="domainSelect" aria-label="选择领域"></select>
+                <div class="domain-subcats" id="domainSubcats"></div>
+            </div>
+            <div class="domain-scenario-links" id="domainScenarioLinks"></div>
+            <div class="domain-tabs" role="tablist" aria-label="领域学习方式">
+                <button class="domain-tab active" data-dtab="list" role="tab" aria-selected="true">📋 词表</button>
+                <button class="domain-tab" data-dtab="flash" role="tab" aria-selected="false">🃏 闪卡</button>
+                <button class="domain-tab" data-dtab="quiz" role="tab" aria-selected="false">🎯 测验</button>
+            </div>
+            <!-- 词表 -->
+            <div class="domain-panel active" id="dpanel-list">
+                <input type="search" class="domain-search" id="domainSearch" placeholder="搜索词表（英文 / 中文）…" aria-label="搜索领域词表">
+                <div class="domain-word-list" id="domainWordList"></div>
+            </div>
+            <!-- 闪卡 -->
+            <div class="domain-panel" id="dpanel-flash">
+                <div class="domain-flash-progress"><span id="domainFlashProgress">0 / 0</span>
+                    <button class="btn btn-secondary btn-sm" id="domainFlashStart">开始闪卡</button>
+                </div>
+                <div class="flashcard-container">
+                    <div class="flashcard" id="domainFlashcard" role="button" tabindex="0" aria-label="领域词汇闪卡，点击翻转查看释义">
+                        <div class="flashcard-front">
+                            <div class="word" id="domainFlashWord">选择领域开始</div>
+                            <div class="phonetic" id="domainFlashPhonetic"></div>
+                            <button class="btn-speak" id="domainFlashSpeak">🔊 发音</button>
+                        </div>
+                        <div class="flashcard-back">
+                            <div class="meaning" id="domainFlashMeaning"></div>
+                            <div class="example" id="domainFlashExample"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="vocab-actions" id="domainFlashActions" style="display:none;">
+                    <button class="btn btn-know" id="domainBtnKnow">认识了 ✓</button>
+                    <button class="btn btn-dontknow" id="domainBtnDontKnow">还不认识 ✗</button>
+                </div>
+            </div>
+            <!-- 测验 -->
+            <div class="domain-panel" id="dpanel-quiz">
+                <div class="domain-quiz-intro" id="domainQuizIntro">
+                    <p>从当前子类随机抽取 10 题（中英互译选择题），答对 +5 XP，答错自动进错题本</p>
+                    <button class="btn btn-primary" id="domainQuizStart">开始测验</button>
+                </div>
+                <div id="domainQuizArea"></div>
+            </div>
+        </div>
+        <!-- ==== /领域词汇模式 ==== -->
     </div>
 
     <!-- ==================== 语法练习页 ==================== -->
@@ -818,11 +900,11 @@
                         <h3>💡 对话提示</h3>
                         <p>用英语和 AI 对话，AI 会自动纠正你的语法错误。点击话题快速开始：</p>
                         <div class="topic-chips">
-                            <button class="topic-chip" onclick="document.getElementById('chatInput').value='I want to talk about my hobbies.'">兴趣爱好</button>
-                            <button class="topic-chip" onclick="document.getElementById('chatInput').value='Can you help me practice ordering food in English?'">餐厅点餐</button>
-                            <button class="topic-chip" onclick="document.getElementById('chatInput').value='I want to talk about my travel experience.'">旅行经历</button>
-                            <button class="topic-chip" onclick="document.getElementById('chatInput').value='Let us talk about the weather today.'">天气话题</button>
-                            <button class="topic-chip" onclick="document.getElementById('chatInput').value='I would like to practice job interview English.'">面试英语</button>
+                            <button class="topic-chip" data-chat-prompt="I want to talk about my hobbies.">兴趣爱好</button>
+                            <button class="topic-chip" data-chat-prompt="Can you help me practice ordering food in English?">餐厅点餐</button>
+                            <button class="topic-chip" data-chat-prompt="I want to talk about my travel experience.">旅行经历</button>
+                            <button class="topic-chip" data-chat-prompt="Let us talk about the weather today.">天气话题</button>
+                            <button class="topic-chip" data-chat-prompt="I would like to practice job interview English.">面试英语</button>
                         </div>
                     </div>
                 </div>
@@ -1059,6 +1141,14 @@
                     </div>
                 </div>
                 <div class="setting-row">
+                    <span>自定义头像</span>
+                    <div class="avatar-upload">
+                        <div class="avatar-upload-preview" id="avatarUploadPreview" title="当前头像">👤</div>
+                        <button type="button" class="btn btn-secondary btn-sm" id="avatarUploadBtn">📷 上传头像</button>
+                        <input type="file" id="avatarUploadInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none;">
+                    </div>
+                </div>
+                <div class="setting-row">
                     <span>昵称</span>
                     <input type="text" id="nicknameInput" maxlength="30" placeholder="设置昵称" class="auth-inline-input">
                 </div>
@@ -1284,6 +1374,12 @@
 
     <!-- Legacy application -->
     <script src="api.js"></script>
+    <script src="data/domains/domain-vocab.js"></script>
     <script src="app.js"></script>
+
+    <!-- ==== Speaking scenario module (V1, rollback: comment out this block) ==== -->
+    <script src="js/modules/speaking/speaking-scenario.js"></script>
+    <script src="js/speaking-scenario-ui.js"></script>
+    <!-- ==== end speaking scenario module ==== -->
 </body>
 </html>

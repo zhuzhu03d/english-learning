@@ -43,9 +43,12 @@ var apiAdapter = {
     }).then(function(res) {
       if (res.status === 401) {
         self.setToken(null);
-        if (typeof showToast === 'function') showToast('登录已过期，请重新登录', 'warning');
+        var guestMode = localStorage.getItem('englishLearnGuestMode') === '1';
+        if (typeof showToast === 'function') {
+          showToast(guestMode ? '游客模式下无法使用该功能，注册登录后解锁' : '登录已过期，请重新登录', 'warning');
+        }
         var overlay = document.getElementById('authOverlay');
-        if (overlay) overlay.style.display = 'flex';
+        if (overlay && !guestMode) overlay.style.display = 'flex';
         throw new Error('认证已过期');
       }
       if (!res.ok) {
@@ -208,6 +211,62 @@ var apiAdapter = {
   },
   getStatsSummary: function() {
     return this.request('GET', '/api/stats/summary');
+  },
+
+  /* ---- Writing（服务器优先，调用方负责游客/离线兜底） ---- */
+  getWritingTopics: function(level) {
+    var path = '/api/writing/topics?limit=50';
+    if (level) path += '&level=' + encodeURIComponent(level);
+    return this.request('GET', path).then(function(data) {
+      return { ok: true, data: data };
+    }).catch(function(err) {
+      return { ok: false, msg: err.message };
+    });
+  },
+  getWritingTopic: function(id) {
+    return this.request('GET', '/api/writing/topics/' + id).then(function(data) {
+      return { ok: true, data: data };
+    }).catch(function(err) {
+      return { ok: false, msg: err.message };
+    });
+  },
+  submitWriting: function(payload) {
+    return this.request('POST', '/api/writing/submit', payload).then(function(data) {
+      return { ok: true, data: data };
+    }).catch(function(err) {
+      return { ok: false, msg: err.message };
+    });
+  },
+  getWritingHistory: function(page, limit) {
+    var path = '/api/writing/history?page=' + (page || 1) + '&limit=' + (limit || 10);
+    return this.request('GET', path).then(function(data) {
+      return { ok: true, data: data };
+    }).catch(function(err) {
+      return { ok: false, msg: err.message };
+    });
+  },
+
+  /* ---- Grammar（服务器优先，调用方负责游客/离线兜底） ---- */
+  getGrammarTopics: function() {
+    return this.request('GET', '/api/grammar/topics').then(function(data) {
+      return { ok: true, data: data };
+    }).catch(function(err) {
+      return { ok: false, msg: err.message };
+    });
+  },
+  startGrammarQuiz: function(payload) {
+    return this.request('POST', '/api/grammar/quiz/start', payload).then(function(data) {
+      return { ok: true, data: data };
+    }).catch(function(err) {
+      return { ok: false, msg: err.message };
+    });
+  },
+  submitGrammarQuiz: function(sessionId, payload) {
+    return this.request('POST', '/api/grammar/quiz/' + sessionId + '/submit', payload).then(function(data) {
+      return { ok: true, data: data };
+    }).catch(function(err) {
+      return { ok: false, msg: err.message };
+    });
   },
 
   /* ---- Notebook ---- */

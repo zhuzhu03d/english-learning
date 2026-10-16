@@ -1139,7 +1139,6 @@ var vocabularyData = {
       "phonetic": "/prɪˈdɒm.ɪ.nənt/",
       "meaning": "主要的",
       "example": "English is the predominant language in international business."
-    }
     },
     {
       "word": "comprehend",
@@ -5891,6 +5890,16 @@ var authModule = {
   getCurrentUser: function() {
     return localStorage.getItem('englishLearnCurrentUser') || null;
   },
+  isGuestMode: function() {
+    return localStorage.getItem('englishLearnGuestMode') === '1';
+  },
+  enterGuestMode: function() {
+    this.setCurrentUser(null);
+    localStorage.setItem('englishLearnGuestMode', '1');
+  },
+  exitGuestMode: function() {
+    localStorage.removeItem('englishLearnGuestMode');
+  },
   setCurrentUser: function(username) {
     if (username) {
       localStorage.setItem('englishLearnCurrentUser', username);
@@ -5962,9 +5971,10 @@ var authModule = {
   },
   logout: function() {
     this.setCurrentUser(null);
+    this.exitGuestMode();
   },
   isLoggedIn: function() {
-    return this.getCurrentUser() !== null;
+    return this.getCurrentUser() !== null || this.isGuestMode();
   },
   changePassword: function(oldPwd, newPwd) {
     var user = this.getCurrentUser();
@@ -6039,6 +6049,7 @@ var DEFAULT_STATE = {
   categoryStats: { vocabulary: 0, grammar: 0, reading: 0, listening: 0, writing: 0, games: 0 },
   nickname: null,
   avatarEmoji: null,
+  avatarUrl: null,
   reminderEnabled: false,
   reminderTime: '09:00',
   anonymousLeaderboard: false,
@@ -6079,7 +6090,7 @@ function saveState() {
       showToast('旧练习记录已自动归档', 'info');
     }
     localStorage.setItem(getStateKey(), JSON.stringify(state));
-    if (typeof apiAdapter !== 'undefined' && apiAdapter.isOnline()) {
+    if (typeof apiAdapter !== 'undefined' && apiAdapter.isOnline() && !authModule.isGuestMode()) {
       apiAdapter.saveState(state);
     }
   } catch (e) {
@@ -6315,7 +6326,7 @@ function navigateTo(pageId) {
   if (target) target.classList.add('active');
   var navItems = document.querySelectorAll('[data-page]');
   navItems.forEach(function(item) {
-    if (item.getAttribute('data-page') === pageId) {
+    if (item.getAttribute('data-page') === pageId.replace('page-', '')) {
       item.classList.add('active');
     } else {
       item.classList.remove('active');
@@ -6572,12 +6583,416 @@ var vocabModule = {
   }
 };
 
+/* ===== 领域词汇（domain vocabulary）：词表 / 闪卡 / 测验 / 情景关联 ===== */
+var domainVocabModule = {
+  domainIdx: 0,
+  subIdx: 0,
+  tab: 'list',
+  cards: [],
+  cardIdx: 0,
+  flipped: false,
+  quiz: null,
+
+  domains: function() {
+    return (typeof DOMAIN_VOCAB !== 'undefined') ? DOMAIN_VOCAB : [];
+  },
+
+  bucketOf: function(lv) {
+    var l = (lv || 'B1').charAt(0).toUpperCase();
+    if (l === 'A') return 'beginner';
+    if (l === 'B') return 'intermediate';
+    return 'advanced';
+  },
+
+  wordKey: function(dom, sub, w) {
+    return 'dv-' + dom + '-' + sub + '-' + w.w;
+  },
+
+  currentWords: function() {
+    var d = this.domains()[this.domainIdx];
+    if (!d || !d.subs[this.subIdx]) return [];
+    return d.subs[this.subIdx].words;
+  },
+
+  init: function() {
+    var self = this;
+    // 模式切换
+    var btnLevel = document.getElementById('modeBtnLevel');
+    var btnDomain = document.getElementById('modeBtnDomain');
+    if (btnLevel && btnDomain) {
+      btnLevel.addEventListener('click', function() { self.switchMode('level'); });
+      btnDomain.addEventListener('click', function() { self.switchMode('domain'); });
+    }
+    // 领域下拉
+    var domSel = document.getElementById('domainSelect');
+    if (domSel) {
+      domSel.innerHTML = '';
+      this.domains().forEach(function(d, i) {
+        var opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = d.icon + ' ' + d.name;
+        domSel.appendChild(opt);
+      });
+      domSel.addEventListener('change', function() {
+        self.domainIdx = parseInt(this.value, 10) || 0;
+        self.subIdx = 0;
+        self.renderSubcats();
+        self.renderTab();
+      });
+    }
+    // 方式 tabs
+    document.querySelectorAll('.domain-tab').forEach(function(t) {
+      t.addEventListener('click', function() {
+        document.querySelectorAll('.domain-tab').forEach(function(x) { x.classList.remove('active'); x.setAttribute('aria-selected', 'false'); });
+        this.classList.add('active');
+        this.setAttribute('aria-selected', 'true');
+        self.tab = this.getAttribute('data-dtab');
+        self.renderTab();
+      });
+    });
+    // 搜索
+    var search = document.getElementById('domainSearch');
+    if (search) search.addEventListener('input', function() { self.renderList(); });
+    // 闪卡
+    var flashStart = document.getElementById('domainFlashStart');
+    if (flashStart) flashStart.addEventListener('click', function() { self.startFlash(); });
+    var card = document.getElementById('domainFlashcard');
+    if (card) {
+      card.addEventListener('click', function(e) {
+        if (e.target && e.target.id === 'domainFlashSpeak') return;
+        self.flipped = !self.flipped;
+        self.renderCard();
+      });
+    }
+    var speakBtn = document.getElementById('domainFlashSpeak');
+    if (speakBtn) {
+      speakBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        var w = self.cards[self.cardIdx];
+        if (w) speak(w.w);
+      });
+    }
+    var knowBtn = document.getElementById('domainBtnKnow');
+    if (knowBtn) knowBtn.addEventListener('click', function() { self.markKnown(); });
+    var dontBtn = document.getElementById('domainBtnDontKnow');
+    if (dontBtn) dontBtn.addEventListener('click', function() { self.markDontKnow(); });
+    // 测验
+    var quizStart = document.getElementById('domainQuizStart');
+    if (quizStart) quizStart.addEventListener('click', function() { self.startQuiz(); });
+    this.renderSubcats();
+  },
+
+  switchMode: function(mode) {
+    var btnLevel = document.getElementById('modeBtnLevel');
+    var btnDomain = document.getElementById('modeBtnDomain');
+    var levelBox = document.getElementById('vocabLevelMode');
+    var domainBox = document.getElementById('vocabDomainMode');
+    var isDomain = mode === 'domain';
+    if (btnLevel && btnDomain) {
+      btnLevel.classList.toggle('active', !isDomain);
+      btnDomain.classList.toggle('active', isDomain);
+      btnLevel.setAttribute('aria-selected', isDomain ? 'false' : 'true');
+      btnDomain.setAttribute('aria-selected', isDomain ? 'true' : 'false');
+    }
+    if (levelBox) levelBox.style.display = isDomain ? 'none' : '';
+    if (domainBox) domainBox.style.display = isDomain ? '' : 'none';
+    if (isDomain) this.renderTab();
+  },
+
+  renderSubcats: function() {
+    var self = this;
+    var box = document.getElementById('domainSubcats');
+    var d = this.domains()[this.domainIdx];
+    if (!box || !d) return;
+    box.innerHTML = '';
+    d.subs.forEach(function(sub, i) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'domain-chip' + (i === self.subIdx ? ' active' : '');
+      chip.textContent = sub.name + ' (' + sub.words.length + ')';
+      chip.addEventListener('click', function() {
+        self.subIdx = i;
+        self.renderSubcats();
+        self.renderTab();
+      });
+      box.appendChild(chip);
+    });
+    this.renderScenarioLinks();
+  },
+
+  renderScenarioLinks: function() {
+    var box = document.getElementById('domainScenarioLinks');
+    var d = this.domains()[this.domainIdx];
+    if (!box) return;
+    box.innerHTML = '';
+    if (!d || !d.scenarios || d.scenarios.length === 0) return;
+    var label = document.createElement('span');
+    label.className = 'domain-scenario-label';
+    label.textContent = '配套情景对话：';
+    box.appendChild(label);
+    d.scenarios.forEach(function(s) {
+      var a = document.createElement('button');
+      a.type = 'button';
+      a.className = 'domain-scenario-link';
+      a.textContent = '💬 ' + s.title + '（' + s.hint + '）';
+      a.addEventListener('click', function() {
+        navigateTo('page-speaking');
+        showToast('请在「情景对话」列表中选择：' + s.title, 'info');
+      });
+      box.appendChild(a);
+    });
+  },
+
+  renderTab: function() {
+    document.querySelectorAll('.domain-panel').forEach(function(p) { p.classList.remove('active'); });
+    var panel = document.getElementById('dpanel-' + this.tab);
+    if (panel) panel.classList.add('active');
+    if (this.tab === 'list') this.renderList();
+    if (this.tab === 'flash' && this.cards.length === 0) {
+      var w = document.getElementById('domainFlashWord');
+      var sub = this.domains()[this.domainIdx] && this.domains()[this.domainIdx].subs[this.subIdx];
+      if (w) w.textContent = sub ? '点击「开始闪卡」学习「' + sub.name + '」' : '选择领域开始';
+    }
+    if (this.tab === 'quiz') {
+      var intro = document.getElementById('domainQuizIntro');
+      var area = document.getElementById('domainQuizArea');
+      if (intro) intro.style.display = '';
+      if (area) area.innerHTML = '';
+      this.quiz = null;
+    }
+  },
+
+  renderList: function() {
+    var self = this;
+    var listEl = document.getElementById('domainWordList');
+    if (!listEl) return;
+    var q = (document.getElementById('domainSearch').value || '').trim().toLowerCase();
+    var d = this.domains()[this.domainIdx];
+    if (!d) return;
+    listEl.innerHTML = '';
+    this.currentWords().forEach(function(w) {
+      if (q && w.w.toLowerCase().indexOf(q) === -1 && w.z.indexOf(q) === -1) return;
+      var key = self.wordKey(d.id, d.subs[self.subIdx].id, w);
+      var learned = state && state.learnedWords && state.learnedWords.indexOf(key) !== -1;
+      var row = document.createElement('div');
+      row.className = 'domain-word-row' + (learned ? ' learned' : '');
+      row.innerHTML =
+        '<div class="dw-main"><span class="dw-word">' + escapeHtml(w.w) + '</span>' +
+        '<span class="dw-phonetic">' + escapeHtml(w.p) + '</span>' +
+        '<button type="button" class="btn-speak dw-speak" title="发音">🔊</button></div>' +
+        '<div class="dw-zh">' + escapeHtml(w.z) + (learned ? ' <span class="dw-learned-tag">已掌握</span>' : '') + '</div>' +
+        '<div class="dw-example">' + escapeHtml(w.e) + '</div>';
+      var speakB = row.querySelector('.dw-speak');
+      speakB.addEventListener('click', function() { speak(w.w); });
+      listEl.appendChild(row);
+    });
+    if (listEl.children.length === 0) {
+      listEl.innerHTML = '<p class="dw-empty">没有匹配的词条</p>';
+    }
+  },
+
+  startFlash: function() {
+    var sub = this.domains()[this.domainIdx] && this.domains()[this.domainIdx].subs[this.subIdx];
+    if (!sub) return;
+    this.cards = sub.words.slice();
+    for (var i = this.cards.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = this.cards[i]; this.cards[i] = this.cards[j]; this.cards[j] = t;
+    }
+    this.cardIdx = 0;
+    this.flipped = false;
+    this.renderCard();
+  },
+
+  renderCard: function() {
+    var w = this.cards[this.cardIdx];
+    var wordEl = document.getElementById('domainFlashWord');
+    var phEl = document.getElementById('domainFlashPhonetic');
+    var meanEl = document.getElementById('domainFlashMeaning');
+    var exEl = document.getElementById('domainFlashExample');
+    var card = document.getElementById('domainFlashcard');
+    var actions = document.getElementById('domainFlashActions');
+    var prog = document.getElementById('domainFlashProgress');
+    if (!wordEl) return;
+    if (!w) {
+      wordEl.textContent = '本子类闪卡完成 🎉';
+      phEl.textContent = '';
+      meanEl.textContent = '';
+      exEl.textContent = '';
+      if (card) card.classList.remove('flipped');
+      if (actions) actions.style.display = 'none';
+      if (prog) prog.textContent = this.cards.length + ' / ' + this.cards.length;
+      return;
+    }
+    if (card) card.classList.toggle('flipped', this.flipped);
+    wordEl.textContent = w.w;
+    phEl.textContent = w.p;
+    meanEl.textContent = w.z;
+    exEl.textContent = w.e;
+    if (actions) actions.style.display = '';
+    if (prog) prog.textContent = (this.cardIdx + 1) + ' / ' + this.cards.length;
+  },
+
+  _accountWord: function(correct) {
+    var d = this.domains()[this.domainIdx];
+    var sub = d && d.subs[this.subIdx];
+    var w = this.cards[this.cardIdx];
+    if (!d || !sub || !w) return;
+    var key = this.wordKey(d.id, sub.id, w);
+    var bucket = this.bucketOf(w.lv);
+    if (correct && state.learnedWords.indexOf(key) === -1) {
+      state.learnedWords.push(key);
+      if (!state.vocabStats) state.vocabStats = { beginner: 0, intermediate: 0, advanced: 0 };
+      state.vocabStats[bucket] = (state.vocabStats[bucket] || 0) + 1;
+      state.categoryStats.vocabulary = (state.categoryStats.vocabulary || 0) + 1;
+    }
+    state.questionRecords.push({ type: 'vocabulary', word: w.w, level: bucket, correct: correct, timestamp: Date.now() });
+  },
+
+  markKnown: function() {
+    this._accountWord(true);
+    addXP(10);
+    recordStudyDay();
+    saveState();
+    checkAchievements();
+    this.cardIdx++;
+    this.flipped = false;
+    this.renderCard();
+  },
+
+  markDontKnow: function() {
+    this._accountWord(false);
+    recordStudyDay();
+    saveState();
+    this.cardIdx++;
+    this.flipped = false;
+    this.renderCard();
+  },
+
+  startQuiz: function() {
+    var d = this.domains()[this.domainIdx];
+    var sub = d && d.subs[this.subIdx];
+    if (!sub || sub.words.length < 4) {
+      showToast('当前子类词条不足，无法生成测验', 'warning');
+      return;
+    }
+    var pool = sub.words.slice();
+    // 备选项不足时用全领域词补
+    if (d) {
+      d.subs.forEach(function(s) {
+        if (s.id !== sub.id) pool = pool.concat(s.words);
+      });
+    }
+    var picked = sub.words.slice();
+    for (var i = picked.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = picked[i]; picked[i] = picked[j]; picked[j] = t;
+    }
+    picked = picked.slice(0, 10);
+    this.quiz = { idx: 0, correct: 0, questions: picked.map(function(w) {
+      var enToZh = Math.random() < 0.5;
+      var opts = [w];
+      var guard = 0;
+      while (opts.length < 4 && guard < 200) {
+        guard++;
+        var cand = pool[Math.floor(Math.random() * pool.length)];
+        if (cand && opts.indexOf(cand) === -1) opts.push(cand);
+      }
+      for (var k = opts.length - 1; k > 0; k--) {
+        var m = Math.floor(Math.random() * (k + 1));
+        var tt = opts[k]; opts[k] = opts[m]; opts[m] = tt;
+      }
+      return { target: w, options: opts, enToZh: enToZh };
+    }) };
+    var intro = document.getElementById('domainQuizIntro');
+    if (intro) intro.style.display = 'none';
+    this.renderQuiz();
+  },
+
+  renderQuiz: function() {
+    var self = this;
+    var area = document.getElementById('domainQuizArea');
+    if (!area || !this.quiz) return;
+    area.innerHTML = '';
+    if (this.quiz.idx >= this.quiz.questions.length) {
+      var total = this.quiz.questions.length;
+      var score = this.quiz.correct;
+      var head = document.createElement('div');
+      head.className = 'domain-quiz-result';
+      head.innerHTML = '<h3>测验完成：' + score + ' / ' + total + '（' + Math.round(score / total * 100) + '%）</h3>' +
+        '<p>共获得 ' + (score * 5) + ' XP</p>';
+      area.appendChild(head);
+      return;
+    }
+    var q = this.quiz.questions[this.quiz.idx];
+    var prog = document.createElement('div');
+    prog.className = 'domain-quiz-progress';
+    prog.textContent = '第 ' + (this.quiz.idx + 1) + ' / ' + this.quiz.questions.length + ' 题';
+    var stem = document.createElement('div');
+    stem.className = 'domain-quiz-stem';
+    stem.textContent = q.enToZh ? ('「' + q.target.w + '」的中文意思是？') : ('「' + q.target.z + '」对应的英文是？');
+    area.appendChild(prog);
+    area.appendChild(stem);
+    q.options.forEach(function(opt) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'domain-quiz-opt';
+      btn.textContent = q.enToZh ? opt.z : (opt.w + '  ' + opt.p);
+      btn.addEventListener('click', function() {
+        var correct = opt === q.target;
+        if (correct) {
+          self.quiz.correct++;
+          addXP(5);
+        }
+        state.questionRecords.push({ type: 'vocabulary', word: q.target.w, level: self.bucketOf(q.target.lv), correct: correct, timestamp: Date.now() });
+        recordStudyDay();
+        saveState();
+        checkAchievements();
+        Array.prototype.forEach.call(area.querySelectorAll('.domain-quiz-opt'), function(b) { b.disabled = true; });
+        this.classList.add(correct ? 'correct' : 'wrong');
+        if (!correct) {
+          var reveal = document.createElement('div');
+          reveal.className = 'domain-quiz-reveal';
+          reveal.textContent = '正确答案：' + (q.enToZh ? q.target.z : q.target.w + ' ' + q.target.p);
+          area.appendChild(reveal);
+        }
+        var next = document.createElement('button');
+        next.type = 'button';
+        next.className = 'btn btn-primary domain-quiz-next';
+        next.textContent = self.quiz.idx === self.quiz.questions.length - 1 ? '查看结果' : '下一题';
+        next.addEventListener('click', function() {
+          self.quiz.idx++;
+          self.renderQuiz();
+        });
+        area.appendChild(next);
+      });
+      area.appendChild(btn);
+    });
+  }
+};
+
 var grammarModule = {
   currentTopic: null,
   questions: [],
   currentIndex: 0,
   score: 0,
   answered: false,
+  _serverSession: null,       // 服务器测验会话 { id, startedAt, answers }
+  _serverTopicsLoaded: false, // 服务器主题是否已尝试并入下拉框
+  _serverTopicInfo: {},       // serverTopicId -> { title, level, exercise_count }
+  _serverFallbackToastShown: false,
+
+  /* 服务器优先开关：仅登录（有 token）且非游客模式时启用；游客模式保持纯本地 */
+  _serverAvailable: function() {
+    return typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn() &&
+      typeof authModule !== 'undefined' && !authModule.isGuestMode();
+  },
+
+  _toastServerFallbackOnce: function(msg) {
+    if (this._serverFallbackToastShown) return;
+    this._serverFallbackToastShown = true;
+    showToast(msg, 'warning');
+  },
 
   init: function() {
     var self = this;
@@ -6597,6 +7012,36 @@ var grammarModule = {
     if (nextBtn) nextBtn.addEventListener('click', function() { self.next(); });
     var retryBtn = document.getElementById('retryGrammar');
     if (retryBtn) retryBtn.addEventListener('click', function() { self.retry(); });
+    this.augmentServerTopics();
+  },
+
+  /* 登录用户：把服务器语法主题追加到下拉框（value 形如 server:<id>）。
+     失败静默，本地主题不受影响；未登录/游客不调用。 */
+  augmentServerTopics: function() {
+    if (this._serverTopicsLoaded || !this._serverAvailable()) return;
+    this._serverTopicsLoaded = true;
+    var self = this;
+    var topicEl = document.getElementById('grammarTopic');
+    if (!topicEl) return;
+    apiAdapter.getGrammarTopics().then(function(res) {
+      var data = res.ok ? res.data : null;
+      if (!data || !data.success || !data.topics) return;
+      var topics = data.topics.filter(function(t) {
+        return t && t.id && (t.exercise_count || 0) >= 3; // quiz/start 至少需要 3 题
+      });
+      if (!topics.length) return;
+      var sep = document.createElement('option');
+      sep.disabled = true;
+      sep.textContent = '── 服务器题库 ──';
+      topicEl.appendChild(sep);
+      topics.forEach(function(t) {
+        self._serverTopicInfo[t.id] = t;
+        var opt = document.createElement('option');
+        opt.value = 'server:' + t.id;
+        opt.textContent = t.title + '（' + (t.level || '') + '）';
+        topicEl.appendChild(opt);
+      });
+    }).catch(function() { /* 网络失败静默：仅保留本地主题 */ });
   },
 
   start: function() {
@@ -6606,8 +7051,98 @@ var grammarModule = {
       showToast('Please select a grammar topic', 'warning');
       return;
     }
+    this.augmentServerTopics(); // 登录较晚时懒加载服务器主题（幂等）
+    if (topic.indexOf('server:') === 0) {
+      this.startServerQuiz(parseInt(topic.substring(7), 10));
+      return;
+    }
+    this._clearServerReview();
     this.currentTopic = topic;
     this.questions = shuffleArray(grammarData[topic].questions);
+    this.currentIndex = 0;
+    this.score = 0;
+    this.answered = false;
+    var result = document.getElementById('grammarResult');
+    if (result) result.style.display = 'none';
+    var question = document.getElementById('grammarQuestion');
+    if (question) question.style.display = '';
+    this.renderQuestion();
+    this.updateProgress();
+  },
+
+  /* 服务器优先出题：POST /api/grammar/quiz/start。
+     正确答案不下发，答题只记录选择，交卷时由 /quiz/:id/submit 统一判分。
+     失败（离线/题量不足/无选择题）回退本地题库。 */
+  startServerQuiz: function(serverTopicId) {
+    var self = this;
+    var info = this._serverTopicInfo[serverTopicId];
+    var count = Math.max(3, Math.min(info && info.exercise_count ? info.exercise_count : 3, 10));
+    var result = document.getElementById('grammarResult');
+    if (result) result.style.display = 'none';
+    this._clearServerReview();
+    var question = document.getElementById('grammarQuestion');
+    if (question) question.style.display = '';
+    var textEl = document.getElementById('grammarQuestionText');
+    if (textEl) textEl.textContent = '正在从服务器加载题目...';
+    var optionsEl = document.getElementById('grammarOptions');
+    if (optionsEl) optionsEl.innerHTML = '';
+    var feedback = document.getElementById('grammarFeedback');
+    if (feedback) { feedback.style.display = 'none'; feedback.textContent = ''; }
+    var nextBtn = document.getElementById('nextGrammar');
+    if (nextBtn) nextBtn.style.display = 'none';
+
+    apiAdapter.startGrammarQuiz({ topicId: serverTopicId, questionCount: count }).then(function(res) {
+      var data = res.ok ? res.data : null;
+      var mapped = data ? self.mapServerQuestions(data.questions || []) : [];
+      if (!data || !data.sessionId || mapped.length === 0) {
+        self.fallbackToLocal('服务器题目加载失败，已切换到本地题库');
+        return;
+      }
+      self._serverSession = { id: data.sessionId, startedAt: Date.now(), answers: [] };
+      self.currentTopic = 'server:' + serverTopicId + (info && info.title ? ' ' + info.title : '');
+      self.questions = mapped;
+      self.currentIndex = 0;
+      self.score = 0;
+      self.answered = false;
+      if (result) result.style.display = 'none';
+      self.renderQuestion();
+      self.updateProgress();
+    }).catch(function() {
+      self.fallbackToLocal('服务器题目加载失败，已切换到本地题库');
+    });
+  },
+
+  /* 服务器题目 → 现有渲染结构；只保留前端支持的四选一题型 */
+  mapServerQuestions: function(list) {
+    var mapped = [];
+    list.forEach(function(q) {
+      if (!q || !q.id || q.questionType !== 'multiple_choice') return;
+      var opts = q.options;
+      if (typeof opts === 'string') {
+        try { opts = JSON.parse(opts); } catch (e) { return; }
+      }
+      if (!Array.isArray(opts) || opts.length < 2) return;
+      mapped.push({
+        question: q.questionText || '',
+        options: opts,
+        answer: -1, // 服务器不下发正确答案，交卷后统一判分
+        serverId: q.id,
+        serverType: q.questionType,
+        selected: -1
+      });
+    });
+    return mapped;
+  },
+
+  /* 回退本地题库：随机选一个本地主题继续练习 */
+  fallbackToLocal: function(msg) {
+    this._serverSession = null;
+    this._toastServerFallbackOnce(msg);
+    this._clearServerReview();
+    var keys = Object.keys(grammarData);
+    var key = keys[Math.floor(Math.random() * keys.length)];
+    this.currentTopic = key;
+    this.questions = shuffleArray(grammarData[key].questions);
     this.currentIndex = 0;
     this.score = 0;
     this.answered = false;
@@ -6653,6 +7188,10 @@ var grammarModule = {
     if (this.answered) return;
     this.answered = true;
     var q = this.questions[this.currentIndex];
+    if (this._serverSession) {
+      this.checkServerAnswer(q, idx);
+      return;
+    }
     var correct = idx === q.answer;
     if (correct) {
       this.score++;
@@ -6686,6 +7225,30 @@ var grammarModule = {
     if (nextBtn) nextBtn.style.display = '';
   },
 
+  /* 服务器题目：判分延后到交卷，此处仅锁定选项并提示已记录 */
+  checkServerAnswer: function(q, idx) {
+    q.selected = idx;
+    this._serverSession.answers.push({
+      questionId: q.serverId,
+      selectedAnswer: q.options[idx],
+      questionType: q.serverType,
+      timeSpent: 0
+    });
+    var optionsEl = document.getElementById('grammarOptions');
+    if (optionsEl) {
+      var btns = optionsEl.querySelectorAll('.option-btn');
+      btns.forEach(function(btn) { btn.disabled = true; });
+    }
+    var feedback = document.getElementById('grammarFeedback');
+    if (feedback) {
+      feedback.style.display = '';
+      feedback.className = 'feedback';
+      feedback.textContent = '答案已记录，完成全部题目后统一提交评分。';
+    }
+    var nextBtn = document.getElementById('nextGrammar');
+    if (nextBtn) nextBtn.style.display = '';
+  },
+
   next: function() {
     this.currentIndex++;
     this.renderQuestion();
@@ -6700,6 +7263,10 @@ var grammarModule = {
   },
 
   showResults: function() {
+    if (this._serverSession) {
+      this.showServerResults();
+      return;
+    }
     var question = document.getElementById('grammarQuestion');
     if (question) question.style.display = 'none';
     var result = document.getElementById('grammarResult');
@@ -6712,6 +7279,88 @@ var grammarModule = {
     var textEl = document.getElementById('grammarResultText');
     if (textEl) textEl.textContent = 'Score: ' + this.score + ' / ' + this.questions.length;
     showToast('Grammar exercise complete! Score: ' + this.score + '/' + this.questions.length, 'success');
+  },
+
+  /* 服务器判分：POST /api/grammar/quiz/:sessionId/submit，成绩映射回现有结果区。
+     成功才计入本地记录与 XP（与本地模式一致每题 15 XP）；失败不计分并可重试。 */
+  showServerResults: function() {
+    var self = this;
+    var session = this._serverSession;
+    this._serverSession = null;
+    var question = document.getElementById('grammarQuestion');
+    if (question) question.style.display = 'none';
+    var result = document.getElementById('grammarResult');
+    if (result) result.style.display = '';
+    var titleEl = document.getElementById('grammarResultTitle');
+    if (titleEl) titleEl.textContent = '正在评分...';
+    var textEl = document.getElementById('grammarResultText');
+    if (textEl) textEl.textContent = '正在提交答案，请稍候...';
+    var timeSpent = Math.round((Date.now() - session.startedAt) / 1000);
+    apiAdapter.submitGrammarQuiz(session.id, { answers: session.answers, timeSpent: timeSpent }).then(function(res) {
+      var data = res.ok ? res.data : null;
+      if (!data || typeof data.correctCount !== 'number') {
+        self.showServerSubmitFailed();
+        return;
+      }
+      var total = self.questions.length;
+      self.score = data.correctCount;
+      var resultMap = {};
+      (data.results || []).forEach(function(r) { if (r) resultMap[r.questionId] = r; });
+      self.questions.forEach(function(q) {
+        var r = resultMap[q.serverId];
+        state.questionRecords.push({ type: 'grammar', topic: self.currentTopic, correct: !!(r && r.isCorrect), timestamp: Date.now() });
+      });
+      state.categoryStats.grammar = (state.categoryStats.grammar || 0) + total;
+      if (!state.grammarStats) state.grammarStats = {};
+      state.grammarStats[self.currentTopic] = (state.grammarStats[self.currentTopic] || 0) + total;
+      addXP(15 * self.score);
+      recordStudyDay();
+      saveState();
+      checkAchievements();
+      if (titleEl) {
+        var pct = Math.round(self.score / total * 100);
+        titleEl.textContent = pct >= 80 ? 'Excellent!' : pct >= 60 ? 'Good Job!' : 'Keep Practicing!';
+      }
+      if (textEl) textEl.textContent = 'Score: ' + self.score + ' / ' + total;
+      self.renderServerReview(resultMap);
+      showToast('Grammar exercise complete! Score: ' + self.score + '/' + total, 'success');
+    }).catch(function() {
+      self.showServerSubmitFailed();
+    });
+  },
+
+  showServerSubmitFailed: function() {
+    var titleEl = document.getElementById('grammarResultTitle');
+    if (titleEl) titleEl.textContent = '提交失败';
+    var textEl = document.getElementById('grammarResultText');
+    if (textEl) textEl.textContent = '答案提交服务器失败，本次成绩未记录，请点击"再来一次"重试。';
+    this._toastServerFallbackOnce('成绩提交失败，请检查网络后重试');
+  },
+
+  /* 交卷后逐题回顾（服务器仅回正确答案，无解析） */
+  renderServerReview: function(resultMap) {
+    var result = document.getElementById('grammarResult');
+    if (!result) return;
+    this._clearServerReview();
+    var box = document.createElement('div');
+    box.id = 'grammarServerReview';
+    box.style.marginTop = '12px';
+    this.questions.forEach(function(q, i) {
+      var r = resultMap[q.serverId];
+      var row = document.createElement('div');
+      row.className = 'feedback ' + (r && r.isCorrect ? 'correct' : 'wrong');
+      row.style.textAlign = 'left';
+      row.innerHTML = (i + 1) + '. ' + escapeHtml(q.question) + '<br>你的答案: ' +
+        escapeHtml(q.selected >= 0 ? String(q.options[q.selected]) : '-') +
+        '｜正确答案: ' + escapeHtml(r && r.correctAnswer != null ? String(r.correctAnswer) : '-');
+      box.appendChild(row);
+    });
+    result.appendChild(box);
+  },
+
+  _clearServerReview: function() {
+    var old = document.getElementById('grammarServerReview');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
   },
 
   retry: function() {
@@ -6744,7 +7393,7 @@ var readingModule = {
     var content = document.getElementById('readingContent');
     if (content) content.style.display = '';
     var result = document.getElementById('readingResult');
-    if (result) result.style.display = 'none';
+    if (result) result.classList.remove('show');
     var passageEl = document.getElementById('readingPassage');
     if (passageEl) passageEl.textContent = this.currentPassage.passage;
     var questionsEl = document.getElementById('readingQuestions');
@@ -6799,7 +7448,7 @@ var readingModule = {
     checkAchievements();
     var result = document.getElementById('readingResult');
     if (result) {
-      result.style.display = '';
+      result.classList.add('show');
       var pct = Math.round(score / total * 100);
       result.innerHTML = '<h3>' + (pct >= 80 ? 'Excellent!' : pct >= 60 ? 'Good Job!' : 'Keep Practicing!') + '</h3><p>Score: ' + score + ' / ' + total + ' (' + pct + '%)</p>';
     }
@@ -6960,6 +7609,24 @@ var listeningModule = {
 
 var writingModule = {
   currentPrompt: null,
+  _serverTopics: null,      // 服务器写作题缓存（一次拉全量，按级别在前端过滤）
+  _serverTopicDetails: {},  // topicId -> 已拉取的题目详情
+  _serverFallbackToastShown: false,
+  _historyLoaded: false,
+  _historyLoading: false,
+  _promptLoadedAt: 0,
+
+  /* 服务器优先开关：仅登录（有 token）且非游客模式时启用；游客模式保持纯本地 */
+  _serverAvailable: function() {
+    return typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn() &&
+      typeof authModule !== 'undefined' && !authModule.isGuestMode();
+  },
+
+  _toastServerFallbackOnce: function(msg) {
+    if (this._serverFallbackToastShown) return;
+    this._serverFallbackToastShown = true;
+    showToast(msg, 'warning');
+  },
 
   init: function() {
     var self = this;
@@ -6971,11 +7638,34 @@ var writingModule = {
     if (inputEl) inputEl.addEventListener('input', function() { self.updateWordCount(); });
     var submitBtn = document.getElementById('submitWriting');
     if (submitBtn) submitBtn.addEventListener('click', function() { self.submit(); });
+    if (this._serverAvailable()) this.renderServerHistory(false);
   },
 
   start: function() {
     var levelEl = document.getElementById('writingLevel');
     var level = levelEl ? levelEl.value : 'easy';
+    this.renderServerHistory(false);
+    if (this._serverAvailable()) {
+      this.startWithServerTopic(level, false);
+      return;
+    }
+    this.startLocal(level);
+  },
+
+  randomPrompt: function() {
+    var levelEl = document.getElementById('writingLevel');
+    var level = levelEl ? levelEl.value : 'easy';
+    this.renderServerHistory(false);
+    if (this._serverAvailable()) {
+      this.startWithServerTopic(level, true);
+      return;
+    }
+    this.currentPrompt = writingPrompts[Math.floor(Math.random() * writingPrompts.length)];
+    this.renderPrompt();
+  },
+
+  /* 本地题库选题（原有逻辑原样保留，作为兜底路径） */
+  startLocal: function(level) {
     var filtered = writingPrompts.filter(function(p) {
       if (level === 'easy') return p.minWords <= 60;
       if (level === 'medium') return p.minWords > 60 && p.minWords <= 80;
@@ -6986,9 +7676,97 @@ var writingModule = {
     this.renderPrompt();
   },
 
-  randomPrompt: function() {
-    this.currentPrompt = writingPrompts[Math.floor(Math.random() * writingPrompts.length)];
+  /* 服务器优先出题：GET /api/writing/topics 按级别取题（服务器直接支持
+     beginner/intermediate/advanced 别名）→ GET /topics/:id 取完整提示语。
+     任何一步失败回退本地题库。 */
+  startWithServerTopic: function(level, randomPick) {
+    var self = this;
+    this.renderServerLoading();
+    var proceed = function(topics) {
+      var pool = self.filterServerTopics(topics, level);
+      if (!pool.length) {
+        self.startServerFallback(randomPick, '服务器暂无该级别写作题目，已使用本地题库');
+        return;
+      }
+      var topic = randomPick ? pool[Math.floor(Math.random() * pool.length)] : pool[0];
+      var cached = self._serverTopicDetails[topic.id];
+      if (cached) {
+        self.useServerTopic(cached);
+        return;
+      }
+      apiAdapter.getWritingTopic(topic.id).then(function(res) {
+        var detail = res.ok ? res.data : null;
+        if (!detail || !detail.prompt_text) {
+          self.startServerFallback(randomPick, '服务器写作题目加载失败，已使用本地题库');
+          return;
+        }
+        self._serverTopicDetails[topic.id] = detail;
+        self.useServerTopic(detail);
+      }).catch(function() {
+        self.startServerFallback(randomPick, '服务器写作题目加载失败，已使用本地题库');
+      });
+    };
+    if (this._serverTopics) {
+      proceed(this._serverTopics);
+      return;
+    }
+    apiAdapter.getWritingTopics().then(function(res) {
+      if (res.ok && res.data && res.data.topics) {
+        self._serverTopics = res.data.topics;
+      }
+      proceed(self._serverTopics);
+    }).catch(function() {
+      proceed(null); // 拉取失败：交由兜底路径回退本地
+    });
+  },
+
+  /* 级别过滤：下拉框 beginner/intermediate/advanced 对应服务器 CEFR 分组 */
+  filterServerTopics: function(topics, level) {
+    var list = topics || [];
+    var groups = { beginner: ['A1', 'A2'], intermediate: ['B1', 'B2'], advanced: ['C1', 'C2'] };
+    if (level && groups[level]) {
+      return list.filter(function(t) { return t && t.id && groups[level].indexOf(t.level) !== -1; });
+    }
+    return list.filter(function(t) { return t && t.id; });
+  },
+
+  /* 服务器题目 → 现有渲染契约（prompt/tips/minWords），附加 serverTopicId 供提交用 */
+  useServerTopic: function(t) {
+    var tips = Array.isArray(t.tips) ? t.tips.join(' ') : (typeof t.tips === 'string' ? t.tips : '');
+    this.currentPrompt = {
+      prompt: (t.title ? t.title + ' — ' : '') + (t.prompt_text || ''),
+      tips: tips || 'Read the prompt carefully and express your ideas clearly.',
+      minWords: t.word_limit_min || 50,
+      serverTopicId: t.id,
+      serverTitle: t.title || ''
+    };
     this.renderPrompt();
+  },
+
+  renderServerLoading: function() {
+    var exercise = document.getElementById('writingExercise');
+    if (exercise) exercise.style.display = '';
+    var result = document.getElementById('writingResult');
+    if (result) result.style.display = 'none';
+    var promptText = document.getElementById('writingPromptText');
+    if (promptText) promptText.textContent = '正在从服务器加载写作题目...';
+    var tips = document.getElementById('writingTips');
+    if (tips) tips.textContent = '';
+    var input = document.getElementById('writingInput');
+    if (input) { input.value = ''; input.disabled = true; }
+    this.updateWordCount();
+  },
+
+  /* 出题失败回退：start 取首个本地题，randomPrompt 取随机本地题（与本地语义一致） */
+  startServerFallback: function(randomPick, msg) {
+    this._toastServerFallbackOnce(msg);
+    if (randomPick) {
+      this.currentPrompt = writingPrompts[Math.floor(Math.random() * writingPrompts.length)];
+      this.renderPrompt();
+      return;
+    }
+    var levelEl = document.getElementById('writingLevel');
+    this.startLocal(levelEl ? levelEl.value : 'easy');
   },
 
   renderPrompt: function() {
@@ -7003,6 +7781,7 @@ var writingModule = {
     if (tips) tips.textContent = 'Tips: ' + this.currentPrompt.tips;
     var input = document.getElementById('writingInput');
     if (input) { input.value = ''; input.disabled = false; }
+    this._promptLoadedAt = Date.now();
     this.updateWordCount();
   },
 
@@ -7029,11 +7808,131 @@ var writingModule = {
     recordStudyDay();
     saveState();
     checkAchievements();
+    if (this.canSubmitToServer(text)) {
+      this.submitToServer(text, words);
+    } else if (state.glmApiKey) {
+      this.gradeWithAI(text, words);
+    } else {
+      this.showLocalResult(text, words);
+    }
+  },
+
+  /* 服务器优先提交条件：登录非游客 + 当前题目来自服务器题库 + 内容在服务器校验范围内 */
+  canSubmitToServer: function(text) {
+    return this._serverAvailable() &&
+      !!(this.currentPrompt && this.currentPrompt.serverTopicId) &&
+      text.length >= 20 && text.length <= 10000;
+  },
+
+  /* 登录用户提交：POST /api/writing/submit（服务端重算指标/评估/XP）。
+     失败回退原链路（GLM 评分或本地评分），本地 XP/统计已在 submit 中照常累计。 */
+  submitToServer: function(text, words) {
+    var self = this;
+    var prompt = this.currentPrompt;
+    var timeSpent = this._promptLoadedAt ? Math.max(0, Math.round((Date.now() - this._promptLoadedAt) / 1000)) : 0;
+    var result = document.getElementById('writingResult');
+    if (result) result.style.display = '';
+    var scoreEl = document.getElementById('writingScore');
+    if (scoreEl) scoreEl.textContent = '评分中...';
+    var feedbackEl = document.getElementById('writingFeedbackText');
+    if (feedbackEl) feedbackEl.textContent = '正在提交到服务器并评分...';
+    apiAdapter.submitWriting({
+      topicId: prompt.serverTopicId,
+      title: prompt.serverTitle || '',
+      content: text,
+      timeSpent: timeSpent,
+      autoEvaluate: true
+    }).then(function(res) {
+      var data = res.ok ? res.data : null;
+      if (!data) {
+        self.fallbackAfterServerFail(text, words, res ? res.msg : '');
+        return;
+      }
+      self.showServerResult(data, words);
+    }).catch(function() {
+      self.fallbackAfterServerFail(text, words, '');
+    });
+  },
+
+  fallbackAfterServerFail: function(text, words, msg) {
+    this._toastServerFallbackOnce('服务器评分失败' + (msg ? '（' + msg + '）' : '') + '，已改用本地评分');
     if (state.glmApiKey) {
       this.gradeWithAI(text, words);
     } else {
       this.showLocalResult(text, words);
     }
+  },
+
+  /* 服务器评分结果 → 现有结果区；分数按本地记录形态写入 questionRecords */
+  showServerResult: function(data, words) {
+    var score = typeof data.score === 'number' ? data.score : (parseInt(data.score, 10) || 0);
+    state.questionRecords.push({ type: 'writing', correct: score >= 60, score: score, wordCount: words.length, timestamp: Date.now() });
+    saveState();
+    var result = document.getElementById('writingResult');
+    if (result) result.style.display = '';
+    var scoreEl = document.getElementById('writingScore');
+    if (scoreEl) scoreEl.textContent = data.score != null ? score + '/100' : '已提交，评分稍后完成';
+    var feedbackEl = document.getElementById('writingFeedbackText');
+    if (feedbackEl) {
+      var html = '<p>Word count: ' + words.length + '</p>';
+      var ev = data.evaluation;
+      if (ev) {
+        if (ev.feedbackSummary) html += '<p>' + escapeHtml(String(ev.feedbackSummary)) + '</p>';
+        if (ev.dimensions) {
+          html += '<p>语法 ' + (ev.dimensions.grammar != null ? ev.dimensions.grammar : '-') +
+            ' · 词汇 ' + (ev.dimensions.vocabulary != null ? ev.dimensions.vocabulary : '-') +
+            ' · 内容 ' + (ev.dimensions.content != null ? ev.dimensions.content : '-') +
+            ' · 结构 ' + (ev.dimensions.structure != null ? ev.dimensions.structure : '-') + '</p>';
+        }
+        var df = ev.detailedFeedback;
+        if (df) {
+          (df.strengths || []).forEach(function(s) { html += '<p>√ ' + escapeHtml(String(s)) + '</p>'; });
+          (df.suggestions || []).forEach(function(s) { html += '<p>→ ' + escapeHtml(String(s)) + '</p>'; });
+        }
+        if (ev.estimatedCEFR) html += '<p>预估等级: ' + escapeHtml(String(ev.estimatedCEFR)) + '</p>';
+      } else if (data.message) {
+        html += '<p>' + escapeHtml(String(data.message)) + '</p>';
+      }
+      feedbackEl.innerHTML = html;
+    }
+    showToast('Writing exercise submitted!', 'success');
+    this.renderServerHistory(true);
+  },
+
+  /* 写作历史：登录用户展示服务端 /history 记录（最多 10 条，失败静默不展示） */
+  renderServerHistory: function(force) {
+    var self = this;
+    if (!this._serverAvailable()) return;
+    if (this._historyLoading || (this._historyLoaded && !force)) return;
+    this._historyLoading = true;
+    apiAdapter.getWritingHistory(1, 10).then(function(res) {
+      self._historyLoading = false;
+      var data = res.ok ? res.data : null;
+      if (!data || !data.essays || !data.essays.length) return;
+      self._historyLoaded = true;
+      var page = document.getElementById('page-writing');
+      if (!page) return;
+      var box = document.getElementById('writingServerHistory');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'writingServerHistory';
+        box.style.marginTop = '20px';
+        page.appendChild(box);
+      }
+      var html = '<h2>我的写作记录</h2>';
+      data.essays.forEach(function(e) {
+        var date = e.submitted_at ? String(e.submitted_at).substring(0, 10) : '';
+        var scoreText = (e.score != null && e.status === 'evaluated') ? e.score + '/100' : '待评分';
+        html += '<div style="padding:8px 0;border-bottom:1px solid var(--border);">' +
+          '<strong>' + escapeHtml(e.title || '未命名作文') + '</strong> ' +
+          '<span style="color:var(--text-light);font-size:13px;">' + escapeHtml(date) +
+          ' · ' + (e.word_count || 0) + ' 词 · ' + escapeHtml(String(scoreText)) + '</span></div>';
+      });
+      box.innerHTML = html;
+    }).catch(function() {
+      self._historyLoading = false;
+      /* 历史加载失败静默：不影响本地功能 */
+    });
   },
 
   showLocalResult: function(text, words) {
@@ -7998,6 +8897,13 @@ var aiModule = {
   _loading: false,
   init: function() {
     var self = this;
+    // 对话提示 chips：data 属性 + 事件委托（替代旧内联 onclick，CSP 不再需要 unsafe-hashes）
+    document.querySelectorAll('.topic-chip[data-chat-prompt]').forEach(function(chip) {
+      chip.addEventListener('click', function() {
+        var input = document.getElementById('chatInput');
+        if (input) input.value = this.getAttribute('data-chat-prompt');
+      });
+    });
     var saveKeyBtn = document.getElementById('btnSaveApiKey');
     if (saveKeyBtn) saveKeyBtn.addEventListener('click', function() { self.saveApiKey(); });
     var analyzeBtn = document.getElementById('btnAnalyze');
@@ -8395,7 +9301,7 @@ var clozeModule = {
   },
 
   generateExercises: function(level) {
-    var words = vocabData[level] || vocabData.beginner;
+    var words = vocabularyData[level] || vocabularyData.beginner;
     var selected = shuffleArray(words.slice()).slice(0, 5);
     var exercises = [];
     selected.forEach(function(w) {
@@ -8577,7 +9483,7 @@ var speakingModule = {
   },
 
   selectSentences: function(level) {
-    var words = vocabData[level] || vocabData.beginner;
+    var words = vocabularyData[level] || vocabularyData.beginner;
     var selected = shuffleArray(words.slice()).slice(0, 5);
     return selected.map(function(w) {
       return { sentence: w.example, word: w.word, meaning: w.meaning };
@@ -8813,6 +9719,19 @@ var settingsModule = {
     if (fileInput) fileInput.addEventListener('change', function() { self.importData(this); });
     var resetBtn = document.getElementById('resetData');
     if (resetBtn) resetBtn.addEventListener('click', function() { self.resetData(); });
+    var avatarUploadBtn = document.getElementById('avatarUploadBtn');
+    if (avatarUploadBtn) {
+      if (typeof apiAdapter === 'undefined' || !apiAdapter.isLoggedIn()) {
+        // 游客/未登录：隐藏上传入口
+        avatarUploadBtn.style.display = 'none';
+      } else {
+        avatarUploadBtn.addEventListener('click', function() { self.pickAvatarFile(); });
+        var avatarUploadInput = document.getElementById('avatarUploadInput');
+        if (avatarUploadInput) {
+          avatarUploadInput.addEventListener('change', function() { self.onAvatarFileSelected(this); });
+        }
+      }
+    }
   },
 
   exportData: function() {
@@ -8875,6 +9794,101 @@ var settingsModule = {
         location.reload();
       }
     });
+  },
+
+  /* ---- 自定义头像上传 ---- */
+  AVATAR_TYPES: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+  AVATAR_MAX_SIZE: 5 * 1024 * 1024,
+  _avatarUploading: false,
+
+  pickAvatarFile: function() {
+    if (typeof apiAdapter === 'undefined' || !apiAdapter.isLoggedIn()) {
+      showToast('登录后可上传头像', 'warning');
+      return;
+    }
+    var input = document.getElementById('avatarUploadInput');
+    if (input) {
+      input.value = '';
+      input.click();
+    }
+  },
+
+  onAvatarFileSelected: function(input) {
+    var self = this;
+    if (typeof apiAdapter === 'undefined' || !apiAdapter.isLoggedIn()) {
+      showToast('登录后可上传头像', 'warning');
+      return;
+    }
+    if (!input.files || !input.files[0]) return;
+    var file = input.files[0];
+    if (this.AVATAR_TYPES.indexOf(file.type) === -1) {
+      showToast('仅支持 JPG / PNG / WebP / GIF 格式图片', 'warning');
+      return;
+    }
+    if (file.size > this.AVATAR_MAX_SIZE) {
+      showToast('图片大小不能超过 5MB，请重新选择', 'warning');
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var dataUrl = e.target.result;
+      var preview = document.getElementById('avatarUploadPreview');
+      if (preview) {
+        preview.innerHTML = '';
+        var img = document.createElement('img');
+        img.src = dataUrl;
+        img.alt = '头像预览';
+        preview.appendChild(img);
+      }
+      showModal('上传头像', '<p>确认使用该图片作为头像吗？</p><img src="' + dataUrl + '" alt="头像预览" style="max-width:180px;max-height:180px;border-radius:12px;display:block;margin:0 auto;">', true).then(function(ok) {
+        if (ok) {
+          self.uploadAvatar(file);
+        } else {
+          // 取消上传：预览回退
+          applyAvatarDisplays();
+        }
+      });
+    };
+    reader.onerror = function() {
+      showToast('读取图片失败，请重试', 'danger');
+    };
+    reader.readAsDataURL(file);
+  },
+
+  uploadAvatar: function(file) {
+    var self = this;
+    if (this._avatarUploading) return;
+    this._avatarUploading = true;
+    var btn = document.getElementById('avatarUploadBtn');
+    if (btn) btn.disabled = true;
+    var formData = new FormData();
+    formData.append('avatar', file);
+    var headers = {};
+    var token = (typeof apiAdapter !== 'undefined') ? apiAdapter.getToken() : null;
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    fetch('/api/upload/avatar', { method: 'POST', headers: headers, body: formData })
+      .then(function(res) {
+        return res.json().catch(function() { return {}; }).then(function(data) {
+          if (!res.ok) throw new Error((data && data.error) || '头像上传失败，请稍后重试');
+          return data;
+        });
+      })
+      .then(function(data) {
+        if (!data || !data.url) throw new Error('头像上传失败：服务器未返回头像地址');
+        // 追加时间戳避免同名文件被浏览器缓存
+        state.avatarUrl = data.url + (data.url.indexOf('?') === -1 ? '?t=' + Date.now() : '');
+        saveState();
+        applyAvatarDisplays();
+        showToast('头像上传成功', 'success');
+      })
+      .catch(function(err) {
+        applyAvatarDisplays(); // 失败：预览回退，不打断页面
+        showToast((err && err.message) || '头像上传失败，请稍后重试', 'danger');
+      })
+      .then(function() {
+        self._avatarUploading = false;
+        if (btn) btn.disabled = false;
+      });
   }
 };
 
@@ -9000,10 +10014,11 @@ function initApp() {
 
 function onAuthSuccess() {
   document.getElementById('authOverlay').style.display = 'none';
+  var displayName = authModule.getCurrentUser() || '游客';
   var uname = document.getElementById('navUsername');
-  if (uname) uname.textContent = authModule.getCurrentUser();
+  if (uname) uname.textContent = displayName;
   var sname = document.getElementById('settingsUsername');
-  if (sname) sname.textContent = authModule.getCurrentUser();
+  if (sname) sname.textContent = displayName;
   state = loadState();
   if (state.darkMode) document.documentElement.setAttribute('data-theme', 'dark');
   else document.documentElement.setAttribute('data-theme', 'light');
@@ -9024,8 +10039,20 @@ function onAuthSuccess() {
   if (hamburgerBtn && navLinksEl) {
     hamburgerBtn.addEventListener('click', function() {
       navLinksEl.classList.toggle('mobile-open');
+      // 展开菜单时自动展开当前页所在分组
+      if (navLinksEl.classList.contains('mobile-open')) {
+        var activeLink = navLinksEl.querySelector('.nav-link.active');
+        var activeGroup = activeLink ? activeLink.closest('.nav-group') : null;
+        if (activeGroup) activeGroup.classList.add('open');
+      }
     });
   }
+  document.querySelectorAll('.nav-group-toggle').forEach(function(toggle) {
+    toggle.addEventListener('click', function() {
+      var isOpen = this.parentElement.classList.toggle('open');
+      this.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+  });
   document.querySelectorAll('[data-page]').forEach(function(item) {
     item.addEventListener('click', function() {
       navigateTo('page-' + this.getAttribute('data-page'));
@@ -9087,6 +10114,7 @@ function onAuthSuccess() {
     });
   }
   vocabModule.init();
+  domainVocabModule.init();
   grammarModule.init();
   readingModule.init();
   listeningModule.init();
@@ -9140,6 +10168,13 @@ function initAuthUI() {
   if (tabLogin) tabLogin.addEventListener('click', function() { switchTab('login'); });
   if (tabRegister) tabRegister.addEventListener('click', function() { switchTab('register'); });
 
+  var guestBtn = document.getElementById('authGuestBtn');
+  if (guestBtn) guestBtn.addEventListener('click', function() {
+    authModule.enterGuestMode();
+    onAuthSuccess();
+    showToast('已进入游客模式，学习数据仅保存在本浏览器', 'info');
+  });
+
   if (formLogin) formLogin.addEventListener('submit', function(e) {
     e.preventDefault();
     var username = document.getElementById('loginUsername').value.trim();
@@ -9150,6 +10185,7 @@ function initAuthUI() {
         if (result.ok) {
           authModule.setCurrentUser(username);
           if (result.state) {
+            if (!state) state = loadState();
             Object.keys(DEFAULT_STATE).forEach(function(k) {
               if (result.state.hasOwnProperty(k)) state[k] = result.state[k];
             });
@@ -11203,8 +12239,8 @@ function renderLeaderboardList(ranks) {
     var rankIcon = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '#' + (idx + 1);
     row.innerHTML =
       '<div class="lb-rank">' + rankIcon + '</div>' +
-      '<div class="lb-avatar">' + (user.avatarEmoji || '👤') + '</div>' +
-      '<div class="lb-info"><div class="lb-name">' + (user.nickname || user.username) + '</div><div class="lb-detail">Lv.' + (user.level || 1) + ' | 连续 ' + (user.streak || 0) + ' 天</div></div>' +
+      '<div class="lb-avatar">' + escapeHtml(user.avatarEmoji || '👤') + '</div>' +
+      '<div class="lb-info"><div class="lb-name">' + escapeHtml(user.nickname || user.username || '') + '</div><div class="lb-detail">Lv.' + (user.level || 1) + ' | 连续 ' + (user.streak || 0) + ' 天</div></div>' +
       '<div class="lb-xp">' + (user.xp || 0) + ' XP</div>';
     listEl.appendChild(row);
   });
@@ -11213,8 +12249,9 @@ function renderLeaderboardList(ranks) {
 function renderLeaderboardMock() {
   var listEl = document.getElementById('leaderboardList');
   if (!listEl) return;
+  var myName = authModule.getCurrentUser() || '游客';
   var mockUsers = [
-    { username: authModule.getCurrentUser(), nickname: state.nickname || authModule.getCurrentUser(), avatarEmoji: state.avatarEmoji || '👤', xp: state.xp, level: state.level, streak: state.streak },
+    { username: myName, nickname: state.nickname || myName, avatarEmoji: state.avatarEmoji || '👤', xp: state.xp, level: state.level, streak: state.streak },
     { username: 'Alice', nickname: 'Alice', avatarEmoji: '🎓', xp: 2850, level: 12, streak: 45 },
     { username: 'Bob', nickname: 'Bob', avatarEmoji: '🦊', xp: 2620, level: 11, streak: 32 },
     { username: 'Carol', nickname: 'Carol', avatarEmoji: '📚', xp: 2400, level: 10, streak: 28 },
@@ -11290,8 +12327,8 @@ function renderFriendsList(users, isSearch) {
     card.className = 'friend-card';
     var isFollowing = _friendsTab === 'following';
     card.innerHTML =
-      '<div class="friend-avatar">' + (user.avatarEmoji || '👤') + '</div>' +
-      '<div class="friend-info"><div class="friend-name">' + (user.nickname || user.username) + '</div><div class="friend-stats">' + (user.xp || 0) + ' XP | Lv.' + (user.level || 1) + '</div></div>' +
+      '<div class="friend-avatar">' + escapeHtml(user.avatarEmoji || '👤') + '</div>' +
+      '<div class="friend-info"><div class="friend-name">' + escapeHtml(user.nickname || user.username || '') + '</div><div class="friend-stats">' + (user.xp || 0) + ' XP | Lv.' + (user.level || 1) + '</div></div>' +
       '<button class="btn btn-sm ' + (isFollowing ? 'btn-danger' : 'btn-primary') + '" data-user-id="' + (user.id || user.username) + '">' + (isFollowing ? '取消关注' : '回关') + '</button>';
     listEl.appendChild(card);
 
@@ -11396,6 +12433,52 @@ function renderAdminUserTable(users) {
 
 /* ===== Settings Feature Extensions ===== */
 
+// 统一渲染头像：有图片头像（state.avatarUrl）时优先用图片，否则回退 emoji
+function applyAvatarDisplays() {
+  var hasImage = !!(state && state.avatarUrl);
+  // 导航栏头像（nav-user 内的 👤 文本）
+  var navUser = document.getElementById('navUser');
+  if (navUser) {
+    var img = document.getElementById('navAvatarImg');
+    if (hasImage) {
+      if (!img) {
+        var emojiNode = navUser.firstChild;
+        if (emojiNode && emojiNode.nodeType === 3) {
+          navUser.setAttribute('data-avatar-emoji', emojiNode.textContent);
+          emojiNode.textContent = '';
+        }
+        img = document.createElement('img');
+        img.id = 'navAvatarImg';
+        img.className = 'nav-avatar-img';
+        img.alt = '头像';
+        navUser.insertBefore(img, navUser.firstChild);
+      }
+      if (img.getAttribute('src') !== state.avatarUrl) img.setAttribute('src', state.avatarUrl);
+    } else if (img) {
+      if (img.parentNode) img.parentNode.removeChild(img);
+      var savedEmoji = navUser.getAttribute('data-avatar-emoji');
+      var firstNode = navUser.firstChild;
+      if (firstNode && firstNode.nodeType === 3 && savedEmoji !== null) {
+        firstNode.textContent = savedEmoji;
+        navUser.removeAttribute('data-avatar-emoji');
+      }
+    }
+  }
+  // 设置页头像预览
+  var preview = document.getElementById('avatarUploadPreview');
+  if (preview) {
+    if (hasImage) {
+      preview.innerHTML = '';
+      var previewImg = document.createElement('img');
+      previewImg.src = state.avatarUrl;
+      previewImg.alt = '当前头像';
+      preview.appendChild(previewImg);
+    } else {
+      preview.textContent = state.avatarEmoji || '👤';
+    }
+  }
+}
+
 function setupAvatarNickname() {
   var picker = document.getElementById('emojiPicker');
   if (picker) {
@@ -11404,6 +12487,11 @@ function setupAvatarNickname() {
         picker.querySelectorAll('.emoji-option').forEach(function(o) { o.classList.remove('selected'); });
         this.classList.add('selected');
         state.avatarEmoji = this.getAttribute('data-emoji');
+        // 选择 emoji 即放弃图片头像，回退 emoji 逻辑
+        if (state.avatarUrl) {
+          state.avatarUrl = null;
+          applyAvatarDisplays();
+        }
         saveState();
       });
     });
@@ -11440,11 +12528,14 @@ function setupAvatarNickname() {
 
       // Update nav display
       var navUserEl = document.getElementById('navUsername');
-      if (navUserEl) navUserEl.textContent = newNick || authModule.getCurrentUser();
+      if (navUserEl) navUserEl.textContent = newNick || authModule.getCurrentUser() || '游客';
 
       showToast('资料保存成功', 'success');
     });
   }
+
+  // 初始化头像显示（导航栏 + 设置页预览）
+  applyAvatarDisplays();
 }
 
 function loadEmailStatus() {
