@@ -92,6 +92,11 @@ var GrammarService = {
         LIMIT 10
       `;
       var [exRows] = await conn.query(exSql, [topicId]);
+      // 审计 🟠-7：sampleExercises 剥离 correct_answer（与下方 getExercises 的
+      // delete rows[i].correct_answer 同款）——否则按 id 建映射后 quiz 可提交全对刷 XP
+      for (var ex = 0; ex < exRows.length; ex++) {
+        delete exRows[ex].correct_answer;
+      }
       topic.sampleExercises = exRows;
 
       return { success: true, topic: topic };

@@ -167,6 +167,8 @@ describe('routes/grammar（schema 对齐防回归）', function () {
       expect(res.body.title).toBe('Present Simple');
       expect(res.body.rules).toHaveLength(1);
       expect(res.body.sampleExercises[0].question_type).toBe('multiple_choice');
+      // 审计 🟠-7：sampleExercises 不得下发 correct_answer（mock 行故意带该列）
+      expect(res.body.sampleExercises[0]).not.toHaveProperty('correct_answer');
       expect(res.body.userProgress.total_attempts).toBe(2);
       expect(pool.execute.mock.calls[0][1]).toEqual([7, 1]);
       expectNoPhantom(allSql());
@@ -280,21 +282,60 @@ describe('routes/grammar（schema 对齐防回归）', function () {
       expect(res.status).toBe(400);
       expect(res.body.error).toContain('没有足够的题目');
     });
+
+    it('审计 🟡-15：types 含白名单外类型 → 400', async function () {
+      var res = await request(buildApp())
+        .post('/api/grammar/quiz/start')
+        .send({ topicId: 1, questionCount: 3, types: ['multiple_choice', 'sql_injection'] });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('无效的题目类型');
+    });
+
+    it('审计 🟡-15：types 超过 10 个 → 400', async function () {
+      var types = [];
+      for (var i = 0; i < 11; i++) types.push('multiple_choice');
+
+      var res = await request(buildApp())
+        .post('/api/grammar/quiz/start')
+        .send({ topicId: 1, questionCount: 3, types: types });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('1-10');
+    });
+
+    it('types 白名单内的多类型正常进 IN 过滤', async function () {
+      stubExecute({
+        'ORDER BY RAND()': [
+          { id: 11, question_text: 'q', question_type: 'fill_blank', difficulty: 'easy', xp_reward: 5, options: '[]', topic_id: 1 },
+          { id: 12, question_text: 'q', question_type: 'fill_blank', difficulty: 'easy', xp_reward: 5, options: '[]', topic_id: 1 },
+          { id: 13, question_text: 'q', question_type: 'fill_blank', difficulty: 'easy', xp_reward: 5, options: '[]', topic_id: 1 }
+        ],
+        'INSERT INTO quiz_sessions': { insertId: 56, affectedRows: 1 }
+      });
+
+      var res = await request(buildApp())
+        .post('/api/grammar/quiz/start')
+        .send({ topicId: 1, questionCount: 3, types: ['multiple_choice', 'fill_blank', 'sentence_ordering', 'error_correction'] });
+
+      expect(res.status).toBe(201);
+      expect(pool.execute.mock.calls[0][1][1]).toBe('multiple_choice');
+      expect(pool.execute.mock.calls[0][1]).toHaveLength(6); // topicId + 4 类型 + limit
+    });
   });
 
   describe('POST /api/grammar/quiz/:sessionId/submit（事务落真实表）', function () {
     it('判分 + grammar_results（含 topic_id）+ grammar_progress/grammar_stats 聚合 + 会话收尾', async function () {
       var connSql = [];
       var conn = makeConn({
+        'FROM quiz_sessions WHERE id': [{ id: 55, user_id: 7, quiz_type: 'grammar', status: 'in_progress', total_questions: 2 }],
         'WHERE id IN': [
           { id: 101, topic_id: 1, correct_answer: 'goes', xp_reward: 5 },
           { id: 102, topic_id: 2, correct_answer: 'went', xp_reward: 5 }
-        ]
+        ],
+        'UPDATE quiz_sessions SET score': { affectedRows: 1 }
       }, connSql);
       pool.getConnection.mockResolvedValue(conn);
-      stubExecute({
-        'FROM quiz_sessions WHERE id': [{ id: 55, user_id: 7, quiz_type: 'grammar', status: 'in_progress', total_questions: 2 }]
-      });
 
       var res = await request(buildApp())
         .post('/api/grammar/quiz/55/submit')
@@ -322,8 +363,14 @@ describe('routes/grammar（schema 对齐防回归）', function () {
       expect(conn.commit).toHaveBeenCalled();
       expect(conn.release).toHaveBeenCalled();
 
-      // 会话校验用 quiz_type 列
-      expect(allSql()).toContain('quiz_type = "grammar"');
+      var allSubmittedSql = allSql() + '\n' + connSql.join('\n');
+
+      // 审计 🟠-4：会话校验在事务内 FOR UPDATE 行锁；会话校验用 quiz_type 列；
+      // 收尾 UPDATE 带状态守卫
+      expect(allSubmittedSql).toContain('FOR UPDATE');
+      expect(allSubmittedSql).toContain('quiz_type = "grammar"');
+      expect(allSubmittedSql).toContain('UPDATE quiz_sessions SET score');
+      expect(allSubmittedSql).toContain('AND status = "in_progress"');
 
       // grammar_results INSERT 带上 NOT NULL 的 topic_id
       var resultInsert = conn.execute.mock.calls.filter(function (c) {
@@ -344,27 +391,146 @@ describe('routes/grammar（schema 对齐防回归）', function () {
       expect(statsUpsert).toHaveLength(2);
       expect(statsUpsert[0][1]).toEqual([7, '1', 1, 1, 1, 1]);
 
-      // 会话/进度更新语句在事务连接（conn）上发出
-      var allSubmittedSql = allSql() + '\n' + connSql.join('\n');
       expect(allSubmittedSql).toContain('UPDATE grammar_progress SET accuracy');
-      expect(allSubmittedSql).toContain('UPDATE quiz_sessions SET score');
 
       expectNoPhantom(allSubmittedSql);
     });
 
-    it('会话不存在或已结束返回 404，不发事务', async function () {
-      stubExecute({ 'FROM quiz_sessions WHERE id': [] });
+    it('会话不存在或已结束：事务内 FOR UPDATE 查无此行 → 回滚返回 404', async function () {
+      var connSql = [];
+      var conn = makeConn({ 'FROM quiz_sessions WHERE id': [] }, connSql);
+      pool.getConnection.mockResolvedValue(conn);
 
       var res = await request(buildApp())
         .post('/api/grammar/quiz/999/submit')
         .send({ answers: [{ questionId: 101, selectedAnswer: 'goes' }] });
 
       expect(res.status).toBe(404);
+      expect(conn.beginTransaction).toHaveBeenCalled();
+      expect(conn.rollback).toHaveBeenCalled();
+      expect(conn.commit).not.toHaveBeenCalled();
+    });
+
+    it('审计 🟠-3：answers 超过 50 条上限 → 400，不开事务', async function () {
+      var answers = [];
+      for (var i = 0; i < 51; i++) answers.push({ questionId: 100 + i, selectedAnswer: 'x' });
+
+      var res = await request(buildApp())
+        .post('/api/grammar/quiz/55/submit')
+        .send({ answers: answers });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('上限');
       expect(pool.getConnection).not.toHaveBeenCalled();
+    });
+
+    it('审计 🟠-4：重复 questionId → 400（防同题重复刷 XP），不开事务', async function () {
+      var res = await request(buildApp())
+        .post('/api/grammar/quiz/55/submit')
+        .send({
+          answers: [
+            { questionId: 101, selectedAnswer: 'goes' },
+            { questionId: 101, selectedAnswer: 'goes' }
+          ]
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('答案与题目数不符');
+      expect(pool.getConnection).not.toHaveBeenCalled();
+    });
+
+    it('审计 🟠-4：去重后数量超过会话 total_questions → 400 回滚', async function () {
+      var connSql = [];
+      var conn = makeConn({
+        'FROM quiz_sessions WHERE id': [{ id: 55, user_id: 7, quiz_type: 'grammar', status: 'in_progress', total_questions: 1 }]
+      }, connSql);
+      pool.getConnection.mockResolvedValue(conn);
+
+      var res = await request(buildApp())
+        .post('/api/grammar/quiz/55/submit')
+        .send({
+          answers: [
+            { questionId: 101, selectedAnswer: 'goes' },
+            { questionId: 102, selectedAnswer: 'went' }
+          ]
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('答案与题目数不符');
+      expect(conn.rollback).toHaveBeenCalled();
+      expect(conn.commit).not.toHaveBeenCalled();
+      // 未触达任何题目写入
+      expect(connSql.join('\n')).not.toContain('INSERT INTO grammar_results');
+    });
+
+    it('审计 🟠-4：收尾 UPDATE 状态守卫未命中（affectedRows=0，并发双提交）→ 409 回滚、不发 XP', async function () {
+      var connSql = [];
+      var conn = makeConn({
+        'FROM quiz_sessions WHERE id': [{ id: 55, user_id: 7, quiz_type: 'grammar', status: 'in_progress', total_questions: 1 }],
+        'WHERE id IN': [{ id: 101, topic_id: 1, correct_answer: 'goes', xp_reward: 5 }],
+        'UPDATE quiz_sessions SET score': { affectedRows: 0 }
+      }, connSql);
+      pool.getConnection.mockResolvedValue(conn);
+
+      var res = await request(buildApp())
+        .post('/api/grammar/quiz/55/submit')
+        .send({ answers: [{ questionId: 101, selectedAnswer: 'goes' }] });
+
+      expect(res.status).toBe(409);
+      expect(conn.rollback).toHaveBeenCalled();
+      expect(conn.commit).not.toHaveBeenCalled();
+      expect(connSql.join('\n')).not.toContain('UPDATE user_profiles');
+    });
+
+    it('审计 🟠-4 降级校验：会话按主题抽题时，他题 topic_id 不一致 → 跳过不计 XP', async function () {
+      var connSql = [];
+      var conn = makeConn({
+        'FROM quiz_sessions WHERE id': [{ id: 55, user_id: 7, quiz_type: 'grammar', status: 'in_progress', total_questions: 2, topic_id: 1 }],
+        'WHERE id IN': [
+          { id: 101, topic_id: 1, correct_answer: 'goes', xp_reward: 5 },
+          { id: 999, topic_id: 9, correct_answer: 'x', xp_reward: 50 }
+        ],
+        'UPDATE quiz_sessions SET score': { affectedRows: 1 }
+      }, connSql);
+      pool.getConnection.mockResolvedValue(conn);
+
+      var res = await request(buildApp())
+        .post('/api/grammar/quiz/55/submit')
+        .send({
+          answers: [
+            { questionId: 101, selectedAnswer: 'goes' },
+            { questionId: 999, selectedAnswer: 'x' }
+          ]
+        });
+
+      expect(res.status).toBe(200);
+      // 高分题被丢弃：只有 101 计分
+      expect(res.body.totalPoints).toBe(5);
+      expect(res.body.correctCount).toBe(1);
+      expect(res.body.results).toHaveLength(1);
+    });
+
+    it('审计 🟡-15：sentence_ordering 的 userAnswer 为畸形 JSON → 按答错计（200），不 500', async function () {
+      var connSql = [];
+      var conn = makeConn({
+        'FROM quiz_sessions WHERE id': [{ id: 55, user_id: 7, quiz_type: 'grammar', status: 'in_progress', total_questions: 1 }],
+        'WHERE id IN': [{ id: 101, topic_id: 1, correct_answer: '["I","go"]', xp_reward: 5 }],
+        'UPDATE quiz_sessions SET score': { affectedRows: 1 }
+      }, connSql);
+      pool.getConnection.mockResolvedValue(conn);
+
+      var res = await request(buildApp())
+        .post('/api/grammar/quiz/55/submit')
+        .send({ answers: [{ questionId: 101, selectedAnswer: 'not-json{{{', questionType: 'sentence_ordering' }] });
+
+      expect(res.status).toBe(200);
+      expect(res.body.results[0].isCorrect).toBe(false);
+      expect(conn.commit).toHaveBeenCalled();
     });
 
     it('事务中途失败：rollback 后交给错误中间件（不吞错）', async function () {
       var conn = makeConn({
+        'FROM quiz_sessions WHERE id': [{ id: 55, user_id: 7, status: 'in_progress', total_questions: 1 }],
         'WHERE id IN': [{ id: 101, topic_id: 1, correct_answer: 'goes', xp_reward: 5 }]
       }, []);
       conn.execute.mockImplementation(function (sql) {
@@ -374,9 +540,6 @@ describe('routes/grammar（schema 对齐防回归）', function () {
         return ok([]);
       });
       pool.getConnection.mockResolvedValue(conn);
-      stubExecute({
-        'FROM quiz_sessions WHERE id': [{ id: 55, user_id: 7, status: 'in_progress' }]
-      });
 
       var res = await request(buildApp())
         .post('/api/grammar/quiz/55/submit')
@@ -473,6 +636,24 @@ describe('routes/grammar（schema 对齐防回归）', function () {
       expect(res.body.recommendedExercises).toHaveLength(1);
       expect(allSql()).toContain('ge.difficulty = "easy"');
       expectNoPhantom(allSql());
+    });
+  });
+
+  describe('GET /api/grammar/search（limit 钳制 ≤ 50）', function () {
+    it('审计 🟡-15：limit=999 钳到 20，limit=5 原样透传', async function () {
+      stubQuery({ 'FROM grammar_topics': [{ id: 1, title: 'Present Simple', description: '', level: 'beginner', category: 'tenses', icon: '', exercise_count: 3 }] });
+
+      var res = await request(buildApp()).get('/api/grammar/search?q=present&limit=999');
+      expect(res.status).toBe(200);
+      expect(res.body.count).toBe(1);
+      // _searchGrammarTopics 的 pool.query 参数：[term, term, limit]
+      expect(pool.query.mock.calls[0][1][2]).toBe(20);
+
+      pool.query.mockReset();
+      stubQuery({ 'FROM grammar_topics': [{ id: 1, title: 'Present Simple' }] });
+      var res2 = await request(buildApp()).get('/api/grammar/search?q=present&limit=5');
+      expect(res2.status).toBe(200);
+      expect(pool.query.mock.calls[0][1][2]).toBe(5);
     });
   });
 

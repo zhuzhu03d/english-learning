@@ -9,11 +9,13 @@ var router = express.Router();
 router.get('/', authenticateToken, async function(req, res, next) {
   try {
     var [sessions] = await pool.execute(
-      'SELECT id, device_info, ip_address, created_at, last_active, expires_at FROM user_sessions WHERE user_id = ? AND expires_at > NOW() ORDER BY created_at DESC',
+      'SELECT id, token_hash, device_info, ip_address, created_at, last_active, expires_at FROM user_sessions WHERE user_id = ? AND expires_at > NOW() ORDER BY created_at DESC',
       [req.userId]
     );
 
-    // Get current token to mark it
+    // 审计 🟡-11：isCurrent 原实现恒 false。user_sessions 落库时已存 token_hash
+    // （见 authMiddleware.generateToken），此处按当前请求 token 的 sha256 比对，
+    // 命中的行即当前会话。token_hash 仅用于服务端比对，不随响应下发。
     var authHeader = req.headers['authorization'];
     var currentToken = authHeader && authHeader.split(' ')[1];
     var currentTokenHash = currentToken ? crypto.createHash('sha256').update(currentToken).digest('hex') : null;
@@ -26,19 +28,11 @@ router.get('/', authenticateToken, async function(req, res, next) {
         createdAt: s.created_at,
         lastActive: s.last_active,
         expiresAt: s.expires_at,
-        isCurrent: s.id && currentTokenHash ? false : false // We'll compare below
+        isCurrent: !!(currentTokenHash && s.token_hash === currentTokenHash)
       };
     });
 
-    // Mark current session
-    for (var i = 0; i < result.length; i++) {
-      if (sessions[i].id) {
-        // We can't directly compare id with token hash, so we check if this is the most recent active session
-        // A more robust approach would be to store session id in JWT, but for now use last_active comparison
-      }
-    }
-
-    res.json({ sessions: sessions });
+    res.json({ sessions: result });
   } catch (err) { next(err); }
 });
 

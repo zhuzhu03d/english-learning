@@ -200,9 +200,13 @@ describe('ListeningService', function () {
       expect(result.data.summary.xpEarned).toBe(20); // 10 + floor(50/10)*2
       expect(result.data.results[0].correct).toBe(true);
       expect(result.data.results[1].correct).toBe(false);
-      expect(result.data.results[1].correctAnswer).toBe('C');
+      // 审计 🟡-2 防回归：响应剥离 correctIndex/correctAnswer，只留对错与用户答案
+      expect(result.data.results[1].correctIndex).toBeUndefined();
+      expect(result.data.results[1].correctAnswer).toBeUndefined();
+      expect(JSON.stringify(result.data.results)).not.toContain('correctIndex');
+      expect(JSON.stringify(result.data.results)).not.toContain('correctAnswer');
 
-      var upsertCall = conn.query.mock.calls[2];
+      var upsertCall = conn.query.mock.calls[3];
       expect(upsertCall[0]).toContain('listening_completions');
       expect(upsertCall[0]).toContain('attempts = attempts + 1');
       expect(upsertCall[0]).toContain('GREATEST(best_score, VALUES(score))');
@@ -225,7 +229,7 @@ describe('ListeningService', function () {
       var result = await ListeningService.submitAnswers(7, 'script', 9, [{ questionId: 21, answer: '0' }], 30);
 
       expect(result.success).toBe(true);
-      expect(conn.query.mock.calls[2][0]).toContain('script_completions');
+      expect(conn.query.mock.calls[3][0]).toContain('script_completions');
       // 数字字符串答案按索引判分
       expect(result.data.summary.correct).toBe(1);
     });
@@ -255,6 +259,54 @@ describe('ListeningService', function () {
       await ListeningService.submitAnswers(7, 'dialogue', 5, [{ questionId: 11, answer: 1 }], 60);
 
       expectPlaceholderParity(conn.query.mock.calls);
+    });
+
+    it('审计 🟡-2: 当日第 21 次提交同一 item → 仍判分仍落库，但不发 XP（xpEarned 0）', async function () {
+      var conn = createMockConn();
+      pool.getConnection.mockReturnValue(conn);
+      conn.query.mockImplementation(function (sql) {
+        if (sql.indexOf('FROM listening_dialogues WHERE id') !== -1) {
+          return ok([{ id: 5, title: 'T', level: 'A1' }]);
+        }
+        if (sql.indexOf('COUNT(*)') !== -1 && sql.indexOf('learning_activities') !== -1) {
+          return ok([{ cnt: 20 }]); // 当日已提交 20 次 → 本次为第 21 次
+        }
+        if (sql.indexOf('FROM listening_questions') !== -1) {
+          return ok([{ id: 11, correct_index: 1, options: '["A","B"]' }]);
+        }
+        return ok([{ insertId: 1 }]);
+      });
+
+      var result = await ListeningService.submitAnswers(7, 'dialogue', 5, [{ questionId: 11, answer: 1 }], 60);
+
+      expect(result.success).toBe(true);
+      expect(result.data.summary.correct).toBe(1);
+      expect(result.data.summary.xpEarned).toBe(0); // 全对也不发 XP
+      expect(conn.commit).toHaveBeenCalled(); // 判分与落库照常
+      expect(XpService.award).not.toHaveBeenCalled();
+    });
+
+    it('审计 🟡-2: 当日第 20 次以内（cnt=19）仍正常发 XP', async function () {
+      var conn = createMockConn();
+      pool.getConnection.mockReturnValue(conn);
+      conn.query.mockImplementation(function (sql) {
+        if (sql.indexOf('FROM listening_dialogues WHERE id') !== -1) {
+          return ok([{ id: 5, title: 'T', level: 'A1' }]);
+        }
+        if (sql.indexOf('COUNT(*)') !== -1 && sql.indexOf('learning_activities') !== -1) {
+          return ok([{ cnt: 19 }]);
+        }
+        if (sql.indexOf('FROM listening_questions') !== -1) {
+          return ok([{ id: 11, correct_index: 1, options: '["A","B"]' }]);
+        }
+        return ok([{ insertId: 1 }]);
+      });
+
+      var result = await ListeningService.submitAnswers(7, 'dialogue', 5, [{ questionId: 11, answer: 1 }], 60);
+
+      expect(result.success).toBe(true);
+      expect(result.data.summary.xpEarned).toBe(30); // 10 + floor(100/10)*2，全对口径
+      expect(XpService.award).toHaveBeenCalledWith(7, 30);
     });
   });
 

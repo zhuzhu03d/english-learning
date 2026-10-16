@@ -81,7 +81,9 @@ var strictAuthLimiter = createRateLimiter({
 var uploadLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   max: 20,
-  keyGenerator: function(req) { return (req.user ? 'user:' + req.user.id : req.ip); },
+  // 审计 🟡-12：authMiddleware 只注入 req.userId（不设 req.user），
+  // 原写法恒走 req.ip 回退，同 NAT 出口用户互相挤占配额；未登录（挂载层无鉴权时）回退 IP
+  keyGenerator: function(req) { return (req.userId ? 'user:' + req.userId : req.ip); },
   message: 'Upload rate limit exceeded. Please wait before uploading more files.'
 });
 
@@ -91,7 +93,8 @@ var uploadLimiter = createRateLimiter({
 var aiLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   max: 50,
-  keyGenerator: function(req) { return (req.user ? 'ai:' + req.user.id : req.ip); },
+  // 审计 🟡-12：同 uploadLimiter，按 req.userId 维度限流
+  keyGenerator: function(req) { return (req.userId ? 'ai:' + req.userId : req.ip); },
   message: 'AI query rate limit reached. Please take a short break.'
 });
 

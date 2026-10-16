@@ -24,6 +24,13 @@ var router = express.Router();
 // grammar_exercises.difficulty 真实取值域（VARCHAR，014 DDL + seed-grammar）
 var DIFFICULTIES = ['easy', 'medium', 'hard'];
 
+// quiz start 的 types 白名单（question_type 真实取值域 + error_correction 判分分支）
+var QUESTION_TYPES = ['multiple_choice', 'fill_blank', 'sentence_ordering', 'error_correction'];
+
+// quiz submit 的 answers 硬上限（014 schema 下 quiz_sessions.total_questions ≤ 50，
+// 且 start 的 questionCount 已限 3-50；超长数组在事务内逐条 INSERT 会拖死连接池）
+var QUIZ_MAX_ANSWERS = 50;
+
 router.use(apiLimiter);
 
 // ============================================================
@@ -194,6 +201,18 @@ router.post('/quiz/start', authenticateToken, async function(req, res, next) {
       params.push(difficulty);
     }
 
+    // 审计 🟡-15：types 白名单 + 长度上限，防构造超长 IN 列表或塞入任意值
+    if (Array.isArray(types) && types.length > 0) {
+      if (types.length > 10) {
+        return res.status(400).json({ error: '题目类型数量必须在 1-10 之间' });
+      }
+      for (var ti = 0; ti < types.length; ti++) {
+        if (QUESTION_TYPES.indexOf(types[ti]) === -1) {
+          return res.status(400).json({ error: '无效的题目类型' });
+        }
+      }
+    }
+
     if (Array.isArray(types) && types.length > 0) {
       var placeholders = types.map(function() { return '?'; }).join(',');
       conditions.push('ge.question_type IN (' + placeholders + ')');
@@ -266,18 +285,25 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(req, re
     if (!Array.isArray(answers) || answers.length === 0) {
       return res.status(400).json({ error: '请提供答案' });
     }
-
-    // Verify session ownership and status
-    var [sessionRows] = await pool.execute(
-      'SELECT * FROM quiz_sessions WHERE id = ? AND user_id = ? AND quiz_type = "grammar" AND status = "in_progress"',
-      [sessionId, req.userId]
-    );
-
-    if (!sessionRows[0]) {
-      return res.status(404).json({ error: '测验会话不存在或已结束' });
+    // 审计 🟠-3：answers 硬上限（连接池仅 10，超长数组在单事务内逐条 INSERT 会
+    // 长事务占死全部连接 → 全站 API 阻塞）
+    if (answers.length > QUIZ_MAX_ANSWERS) {
+      return res.status(400).json({ error: '答案数量超过上限（' + QUIZ_MAX_ANSWERS + ' 条）' });
+    }
+    // 审计 🟠-4：按 questionId 去重——同一题重复提交可重复领 xp_reward 刷分
+    var seenQuestionIds = {};
+    var uniqueQuestionIds = [];
+    for (var a = 0; a < answers.length; a++) {
+      var aid = parseInt(answers[a] && answers[a].questionId);
+      if (!aid || isNaN(aid)) continue; // 非法条目沿用"跳过"语义
+      if (seenQuestionIds[aid]) {
+        return res.status(400).json({ error: '答案与题目数不符（存在重复题目）' });
+      }
+      seenQuestionIds[aid] = true;
+      uniqueQuestionIds.push(aid);
     }
 
-    var totalXpPool = 0; // 可得 XP 总额（xp_reward 之和）
+    var totalXpPool = 0; // 可得 XP 总额（xp_reward 之和，仅按去重后合法题目计）
     var earnedXp = 0;
     var correctCount = 0;
     var detailedResults = [];
@@ -288,20 +314,35 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(req, re
       conn = await pool.getConnection();
       await conn.beginTransaction();
 
-      // 审计 P3c：原代码每题单独 SELECT correct_answer（N 次往返）。
-      // 改为：先收集所有 questionId，一次 WHERE id IN (...) 批量查，建 Map。
-      var validQuestionIds = [];
-      for (var q = 0; q < answers.length; q++) {
-        var qid = parseInt(answers[q].questionId);
-        if (qid && !isNaN(qid)) validQuestionIds.push(qid);
+      // 审计 🟠-4：会话行校验移入事务并 FOR UPDATE 行锁——旧代码校验在事务外且
+      // UPDATE 无状态守卫，并发双提交可各领一份 XP。行锁后二次提交在此即 404。
+      var [sessionRows] = await conn.query(
+        'SELECT * FROM quiz_sessions WHERE id = ? AND user_id = ? AND quiz_type = "grammar" AND status = "in_progress" FOR UPDATE',
+        [sessionId, req.userId]
+      );
+
+      if (!sessionRows[0]) {
+        await conn.rollback();
+        return res.status(404).json({ error: '测验会话不存在或已结束' });
       }
+      var session = sessionRows[0];
+
+      // 审计 🟠-4（降级校验）：014 schema 的 quiz_sessions 无题目清单列（只有
+      // total_questions），无法严格校验 questionId ∈ 会话抽题集合。降级为：
+      // 去重后数量 ≤ total_questions + 会话按主题抽题时 topic_id 必须一致。
+      // 这两条 + 404 一次性消费已封死"单题重复刷 XP"与"大批量塞题"两条路。
+      if (uniqueQuestionIds.length > session.total_questions) {
+        await conn.rollback();
+        return res.status(400).json({ error: '答案与题目数不符' });
+      }
+
+      // 审计 P3c：一次 WHERE id IN (...) 批量查题目，替代每题一查。
       var questionMap = new Map(); // id -> { topic_id, correct_answer, xp_reward }
-      if (validQuestionIds.length > 0) {
-        var uniqIds = Array.from(new Set(validQuestionIds));
-        var ph = uniqIds.map(function() { return '?'; }).join(',');
+      if (uniqueQuestionIds.length > 0) {
+        var ph = uniqueQuestionIds.map(function() { return '?'; }).join(',');
         var [qRows] = await conn.query(
           'SELECT id, topic_id, correct_answer, xp_reward FROM grammar_exercises WHERE id IN (' + ph + ')',
-          uniqIds
+          uniqueQuestionIds
         );
         for (var qr = 0; qr < qRows.length; qr++) {
           questionMap.set(qRows[qr].id, qRows[qr]);
@@ -310,12 +351,15 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(req, re
 
       for (var i = 0; i < answers.length; i++) {
         var answer = answers[i];
-        var questionId = parseInt(answer.questionId);
+        var questionId = parseInt(answer && answer.questionId);
 
         if (!questionId || isNaN(questionId)) continue;
 
         var question = questionMap.get(questionId);
         if (!question) continue;
+
+        // 降级归属校验：会话按主题抽题时，丢弃不属于该主题的题目
+        if (session.topic_id && question.topic_id !== session.topic_id) continue;
 
         var xpReward = question.xp_reward || 5;
         totalXpPool += xpReward;
@@ -352,10 +396,16 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(req, re
       var accuracy = totalXpPool > 0 ? Math.round((earnedXp / totalXpPool) * 100) : 0;
 
       // Update session（quiz_sessions 真实列 score/correct_count；无 accuracy/time_spent 列）
-      await conn.execute(
-        'UPDATE quiz_sessions SET score = ?, correct_count = ?, status = "completed", completed_at = NOW() WHERE id = ?',
+      // 审计 🟠-4：UPDATE 加状态守卫 + affectedRows 校验（FOR UPDATE 行锁外的二道防线，
+      // 万一行锁失效（如隔离级别异常）也不会对已完结会话二次发 XP）
+      var [sessionUpd] = await conn.execute(
+        'UPDATE quiz_sessions SET score = ?, correct_count = ?, status = "completed", completed_at = NOW() WHERE id = ? AND status = "in_progress"',
         [earnedXp, correctCount, sessionId]
       );
+      if (!sessionUpd || sessionUpd.affectedRows !== 1) {
+        await conn.rollback();
+        return res.status(409).json({ error: '测验会话状态已变更，请勿重复提交' });
+      }
 
       // Award XP
       var xpEarned = earnedXp + (accuracy >= 80 ? 10 : accuracy >= 50 ? 5 : 2);
@@ -446,9 +496,15 @@ function _compareGrammarAnswer(userAnswer, correctAnswer, questionType) {
       return String(userAnswer).trim().toLowerCase() === String(correctAnswer).trim().toLowerCase();
 
     case 'sentence_ordering':
-      // Compare as arrays
-      var userOrder = typeof userAnswer === 'string' ? JSON.parse(userAnswer) : userAnswer;
-      var correctOrder = typeof correctAnswer === 'string' ? JSON.parse(correctAnswer) : correctAnswer;
+      // Compare as arrays（审计 🟡-15：JSON.parse 包 try/catch——畸形 userAnswer/correctAnswer
+      // 按"答错"处理，而非抛 500 导致整笔事务回滚）
+      var userOrder, correctOrder;
+      try {
+        userOrder = typeof userAnswer === 'string' ? JSON.parse(userAnswer) : userAnswer;
+        correctOrder = typeof correctAnswer === 'string' ? JSON.parse(correctAnswer) : correctAnswer;
+      } catch (parseErr) {
+        return false;
+      }
       if (Array.isArray(userOrder) && Array.isArray(correctOrder)) {
         return JSON.stringify(userOrder) === JSON.stringify(correctOrder);
       }
@@ -612,6 +668,8 @@ router.get('/search', authenticateToken, async function(req, res, next) {
   try {
     var query = sanitizeInput((req.query.q || '').trim());
     var limit = parseInt(req.query.limit) || 20;
+    // 审计 🟡-15：limit 钳制 ≤ 50（对齐同文件 /exercises 的口径）
+    if (limit < 1 || limit > 50) limit = 20;
 
     if (!query || query.length < 1) {
       return res.status(400).json({ error: '请输入搜索内容' });

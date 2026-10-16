@@ -5,6 +5,21 @@ var StateService = require('../services/state.service');
 
 var router = express.Router();
 
+// 数值钳制（审计 🟡-1）：PUT /api/state 是客户端全量覆盖语义，xp/level/streak 等
+// 完全客户端权威。这里是临时边界防御（clamp 不 400——400 会打断正常同步），
+// 彻底方案是服务端事件记账（按 learning_activities 对账重算），另行排期。
+var MAX_XP = 1000000;
+var MAX_STREAK_DAYS = 3650;
+var MAX_DAILY_XP = 10000;
+
+function clampNum(value, min, max, fallback) {
+  var n = parseInt(value, 10);
+  if (isNaN(n)) return fallback;
+  if (n < min) return min;
+  if (n > max) return max;
+  return n;
+}
+
 // GET /api/state - Load full state
 router.get('/', authenticateToken, async function(req, res, next) {
   try {
@@ -20,6 +35,27 @@ router.put('/', authenticateToken, async function(req, res, next) {
   try {
     var s = req.body;
     var userId = req.userId;
+
+    // nickname/avatarEmoji 经此路径入库并跨用户展示（排行榜/好友），与 /auth/profile 同款校验（审计 🔴-2 旁路）
+    if (s.nickname !== undefined && s.nickname !== null) {
+      if (typeof s.nickname !== 'string' || s.nickname.length > 30
+        || !/^[a-zA-Z0-9_\u4e00-\u9fa5·\-\s]+$/.test(s.nickname)) {
+        return res.status(400).json({ error: '昵称只能包含中文、字母、数字、空格、下划线、连字符，且不超过30个字符' });
+      }
+    }
+    if (s.avatarEmoji !== undefined && s.avatarEmoji !== null) {
+      if (typeof s.avatarEmoji !== 'string' || s.avatarEmoji.length > 10 || /[<>"'`]/.test(s.avatarEmoji)) {
+        return res.status(400).json({ error: '头像表情包含非法字符或超过10个字符' });
+      }
+    }
+
+    // 入库前钳制（审计 🟡-1）：越界值取钳制后数值；level 上限与 xp 联动（floor(xp/100)+1），
+    // 防 level 与 xp 脱钩的离谱值污染排行榜
+    var xp = clampNum(s.xp, 0, MAX_XP, 0);
+    var level = clampNum(s.level, 1, Math.floor(xp / 100) + 1, 1);
+    var streak = clampNum(s.streak, 0, MAX_STREAK_DAYS, 0);
+    var dailyXpEarned = clampNum(s.dailyXpEarned, 0, MAX_DAILY_XP, 0);
+
     var conn = await pool.getConnection();
 
     try {
@@ -44,8 +80,8 @@ router.put('/', authenticateToken, async function(req, res, next) {
           data_version=VALUES(data_version),
           nickname=VALUES(nickname), avatar_emoji=VALUES(avatar_emoji)`,
         [
-          userId, s.xp || 0, s.level || 1, s.streak || 0,
-          s.lastStudyDate || null, s.dailyXpEarned || 0, s.dailyGoal || 20,
+          userId, xp, level, streak,
+          s.lastStudyDate || null, dailyXpEarned, s.dailyGoal || 20,
           s.dailyWordGoal || 10, s.dailyDate || null,
           s.darkMode ? 1 : 0, s.animationEnabled !== false ? 1 : 0,
           s.speechRate || 1, s.speechAccent || 'en-US',
@@ -161,7 +197,7 @@ router.put('/', authenticateToken, async function(req, res, next) {
 
       // Upsert daily_xp_records for today
       var today = new Date().toISOString().split('T')[0];
-      var todayXp = s.dailyXpEarned || 0;
+      var todayXp = dailyXpEarned; // 钳制后的当日 XP（与 user_profiles 同源）
       var todayQuestions = 0;
       var todayCorrect = 0;
       if (s.questionRecords) {

@@ -89,6 +89,25 @@ describe('ReadingService', function () {
       expect(result.success).toBe(true);
       expect(result.pagination.total).toBe(1);
     });
+
+    it('审计 🟡-3: search 过滤的 LIKE 通配符被转义，SQL 带 ESCAPE 子句', async function () {
+      pool.query
+        .mockImplementationOnce(function (sql, params) {
+          expect(sql).toContain("rp.title LIKE ? ESCAPE '\\\\'"); // SQL 文本 ESCAPE '\\'
+          expect(params).toEqual(['%a\\%b%', '%a\\%b%']); // COUNT 只带过滤参数（title+content 两个绑定）
+          return ok([{ total: 0 }]);
+        })
+        .mockImplementationOnce(function (sql, params) {
+          expect(params[0]).toBe(7);            // join userId 在前
+          expect(params[1]).toBe('%a\\%b%');
+          return ok([]);
+        });
+
+      var result = await ReadingService.getPassages(7, { page: 1, limit: 10, search: 'a%b' });
+
+      expect(result.success).toBe(true);
+      expect(result.pagination.total).toBe(0);
+    });
   });
 
   describe('getProgress', function () {

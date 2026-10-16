@@ -16,6 +16,9 @@ var XpService = require('./xp.service');
 var LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 var SORT_COLUMNS = { created_at: 'd.created_at', title: 'd.title', duration: 'd.duration', difficulty: 'd.difficulty' };
 
+// 同一 (userId, itemId) 每日理解题提交 XP 上限（审计 🟡-2）：第 21 次起仍判分但不发 XP
+var DAILY_SUBMIT_XP_LIMIT = 20;
+
 function clampInt(value, min, max, fallback) {
   var n = parseInt(value, 10);
   if (isNaN(n)) return fallback;
@@ -283,6 +286,16 @@ var ListeningService = {
         return { success: false, notFound: true, message: itemType === 'dialogue' ? '听力对话不存在' : '听力短文不存在' };
       }
 
+      // 每日提交计数（审计 🟡-2，XP 防刷）：同一 (userId, itemId) 当日已提交次数，
+      // 超过 20 次后（第 21 次起）仍判分仍落库但不发 XP。一条 COUNT 查询实现。
+      var [attemptRows] = await conn.query(
+        "SELECT COUNT(*) AS cnt FROM learning_activities " +
+        "WHERE user_id = ? AND activity_type = 'comprehension' AND item_type = ? AND item_id = ? " +
+        "AND created_at >= CURDATE()",
+        [userId, itemType === 'dialogue' ? 'listening_dialogue' : 'listening_script', itemId]
+      );
+      var xpCapped = !!(attemptRows[0] && Number(attemptRows[0].cnt) >= DAILY_SUBMIT_XP_LIMIT);
+
       var [questionRows] = await conn.query(
         'SELECT id, correct_index, options FROM listening_questions WHERE item_type = ? AND item_id = ?',
         [itemType, itemId]
@@ -298,17 +311,16 @@ var ListeningService = {
         var ans = answers[i];
         var questionId = parseInt(ans.questionId, 10);
         var question = questionMap[questionId];
-        var options = question ? parseJsonField(question.options, []) : [];
         var userIndex = parseInt(ans.answer, 10);
         var isCorrect = question ? userIndex === question.correct_index : false;
         if (isCorrect) correctCount++;
 
+        // 审计 🟡-2（答案泄露）：响应只保留对错与用户答案，不下发 correctIndex/correctAnswer
+        // ——前端逐题回顾只需要对错；详情端点本就不含答案，提交端点补齐同口径。
         results.push({
           questionId: questionId,
           userAnswer: ans.answer,
-          correct: isCorrect,
-          correctIndex: question ? question.correct_index : null,
-          correctAnswer: (question && options[question.correct_index] !== undefined) ? options[question.correct_index] : null
+          correct: isCorrect
         });
       }
 
@@ -333,9 +345,12 @@ var ListeningService = {
 
       await conn.commit();
 
-      // XP 在事务外统一走 XpService（pool 连接会脱离事务）
-      var xpEarned = 10 + Math.floor(accuracy / 10) * 2;
-      await XpService.award(userId, xpEarned);
+      // XP 在事务外统一走 XpService（pool 连接会脱离事务）；
+      // 超每日上限（审计 🟡-2）：仍返回判分结果，但 xpEarned 归零不发 XP
+      var xpEarned = xpCapped ? 0 : 10 + Math.floor(accuracy / 10) * 2;
+      if (!xpCapped) {
+        await XpService.award(userId, xpEarned);
+      }
 
       return {
         success: true,

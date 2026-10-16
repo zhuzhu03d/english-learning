@@ -5,6 +5,7 @@ var pool = require('../config/database');
 var { authenticateToken, generateToken } = require('../middleware/authMiddleware');
 var logger = require('../utils/logger');
 var StateService = require('../services/state.service');
+var { validatePasswordStrength } = require('../utils/password-policy');
 
 var router = express.Router();
 
@@ -21,8 +22,10 @@ router.post('/register', async function(req, res, next) {
     if (!/^[a-zA-Z0-9_\u4e00-\u9fa5]+$/.test(username)) {
       return res.status(400).json({ error: '用户名只能包含字母、数字、下划线或中文' });
     }
-    if (!password || password.length < 6) {
-      return res.status(400).json({ error: '密码至少6个字符' });
+    // 密码策略（审计 🟡-6）：≥8 字符 + 常见弱口令黑名单，与改密/重置三处同口径
+    var strength = validatePasswordStrength(password);
+    if (!strength.valid) {
+      return res.status(400).json({ error: strength.error });
     }
 
     // Check if user exists
@@ -109,11 +112,14 @@ router.post('/login', async function(req, res, next) {
       // Increment login attempts
       var attempts = (user.login_attempts || 0) + 1;
       if (attempts >= 5) {
+        // 分段退避（审计 🟡-5）：5-9 次 30 秒；10-19 次 5 分钟；≥20 次 30 分钟。
+        // 锁定判定仍读 locked_until（分支上方），此处只负责写入新的锁定时长。
+        var lockSeconds = attempts >= 20 ? 1800 : attempts >= 10 ? 300 : 30;
         await pool.execute(
-          'UPDATE users SET login_attempts = ?, locked_until = DATE_ADD(NOW(), INTERVAL 30 SECOND) WHERE id = ?',
-          [attempts, user.id]
+          'UPDATE users SET login_attempts = ?, locked_until = DATE_ADD(NOW(), INTERVAL ? SECOND) WHERE id = ?',
+          [attempts, lockSeconds, user.id]
         );
-        return res.status(429).json({ error: '登录尝试过多，请 30 秒后再试' });
+        return res.status(429).json({ error: '登录尝试过多，请 ' + lockSeconds + ' 秒后再试' });
       } else {
         await pool.execute(
           'UPDATE users SET login_attempts = ? WHERE id = ?',
@@ -156,8 +162,10 @@ router.post('/change-password', authenticateToken, async function(req, res, next
     if (!oldPassword || !newPassword) {
       return res.status(400).json({ error: '请输入旧密码和新密码' });
     }
-    if (newPassword.length < 6) {
-      return res.status(400).json({ error: '新密码至少6个字符' });
+    // 密码策略（审计 🟡-6）：与注册/重置三处同口径
+    var strength = validatePasswordStrength(newPassword);
+    if (!strength.valid) {
+      return res.status(400).json({ error: '新' + strength.error });
     }
 
     var [users] = await pool.execute('SELECT password_hash FROM users WHERE id = ?', [req.userId]);
@@ -225,8 +233,16 @@ router.put('/profile', authenticateToken, async function(req, res, next) {
     if (nickname !== undefined && (typeof nickname !== 'string' || nickname.length > 30)) {
       return res.status(400).json({ error: '昵称最多30个字符' });
     }
+    // 昵称会经排行榜/好友列表下发到其他用户的页面，必须是纯文本（审计 🔴-2）
+    if (nickname && !/^[a-zA-Z0-9_\u4e00-\u9fa5·\-\s]+$/.test(nickname)) {
+      return res.status(400).json({ error: '昵称只能包含中文、字母、数字、空格、下划线、连字符' });
+    }
     if (avatarEmoji !== undefined && (typeof avatarEmoji !== 'string' || avatarEmoji.length > 10)) {
       return res.status(400).json({ error: '头像表情最多10个字符' });
+    }
+    // 头像表情同样跨用户展示，拒绝标记字符（emoji 本身允许）
+    if (avatarEmoji && /[<>"'`]/.test(avatarEmoji)) {
+      return res.status(400).json({ error: '头像表情包含非法字符' });
     }
 
     await pool.execute(

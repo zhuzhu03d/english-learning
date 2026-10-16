@@ -115,6 +115,19 @@ router.post('/start', authenticateToken, async function(req, res, next) {
       );
     }
 
+    // 审计 🟠-6：响应剥离每题 correctAnswer——判分来源是上面已落表的
+    // game_session_questions.correct_answer（服务端留存），客户端无需也无权拿到；
+    // 下发即等于 /submit 全对无限刷 XP + 秒解锁 perfect_game 成就。
+    var safeQuestions = questions.map(function(q) {
+      var copy = {};
+      for (var key in q) {
+        if (Object.prototype.hasOwnProperty.call(q, key) && key !== 'correctAnswer') {
+          copy[key] = q[key];
+        }
+      }
+      return copy;
+    });
+
     res.status(201).json({
       message: '游戏已开始',
       sessionId: sessionId,
@@ -122,7 +135,7 @@ router.post('/start', authenticateToken, async function(req, res, next) {
       difficulty: difficulty,
       mode: mode,
       questionCount: questions.length,
-      questions: questions,
+      questions: safeQuestions,
       timeLimit: mode === 'timed' ? questionCount * 15 : null
     });
   } catch (err) {
@@ -145,94 +158,123 @@ router.post('/submit', authenticateToken, async function(req, res, next) {
     if (!Array.isArray(answers) || answers.length === 0) {
       return res.status(400).json({ error: '请提供答案' });
     }
-
-    // Verify session exists and belongs to user
-    var [sessionCheck] = await pool.execute(
-      'SELECT gs.*, gt.name AS game_name, gt.points_multiplier, gt.category FROM game_sessions gs ' +
-      'INNER JOIN game_types gt ON gt.id = gs.game_type_id WHERE gs.id = ? AND gs.user_id = ? AND gs.status = "in_progress"',
-      [sessionId, req.userId]
-    );
-
-    if (!sessionCheck[0]) {
-      return res.status(404).json({ error: '游戏会话不存在或已结束' });
+    // 审计 🟠-3 同款：answers 硬上限（判分循环以 sessionQuestions.length 封顶，
+    // 这里再拒超长数组，防构造巨型 body）
+    if (answers.length > 50) {
+      return res.status(400).json({ error: '答案数量超过上限（50 条）' });
     }
-
-    var session = sessionCheck[0];
-
-    // Get the actual questions for this session
-    var [sessionQuestions] = await pool.execute(
-      'SELECT id, question_order, question_data, correct_answer, points FROM game_session_questions WHERE session_id = ? ORDER BY question_order',
-      [sessionId]
-    );
 
     var totalPoints = 0;
     var earnedPoints = 0;
     var correctAnswers = 0;
     var detailedResults = [];
+    var finalScore = 0;
+    var accuracy = 0;
+    var xpEarned = 0;
+    var conn;
 
-    for (var j = 0; j < answers.length && j < sessionQuestions.length; j++) {
-      var answer = answers[j];
-      var sq = sessionQuestions[j];
+    try {
+      conn = await pool.getConnection();
+      await conn.beginTransaction();
 
-      var isCorrect = String(answer.selectedAnswer || '').trim().toLowerCase() === String(sq.correct_answer || '').trim().toLowerCase();
-      totalPoints += sq.points || 0;
+      // 审计 🟠-4：会话行校验移入事务并 FOR UPDATE 行锁——旧代码校验在事务外且
+      // 收尾 UPDATE 无状态守卫，并发双提交可各领一份 XP/成就。行锁后二次提交在此即 404。
+      var [sessionCheck] = await conn.execute(
+        'SELECT gs.*, gt.name AS game_name, gt.points_multiplier, gt.category FROM game_sessions gs ' +
+        'INNER JOIN game_types gt ON gt.id = gs.game_type_id WHERE gs.id = ? AND gs.user_id = ? AND gs.status = "in_progress" FOR UPDATE',
+        [sessionId, req.userId]
+      );
 
-      if (isCorrect) {
-        earnedPoints += sq.points || 0;
-        correctAnswers++;
+      if (!sessionCheck[0]) {
+        await conn.rollback();
+        return res.status(404).json({ error: '游戏会话不存在或已结束' });
       }
 
-      detailedResults.push({
-        questionOrder: sq.question_order,
-        isCorrect: isCorrect,
-        correctAnswer: sq.correct_answer,
-        userAnswer: answer.selectedAnswer,
-        points: isCorrect ? (sq.points || 0) : 0
-      });
+      var session = sessionCheck[0];
 
-      // Save individual answer
-      await pool.execute(
-        'INSERT INTO game_session_answers (session_id, question_id, selected_answer, is_correct, answered_at) VALUES (?, ?, ?, ?, NOW())',
-        [sessionId, sq.id, answer.selectedAnswer || '', isCorrect]
+      // Get the actual questions for this session（判分来源：服务端落表的
+      // game_session_questions.correct_answer，不依赖客户端回传答案）
+      var [sessionQuestions] = await conn.execute(
+        'SELECT id, question_order, question_data, correct_answer, points FROM game_session_questions WHERE session_id = ? ORDER BY question_order',
+        [sessionId]
       );
+
+      for (var j = 0; j < answers.length && j < sessionQuestions.length; j++) {
+        var answer = answers[j];
+        var sq = sessionQuestions[j];
+
+        var isCorrect = String(answer.selectedAnswer || '').trim().toLowerCase() === String(sq.correct_answer || '').trim().toLowerCase();
+        totalPoints += sq.points || 0;
+
+        if (isCorrect) {
+          earnedPoints += sq.points || 0;
+          correctAnswers++;
+        }
+
+        detailedResults.push({
+          questionOrder: sq.question_order,
+          isCorrect: isCorrect,
+          correctAnswer: sq.correct_answer,
+          userAnswer: answer.selectedAnswer,
+          points: isCorrect ? (sq.points || 0) : 0
+        });
+
+        // Save individual answer
+        await conn.execute(
+          'INSERT INTO game_session_answers (session_id, question_id, selected_answer, is_correct, answered_at) VALUES (?, ?, ?, ?, NOW())',
+          [sessionId, sq.id, answer.selectedAnswer || '', isCorrect]
+        );
+      }
+
+      // Apply multiplier
+      finalScore = Math.round(earnedPoints * (session.points_multiplier || 1));
+      accuracy = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 0;
+
+      // Update session status
+      // 审计 🟠-4：UPDATE 加状态守卫 + affectedRows 校验（行锁外的二道防线）
+      var [sessionUpd] = await conn.execute(
+        'UPDATE game_sessions SET status = "completed", score = ?, correct_answers = ?, total_questions = ?, accuracy = ?, time_spent = ?, completed_at = NOW() WHERE id = ? AND status = "in_progress"',
+        [finalScore, correctAnswers, session.question_count, accuracy, timeSpent, sessionId]
+      );
+      if (!sessionUpd || sessionUpd.affectedRows !== 1) {
+        await conn.rollback();
+        return res.status(409).json({ error: '游戏会话状态已变更，请勿重复提交' });
+      }
+
+      // Save to game history
+      await conn.execute(
+        'INSERT INTO game_history (user_id, game_type_id, session_id, score, correct_answers, total_questions, accuracy, difficulty, mode, time_spent, played_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())',
+        [req.userId, session.game_type_id, sessionId, finalScore, correctAnswers, session.question_count, accuracy, session.difficulty, session.mode, timeSpent]
+      );
+
+      // Update game type play count
+      await conn.execute(
+        'UPDATE game_types SET play_count = COALESCE(play_count, 0) + 1 WHERE id = ?',
+        [session.game_type_id]
+      );
+
+      // Award XP
+      xpEarned = Math.round(finalScore / 5) + (accuracy >= 80 ? 15 : accuracy >= 50 ? 8 : 3);
+      await conn.execute(
+        'UPDATE user_profiles SET xp = xp + ?, daily_xp_earned = daily_xp_earned + ? WHERE user_id = ?',
+        [xpEarned, xpEarned, req.userId]
+      );
+
+      // Log activity
+      await conn.execute(
+        'INSERT INTO learning_activities (user_id, activity_type, item_type, item_id, metadata, created_at) VALUES (?, "complete_game", "game_session", ?, ?, NOW())',
+        [req.userId, sessionId, JSON.stringify({ gameName: session.game_name, score: finalScore, accuracy: accuracy, xpEarned: xpEarned })]
+      );
+
+      await conn.commit();
+    } catch (txErr) {
+      if (conn) { try { await conn.rollback(); } catch (rbErr) { /* 连接归还时兜底 */ } }
+      throw txErr;
+    } finally {
+      if (conn) conn.release();
     }
 
-    // Apply multiplier
-    var finalScore = Math.round(earnedPoints * (session.points_multiplier || 1));
-    var accuracy = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 0;
-
-    // Update session status
-    await pool.execute(
-      'UPDATE game_sessions SET status = "completed", score = ?, correct_answers = ?, total_questions = ?, accuracy = ?, time_spent = ?, completed_at = NOW() WHERE id = ?',
-      [finalScore, correctAnswers, session.question_count, accuracy, timeSpent, sessionId]
-    );
-
-    // Save to game history
-    await pool.execute(
-      'INSERT INTO game_history (user_id, game_type_id, session_id, score, correct_answers, total_questions, accuracy, difficulty, mode, time_spent, played_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())',
-      [req.userId, session.game_type_id, sessionId, finalScore, correctAnswers, session.question_count, accuracy, session.difficulty, session.mode, timeSpent]
-    );
-
-    // Update game type play count
-    await pool.execute(
-      'UPDATE game_types SET play_count = COALESCE(play_count, 0) + 1 WHERE id = ?',
-      [session.game_type_id]
-    );
-
-    // Award XP
-    var xpEarned = Math.round(finalScore / 5) + (accuracy >= 80 ? 15 : accuracy >= 50 ? 8 : 3);
-    await pool.execute(
-      'UPDATE user_profiles SET xp = xp + ?, daily_xp_earned = daily_xp_earned + ? WHERE user_id = ?',
-      [xpEarned, xpEarned, req.userId]
-    );
-
-    // Log activity
-    await pool.execute(
-      'INSERT INTO learning_activities (user_id, activity_type, item_type, item_id, metadata, created_at) VALUES (?, "complete_game", "game_session", ?, ?, NOW())',
-      [req.userId, sessionId, JSON.stringify({ gameName: session.game_name, score: finalScore, accuracy: accuracy, xpEarned: xpEarned })]
-    );
-
-    // Check for game-related achievements
+    // 成就为非关键副作用：事务提交后再走 pool（失败仅告警，不回滚主流程）
     await checkGameAchievements(req.userId, finalScore, accuracy);
 
     res.status(201).json({

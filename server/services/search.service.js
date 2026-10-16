@@ -1,7 +1,11 @@
 var pool = require('../config/database');
+var { escapeLike } = require('../utils/escape-like');
 
 /**
  * SearchService - Full-text search across vocabulary, passages, topics
+ *
+ * LIKE 口径（审计 🟡-3）：用户输入一律经 escapeLike 转义（\ % _）后再拼 %...%，
+ * SQL 端每个 LIKE 谓词带 ESCAPE '\\'（JS 源码四个反斜杠，MySQL 解析为单反斜杠转义符）。
  */
 var SearchService = {
 
@@ -65,7 +69,7 @@ var SearchService = {
     var term = (query || '').trim();
     if (!term) return { items: [], count: 0 };
 
-    var result = await this._searchGrammarTopics('%' + term + '%', opts.limit || 15);
+    var result = await this._searchGrammarTopics(term, opts.limit || 15);
     var items = result.items || [];
     if (opts.level) {
       items = items.filter(function(it) { return it.level === opts.level; });
@@ -87,7 +91,7 @@ var SearchService = {
     var term = (query || '').trim();
     if (!term) return { items: [], count: 0 };
 
-    var result = await this._searchReadingPassages('%' + term + '%', opts.limit || 15, userId);
+    var result = await this._searchReadingPassages(term, opts.limit || 15, userId);
     var items = result.items || [];
     if (opts.level) {
       items = items.filter(function(it) { return it.level === opts.level; });
@@ -125,7 +129,7 @@ var SearchService = {
         return { success: false, error: 'Search query too long (max 200 chars)' };
       }
 
-      var searchTerm = '%' + query.trim() + '%';
+      var term = query.trim();
       var limit = Math.min(options.limit || 20, 100);
       var userId = options.userId || null;
       var results = {};
@@ -133,16 +137,16 @@ var SearchService = {
       var types = options.types || ['vocabulary', 'grammar_topics', 'reading_passages', 'writing_topics'];
 
       if (types.indexOf('vocabulary') !== -1) {
-        results.vocabulary = await this._searchVocabulary(searchTerm, limit, userId);
+        results.vocabulary = await this._searchVocabulary(term, limit, userId);
       }
       if (types.indexOf('grammar_topics') !== -1) {
-        results.grammarTopics = await this._searchGrammarTopics(searchTerm, limit);
+        results.grammarTopics = await this._searchGrammarTopics(term, limit);
       }
       if (types.indexOf('reading_passages') !== -1) {
-        results.readingPassages = await this._searchReadingPassages(searchTerm, limit, userId);
+        results.readingPassages = await this._searchReadingPassages(term, limit, userId);
       }
       if (types.indexOf('writing_topics') !== -1) {
-        results.writingTopics = await this._searchWritingTopics(searchTerm, limit);
+        results.writingTopics = await this._searchWritingTopics(term, limit);
       }
 
       var totalResults = 0;
@@ -183,7 +187,7 @@ var SearchService = {
       }
 
       var term = query.trim();
-      var searchTerm = '%' + term + '%';
+      var searchTerm = '%' + escapeLike(term) + '%';
       var limit = Math.min(opts.limit || 20, 50);
       var params = [];
       var userJoin = '';
@@ -199,10 +203,10 @@ var SearchService = {
         'COALESCE(ul.mastery_level, 0) AS user_mastery, ' +
         'COALESCE(ul.is_favorite, 0) AS is_favorite ' +
         'FROM vocabulary v ' + userJoin + ' ' +
-        'WHERE v.word LIKE ? OR v.definition LIKE ? OR v.translation LIKE ? ' +
-        'ORDER BY CASE WHEN v.word = ? THEN 0 WHEN v.word LIKE ? THEN 1 ELSE 2 END, v.frequency DESC LIMIT ?';
+        "WHERE v.word LIKE ? ESCAPE '\\\\' OR v.definition LIKE ? ESCAPE '\\\\' OR v.translation LIKE ? ESCAPE '\\\\' " +
+        "ORDER BY CASE WHEN v.word = ? THEN 0 WHEN v.word LIKE ? ESCAPE '\\\\' THEN 1 ELSE 2 END, v.frequency DESC LIMIT ?";
 
-      params.push(searchTerm, searchTerm, searchTerm, term.toLowerCase(), term + '%', limit);
+      params.push(searchTerm, searchTerm, searchTerm, term.toLowerCase(), escapeLike(term) + '%', limit);
       var [rows] = await pool.query(sql, params);
 
       return { items: rows, count: rows.length };
@@ -215,9 +219,11 @@ var SearchService = {
   /**
    * Search vocabulary words
    * @private
+   * @param {string} term - Raw (unwrapped) search term; escaped here before wrapping.
    */
-  async _searchVocabulary(searchTerm, limit, userId) {
+  async _searchVocabulary(term, limit, userId) {
     try {
+      var searchTerm = '%' + escapeLike(term) + '%';
       var params = [searchTerm, searchTerm, searchTerm];
       var userJoin = '';
       if (userId) {
@@ -232,16 +238,14 @@ var SearchService = {
                COALESCE(ul.is_favorite, 0) as is_favorite
         FROM vocabulary v
         ${userJoin}
-        WHERE v.word LIKE ? OR v.definition LIKE ? OR v.translation LIKE ?
+        WHERE v.word LIKE ? ESCAPE '\\\\' OR v.definition LIKE ? ESCAPE '\\\\' OR v.translation LIKE ? ESCAPE '\\\\'
         ORDER BY
-          CASE WHEN v.word = ? THEN 0 WHEN v.word LIKE ? THEN 1 ELSE 2 END,
+          CASE WHEN v.word = ? THEN 0 WHEN v.word LIKE ? ESCAPE '\\\\' THEN 1 ELSE 2 END,
           v.frequency DESC
         LIMIT ?
       `;
-      // searchTerm wraps the raw term in '%...%': strip the wildcards back off
-      // so the relevance-sort bind params get the plain term.
-      var term = searchTerm.slice(1, -1);
-      params.push(term.toLowerCase(), term + '%', limit);
+      // 精确命中用原始词（= 比较不走 LIKE 转义）；前缀排序用转义后的词 + % 后缀
+      params.push(term.toLowerCase(), escapeLike(term) + '%', limit);
       var [rows] = await pool.query(sql, params);
       return { items: rows, count: rows.length };
     } catch (err) {
@@ -253,13 +257,15 @@ var SearchService = {
   /**
    * Search grammar topics
    * @private
+   * @param {string} term - Raw (unwrapped) search term; escaped here before wrapping.
    */
-  async _searchGrammarTopics(searchTerm, limit) {
+  async _searchGrammarTopics(term, limit) {
     try {
+      var searchTerm = '%' + escapeLike(term) + '%';
       var sql = `
         SELECT id, title, description, level, category, icon, exercise_count
         FROM grammar_topics
-        WHERE title LIKE ? OR description LIKE ?
+        WHERE title LIKE ? ESCAPE '\\\\' OR description LIKE ? ESCAPE '\\\\'
         ORDER BY exercise_count DESC
         LIMIT ?
       `;
@@ -273,9 +279,11 @@ var SearchService = {
   /**
    * Search reading passages
    * @private
+   * @param {string} term - Raw (unwrapped) search term; escaped here before wrapping.
    */
-  async _searchReadingPassages(searchTerm, limit, userId) {
+  async _searchReadingPassages(term, limit, userId) {
     try {
+      var searchTerm = '%' + escapeLike(term) + '%';
       var params = [searchTerm, searchTerm];
       if (userId) {
         params.unshift(userId);
@@ -289,7 +297,7 @@ var SearchService = {
                COALESCE(rc.completed_at, NULL) as last_read
         FROM reading_passages rp
         ${userJoin}
-        WHERE rp.title LIKE ? OR rp.content LIKE ?
+        WHERE rp.title LIKE ? ESCAPE '\\\\' OR rp.content LIKE ? ESCAPE '\\\\'
         ORDER BY rp.level ASC
         LIMIT ?
       `;
@@ -304,13 +312,15 @@ var SearchService = {
   /**
    * Search writing topics
    * @private
+   * @param {string} term - Raw (unwrapped) search term; escaped here before wrapping.
    */
-  async _searchWritingTopics(searchTerm, limit) {
+  async _searchWritingTopics(term, limit) {
     try {
+      var searchTerm = '%' + escapeLike(term) + '%';
       var sql = `
         SELECT id, title, description, difficulty, topic_type, category, word_limit_min, word_limit_max
         FROM writing_topics
-        WHERE is_active = 1 AND (title LIKE ? OR prompt_text LIKE ? OR description LIKE ?)
+        WHERE is_active = 1 AND (title LIKE ? ESCAPE '\\\\' OR prompt_text LIKE ? ESCAPE '\\\\' OR description LIKE ? ESCAPE '\\\\')
         ORDER BY difficulty ASC
         LIMIT ?
       `;
@@ -335,11 +345,11 @@ var SearchService = {
       var sql = `
         SELECT word, translation, part_of_speech, level
         FROM vocabulary
-        WHERE word LIKE ?
+        WHERE word LIKE ? ESCAPE '\\\\'
         ORDER BY frequency DESC, LENGTH(word) ASC
         LIMIT ?
       `;
-      var [rows] = await pool.query(sql, [prefix + '%', limit]);
+      var [rows] = await pool.query(sql, [escapeLike(prefix) + '%', limit]);
 
       return { success: true, suggestions: rows.map(function(r) { return r.word; }), details: rows };
     } catch (err) {
@@ -361,7 +371,7 @@ var SearchService = {
     opts = opts || {};
     try {
       var limit = Math.min(opts.limit || 20, 50);
-      var searchTerm = '%' + query + '%';
+      var searchTerm = '%' + escapeLike(query) + '%';
 
       var sql = `
         SELECT u.id, u.username, up.nickname, up.avatar_emoji,
@@ -369,7 +379,7 @@ var SearchService = {
         FROM users u
         LEFT JOIN user_profiles up ON up.user_id = u.id
         WHERE u.id != ?
-          AND (u.username LIKE ? OR up.nickname LIKE ?)
+          AND (u.username LIKE ? ESCAPE '\\\\' OR up.nickname LIKE ? ESCAPE '\\\\')
         ORDER BY up.xp DESC
         LIMIT ?
       `;

@@ -40,12 +40,40 @@ validateConfig();
 
 var app = express();
 
-// 复审 S2：信任代理层，让 req.ip / rate-limit 取真实客户端 IP（非代理 IP）
-// 生产环境在反代（nginx/ALB）后必设，否则限流按代理 IP 合并失效
-app.set('trust proxy', 1);
+// 复审 S2 & 审计 🟠-5：仅在明确反代部署（TRUST_PROXY=true）时信任 X-Forwarded-For。
+// 无条件 trust proxy=1 时，直连部署下攻击者可每请求伪造 XFF 轮换 IP，
+// 使登录限流（5/min/IP）与全局限流全部失效，且 session 审计 IP 可被污染。
+// 生产在 nginx/ALB 后部署时须在 .env 显式设置 TRUST_PROXY=true。
+app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : false);
 
 // Security headers
-app.use(helmet({ contentSecurityPolicy: false }));
+// 审计 🟠-2：CSP 由禁用改为启用（配合 🔴-1/🔴-2 的 XSS 修复做纵深防御）。
+// 前置调查结论（2026-10-16 grep 根目录 index.html / templates/ / js/ / app.js）：
+//   - 无内联 <script> 块、无 eval/new Function，脚本全部外链同源 → script-src 'self'
+//   - 原 5 个内联 onclick 话题 chips 已改为 data-chat-prompt + 事件委托（e2e 落地，
+//     2026-10-17），script-src 不再需要 'unsafe-hashes' 与任何哈希
+//   - style-src 保留 'unsafe-inline'：前端大量使用行内 style="..."（仅样式，遗留面）
+//   - connect-src 额外放行 https://open.bigmodel.cn：app.js callGLM 在服务端代理不可用
+//     时回退为浏览器直连 BYO Key（index.html"获取 Key"功能），不放开会静默破坏该特性
+//   - media-src/blob: img-src/blob:/data: 覆盖录音回放（URL.createObjectURL）与头像
+app.use(helmet({
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      'default-src': ["'self'"],
+      'script-src': ["'self'"],
+      'style-src': ["'self'", "'unsafe-inline'"],
+      'img-src': ["'self'", 'data:', 'blob:'],
+      'connect-src': ["'self'", 'https://open.bigmodel.cn'],
+      'media-src': ["'self'", 'blob:'],
+      'font-src': ["'self'", 'data:'],
+      'object-src': ["'none'"],
+      'base-uri': ["'self'"],
+      'form-action': ["'self'"],
+      'frame-ancestors': ["'none'"]
+    }
+  }
+}));
 
 // CORS
 app.use(cors({
@@ -103,7 +131,8 @@ app.use('/api/grammar', authenticateToken, require('./routes/grammar'));
 app.use('/api/reading', authenticateToken, require('./routes/reading'));
 // P1 切片：listening 模块上线（018_listening_schema + seed-listening + service B 代重写）
 app.use('/api/listening', authenticateToken, require('./routes/listening'));
-// app.use('/api/writing', authenticateToken, require('./routes/writing'));
+// P1 切片：writing 模块上线（019_writing_schema + seed-writing + 契约修复 + AI 降级本地规则评估）
+app.use('/api/writing', authenticateToken, require('./routes/writing'));
 // app.use('/api/speaking', authenticateToken, require('./routes/speaking'));
 // P1 切片：achievements 模块上线（路由 SQL 对齐 schema + 挂载）
 app.use('/api/achievements', authenticateToken, require('./routes/achievements'));
@@ -118,9 +147,78 @@ app.use('/api/notifications', authenticateToken, require('./routes/notifications
 // P1 切片：search 模块上线（service 适配 + 挂载）
 app.use('/api/search', authenticateToken, require('./routes/search'));
 // app.use('/api/reports', authenticateToken, require('./routes/reports'));
-// app.use('/api/upload', authenticateToken, require('./routes/upload'));
+// P1 切片：upload 模块上线（020_uploads：users.avatar_url + file_uploads 反推建表；
+// avatar 契约修复：5MB 仅图片 multer + {success,url} 响应 + 400 中文错误映射）。
+// 旧注释挂载在挂载层包 authenticateToken，现路由内部已逐端点鉴权（avatar/audio/delete），
+// 挂载层不再重复包裹。
+app.use('/api/upload', require('./routes/upload'));
+// P1 切片：uploads 静态目录直出——头像 url "/uploads/avatars/<文件名>" 供 <img src>
+// 直接使用，静态访问不要求登录；须挂在前端根静态之前，避免被 ../ 根目录 static 抢先 miss。
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// 审计 🟠-1：根目录 static 会把整个仓库免鉴权直出（后端源码、migrations、
+// server/logs/requests.log、docs/ 审计文档、jest-result.json、.git/ 等），
+// 且 /server/uploads/** 二次暴露上传目录。此处为根 static 的前置封锁中间件：
+// 命中封锁清单的请求一律 404；/api/* 与 /uploads/* 挂载在本中间件之前，不受影响。
+// 必须保持可访问的前端资产（index.html/app.js/api.js/style.css/vocab-data.js/
+// css//js//data//templates/）均不在封锁清单内，SPA fallback 行为不受影响。
+var BLOCKED_STATIC_PREFIXES = [
+  '/server',      // 后端源码、migrations、logs、config、二次暴露的 /server/uploads
+  '/docs',        // 审计报告等文档
+  '/tests',       // 测试代码
+  '/scripts',     // 根目录脚本（server/scripts 已被 /server 覆盖）
+  '/node_modules',
+  '/coverage'
+];
+// 源码/配置/数据类扩展名：前端资产只需 .html/.js/.css/.ico/.png/.mp3 等，
+// .md/.py/.sql/.log/.json 等一律不直出（根级 package.json、jest-result.json、
+// *.md 审计文档、extract_words.py、migrations 全部被覆盖）
+var BLOCKED_STATIC_EXT_RE = /\.(md|markdown|py|sql|log|json|env|lock|sh|bash|bat|ps1|pem|key|crt|yml|yaml)$/i;
+
+// 解码 URL 路径（循环至多 3 次以防 %252e 双重编码），畸形编码返回 null
+function decodeStaticPath(p) {
+  var decoded = p;
+  for (var i = 0; i < 3; i++) {
+    var next;
+    try {
+      next = decodeURIComponent(decoded);
+    } catch (err) {
+      return null;
+    }
+    if (next === decoded) return decoded;
+    decoded = next;
+  }
+  return decoded;
+}
+
+function blockRepoStatic(req, res, next) {
+  var decoded = decodeStaticPath(req.path);
+  if (decoded === null) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  // 反斜杠归一为斜杠（Windows 下 static 解析 \ 为分隔符）
+  decoded = decoded.replace(/\\/g, '/');
+  var lower = decoded.toLowerCase();
+  for (var i = 0; i < BLOCKED_STATIC_PREFIXES.length; i++) {
+    if (lower.indexOf(BLOCKED_STATIC_PREFIXES[i]) === 0) {
+      return res.status(404).json({ error: 'Not found' });
+    }
+  }
+  var segments = decoded.split('/');
+  for (var j = 0; j < segments.length; j++) {
+    // 点文件/点目录（.env/.git/.zcode/.github 等含未来新增）与 '.'/'..' 穿越段一律封锁
+    if (segments[j].charAt(0) === '.') {
+      return res.status(404).json({ error: 'Not found' });
+    }
+  }
+  if (BLOCKED_STATIC_EXT_RE.test(decoded)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  next();
+}
 
 // Serve static frontend files
+app.use(blockRepoStatic);
 app.use(express.static(path.join(__dirname, '..')));
 
 // 404 for unmatched API routes (all methods), unified JSON body (plan T3.4)

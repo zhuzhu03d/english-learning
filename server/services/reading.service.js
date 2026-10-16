@@ -1,4 +1,5 @@
 var pool = require('../config/database');
+var { escapeLike } = require('../utils/escape-like');
 
 /**
  * ReadingService - Reading comprehension, passages, progress tracking
@@ -28,8 +29,9 @@ var ReadingService = {
         params.push(options.category);
       }
       if (options.search) {
-        conditions.push('(rp.title LIKE ? OR rp.content LIKE ?)');
-        var searchTerm = '%' + options.search + '%';
+        // 审计 🟡-3：LIKE 通配符转义 + ESCAPE 子句（SQL 文本 '\\' 即单反斜杠转义符）
+        conditions.push("(rp.title LIKE ? ESCAPE '\\\\' OR rp.content LIKE ? ESCAPE '\\\\')");
+        var searchTerm = '%' + escapeLike(options.search) + '%';
         params.push(searchTerm, searchTerm);
       }
 

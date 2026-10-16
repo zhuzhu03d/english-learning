@@ -5,6 +5,7 @@ var pool = require('../config/database');
 var { authenticateToken } = require('../middleware/authMiddleware');
 var { sendMail } = require('../utils/mailer');
 var logger = require('../utils/logger');
+var { validatePasswordStrength } = require('../utils/password-policy');
 
 var router = express.Router();
 
@@ -16,33 +17,37 @@ router.post('/bind', authenticateToken, async function(req, res, next) {
       return res.status(400).json({ error: '请输入有效的邮箱地址' });
     }
 
-    // Check if email is already used by another user
+    // Check if email is already used by another user.
+    // 审计 🟡-17（防枚举）：冲突时不再回 409"已被其他用户绑定"，改为与成功一致的
+    // 响应文案（不发邮件、不写库），避免借此探测某邮箱是否已被注册。
     var [existing] = await pool.execute('SELECT id FROM users WHERE email = ? AND id != ?', [email, req.userId]);
-    if (existing.length > 0) {
-      return res.status(409).json({ error: '该邮箱已被其他用户绑定' });
+    var emailTaken = existing.length > 0;
+
+    if (!emailTaken) {
+      // Generate token
+      var token = crypto.randomBytes(32).toString('hex');
+      var tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+      var expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+      // Store token and update email
+      // （审计 🟡-17 遗留：email 仍在验证前写入 users，验证成功前不占用唯一性的
+      // 完整方案需 pending_email 暂存列，改动大列遗留；此处至少保证冲突路径零写入。）
+      await pool.execute(
+        'INSERT INTO email_verification_tokens (user_id, token_hash, type, expires_at) VALUES (?, ?, ?, ?)',
+        [req.userId, tokenHash, 'verify_email', expiresAt]
+      );
+      await pool.execute('UPDATE users SET email = ?, email_verified = 0 WHERE id = ?', [email, req.userId]);
+
+      // Send simulated verification email
+      var verifyUrl = (process.env.APP_URL || 'http://localhost:3000') + '/verify-email?token=' + token;
+      await sendMail(email, '验证您的邮箱地址',
+        '<p>您好！</p><p>请点击以下链接验证您的邮箱：</p>' +
+        '<p><a href="' + verifyUrl + '">' + verifyUrl + '</a></p>' +
+        '<p>此链接24小时内有效。</p>'
+      );
+
+      logger.logOperation(req.userId, 'bind_email', '绑定邮箱: ' + email, req);
     }
-
-    // Generate token
-    var token = crypto.randomBytes(32).toString('hex');
-    var tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-    var expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
-    // Store token and update email
-    await pool.execute(
-      'INSERT INTO email_verification_tokens (user_id, token_hash, type, expires_at) VALUES (?, ?, ?, ?)',
-      [req.userId, tokenHash, 'verify_email', expiresAt]
-    );
-    await pool.execute('UPDATE users SET email = ?, email_verified = 0 WHERE id = ?', [email, req.userId]);
-
-    // Send simulated verification email
-    var verifyUrl = (process.env.APP_URL || 'http://localhost:3000') + '/verify-email?token=' + token;
-    await sendMail(email, '验证您的邮箱地址',
-      '<p>您好！</p><p>请点击以下链接验证您的邮箱：</p>' +
-      '<p><a href="' + verifyUrl + '">' + verifyUrl + '</a></p>' +
-      '<p>此链接24小时内有效。</p>'
-    );
-
-    logger.logOperation(req.userId, 'bind_email', '绑定邮箱: ' + email, req);
 
     res.json({ message: '验证邮件已发送，请查收' });
   } catch (err) { next(err); }
@@ -132,8 +137,10 @@ router.post('/reset-password', async function(req, res, next) {
     if (!token) {
       return res.status(400).json({ error: '请提供重置令牌' });
     }
-    if (!newPassword || newPassword.length < 6) {
-      return res.status(400).json({ error: '新密码至少6个字符' });
+    // 密码策略（审计 🟡-6）：与注册/改密三处同口径
+    var strength = validatePasswordStrength(newPassword);
+    if (!strength.valid) {
+      return res.status(400).json({ error: '新' + strength.error });
     }
 
     var tokenHash = crypto.createHash('sha256').update(token).digest('hex');

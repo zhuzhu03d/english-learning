@@ -58,8 +58,10 @@ describe('encryption (AES-256-GCM)', function() {
     it('decrypt returns null for tampered ciphertext (auth tag mismatch)', function() {
       var cipher = encrypt('secret-value');
       var parts = cipher.split(':');
-      // Flip the first char of the ciphertext to corrupt it
-      parts[2] = '0' + parts[2].slice(1);
+      // Flip the first char of the ciphertext to corrupt it.
+      // 密文首字符是随机 hex（含 1/16 概率本来就是 '0'），固定改 '0' 会偶发改无可改
+      // → 用例随机挂（实测 4/40）；改为翻转成与原值不同的字符，保证必然篡改。
+      parts[2] = (parts[2].charAt(0) === '0' ? '1' : '0') + parts[2].slice(1);
       expect(decrypt(parts.join(':'))).toBeNull();
     });
   });

@@ -7,6 +7,7 @@ server/.env
 # Logs
 *.log
 npm-debug.log*
+server/logs/
 
 # OS files
 .DS_Store
@@ -29,3 +30,6 @@ nul
 # Local agent permissions (machine-specific)
 .claude/
 .zcode/
+
+# User uploads (审计 🟡-9：用户上传物不入库，防止误提交潜在 payload)
+server/uploads/

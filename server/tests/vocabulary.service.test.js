@@ -59,6 +59,23 @@ describe('VocabularyService', function () {
       expect(result.pagination.page).toBe(1);
       expect(result.pagination.limit).toBe(20);
     });
+
+    it('审计 🟡-3: search 过滤的 LIKE 通配符被转义，SQL 带 ESCAPE 子句', async function () {
+      pool.query
+        .mockImplementationOnce(function (sql, params) {
+          expect(sql).toContain("LIKE ? ESCAPE '\\\\'"); // SQL 文本 ESCAPE '\\'（单反斜杠转义符）
+          expect(params).toEqual(['%a\\%b\\_c%', '%a\\%b\\_c%', '%a\\%b\\_c%']); // 三个搜索参数共用同一转义词
+          return queryReturning([{ total: 0 }]);
+        })
+        .mockImplementationOnce(function (sql, params) {
+          expect(params[0]).toBe('%a\\%b\\_c%');
+          return queryReturning([]);
+        });
+
+      var result = await VocabularyService.listWords(1, { search: 'a%b_c' });
+
+      expect(result.pagination.total).toBe(0);
+    });
   });
 
   describe('addToList', function () {

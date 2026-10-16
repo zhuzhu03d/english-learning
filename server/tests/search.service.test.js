@@ -301,4 +301,66 @@ describe('SearchService', function () {
       expect(result.results.vocabulary.items.length).toBe(1);
     });
   });
+
+  describe('LIKE 通配符转义（审计 🟡-3 防回归）', function () {
+    it('searchVocabulary：含 % _ 的词被转义绑定，且 SQL 每个 LIKE 谓词带 ESCAPE 子句', async function () {
+      stubTables({
+        'FROM vocabulary': function (sql, params) {
+          // userId 在前（join），随后三个 WHERE LIKE、精确命中、前缀排序、limit
+          expect(params[1]).toBe('%50\\%\\_off%'); // 转义后包裹
+          expect(params[2]).toBe('%50\\%\\_off%');
+          expect(params[3]).toBe('%50\\%\\_off%');
+          expect(params[4]).toBe('50%_off');      // 精确命中用原始词（= 比较不走转义）
+          expect(params[5]).toBe('50\\%\\_off%'); // 前缀排序同样转义
+          expect(sql).toContain("LIKE ? ESCAPE '\\\\'"); // SQL 文本 ESCAPE '\\'（MySQL 解析为单反斜杠）
+          expect(sql.match(/ESCAPE/g).length).toBe(4);  // 三个 WHERE + 一个前缀排序
+          return ok([{ id: 1, word: '50%_off' }]);
+        }
+      });
+
+      var result = await SearchService.searchVocabulary(7, '50%_off', { limit: 5 });
+
+      expect(result.count).toBe(1);
+    });
+
+    it('searchGrammar / searchReading / getSuggestions：转义 + ESCAPE 同口径', async function () {
+      stubTables({
+        'FROM grammar_topics': function (sql, params) {
+          expect(params[0]).toBe('%a\\%b%');
+          expect(sql).toContain("ESCAPE '\\\\'");
+          return ok([]);
+        },
+        'FROM reading_passages': function (sql, params) {
+          expect(params[1]).toBe('%a\\%b%');
+          expect(sql).toContain("ESCAPE '\\\\'");
+          return ok([]);
+        },
+        'FROM vocabulary': function (sql, params) {
+          expect(params[0]).toBe('a\\_b%'); // autocomplete 前缀形态
+          expect(sql).toContain("ESCAPE '\\\\'");
+          return ok([]);
+        }
+      });
+
+      await SearchService.searchGrammar(7, 'a%b', {});
+      await SearchService.searchReading(7, 'a%b', {});
+      await SearchService.autocomplete(7, 'a_b');
+    });
+
+    it('searchUsers：用户名/昵称搜索同样转义 + ESCAPE', async function () {
+      stubTables({
+        'FROM users u': function (sql, params) {
+          expect(params[1]).toBe('%100\\%winner%');
+          expect(params[2]).toBe('%100\\%winner%');
+          expect(sql).toContain("ESCAPE '\\\\'");
+          expect(sql.match(/ESCAPE/g).length).toBe(2);
+          return ok([]);
+        }
+      });
+
+      var result = await SearchService.searchUsers(7, '100%winner', { limit: 10 });
+
+      expect(result.success).toBe(true);
+    });
+  });
 });
