@@ -5,7 +5,8 @@
  *
  * 功能概述：
  * - 基于场景的对话练习系统
- * - 内置情景库：餐厅、酒店、机场、购物、医院、面试、电话、教室、派对、银行
+ * - 内置情景库：餐厅、酒店、机场、购物、医院、面试、电话、教室、派对、银行、
+ *   签证面试、值机登机、入境边检、海关申报
  * - 每个情景包含：ID、标题、场景描述、难度、角色、对话行（含说话人/英文/中文翻译/音频提示文本）
  * - 交互式对话模式：系统扮演一个角色，用户扮演另一个角色并回应
  * - 分支对话路径（用户的回应影响后续对话走向）
@@ -143,7 +144,7 @@ var SpeakingScenario = (function() {
 
     /**
      * 初始化内置情景库
-     * 包含10种常见生活/工作场景的完整对话
+     * 包含14种常见生活/工作场景的完整对话
      * @private
      */
     function _initScenarioBank() {
@@ -1018,6 +1019,582 @@ var SpeakingScenario = (function() {
                         isEnding: true
                     }
                 ]
+            },
+
+            // ===== 11. 签证面试 (Visa Interview) =====
+            {
+                id: 'sce_011',
+                title: 'Tourist Visa Interview',
+                situation: '在使馆参加旅游签证面谈，回答签证官关于行程和背景的提问',
+                category: 'visa_immigration',
+                categoryName: '签证/入境',
+                difficulty: 'hard',
+                roles: [
+                    { id: 'applicant', name: 'Applicant (你)', description: '申请旅游签证的申请人' },
+                    { id: 'officer', name: 'Visa Officer (系统)', description: '使馆签证官' }
+                ],
+                dialogue: [
+                    {
+                        speaker: 'officer',
+                        english: 'Good morning. Please hand me your passport and confirmation page. What is the purpose of your trip to the United States?',
+                        chinese: '早上好。请把您的护照和确认页递给我。您此行的目的是什么？',
+                        audioCue: 'What is the purpose of your trip to the United States?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'applicant',
+                        english: 'Good morning, Officer. I am applying for a tourist visa. I would like to spend two weeks sightseeing in New York and California.',
+                        chinese: '早上好，签证官。我在申请旅游签证。我想用两周时间游览纽约和加州。',
+                        audioCue: null,
+                        expectedResponse: 'I am applying for... / I would like to...',
+                        hints: ['说明申请的签证类型', '简要说明旅行目的'],
+                        alternatives: [
+                            { text: 'I am going to visit my aunt in Boston and do some sightseeing along the way.', nextOffset: 1 },
+                            { text: 'I plan to attend my friend\'s wedding and then travel around for a week.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'I see. Why did you choose the United States rather than somewhere closer to home?',
+                        chinese: '我明白了。您为什么选择美国而不是离家更近的地方呢？',
+                        audioCue: 'Why did you choose the United States?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'applicant',
+                        english: 'I have always wanted to see the Statue of Liberty and the Grand Canyon. My colleagues who visited last year highly recommended it.',
+                        chinese: '我一直想看自由女神像和大峡谷。去年去过的同事们也强烈推荐。',
+                        audioCue: null,
+                        expectedResponse: 'I have always wanted to... / ...recommended...',
+                        hints: ['给出选择该国旅行的原因', '可提到想看的景点或亲友推荐'],
+                        alternatives: [
+                            { text: 'My best friend studied there for two years, and I have wanted to visit ever since.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'How long do you plan to stay, and what are your exact travel dates?',
+                        chinese: '您计划停留多久？具体的旅行日期是什么？',
+                        audioCue: 'How long do you plan to stay?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'applicant',
+                        english: 'I plan to stay for fourteen days, from July 10th to July 23rd. I have already booked my annual leave with my employer.',
+                        chinese: '我计划停留十四天，从7月10日到7月23日。我已经向公司申请好了年假。',
+                        audioCue: null,
+                        expectedResponse: 'I plan to stay for... / I will be there from... to...',
+                        hints: ['明确说明停留天数', '给出具体的入境和离境日期'],
+                        alternatives: [
+                            { text: 'About two weeks in total. The dates are not fixed yet, but it will be in July.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'Who is going to pay for the trip? Do you have sufficient funds to cover it?',
+                        chinese: '旅行费用由谁承担？您有足够的资金支付吗？',
+                        audioCue: 'Who is going to pay for the trip?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'applicant',
+                        english: 'I will pay for the whole trip myself. I have about eight thousand dollars in savings, and here is my bank statement.',
+                        chinese: '全部费用由我自己承担。我有大约八千美元的存款，这是我的银行流水。',
+                        audioCue: null,
+                        expectedResponse: 'I will pay for the trip myself... / I have...',
+                        hints: ['说明费用由谁承担', '提及存款数额或资金证明'],
+                        alternatives: [
+                            { text: 'My parents will sponsor the trip. Here is their bank statement and a letter of support.', nextOffset: 1 },
+                            { text: 'I will cover it myself. My annual salary is about thirty thousand dollars.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'What do you do for a living, and how long have you worked there?',
+                        chinese: '您从事什么工作？在那里工作多久了？',
+                        audioCue: 'What do you do for a living?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'applicant',
+                        english: 'I am a mechanical engineer at an automobile manufacturing company, and I have worked there for six years.',
+                        chinese: '我是一家汽车制造公司的机械工程师，已经工作六年了。',
+                        audioCue: null,
+                        expectedResponse: 'I am a... / I have worked there for...',
+                        hints: ['说明职位和所在公司', '强调工作年限和稳定性'],
+                        alternatives: [
+                            { text: 'I teach mathematics at a high school. This is my eighth year of teaching.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'What ties do you have to your home country? How can I be sure you will return after your visit?',
+                        chinese: '您在国内有什么约束力？我如何确定您访问结束后会回国？',
+                        audioCue: 'What ties do you have to your home country?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'applicant',
+                        english: 'My parents and my whole family live here, and I own an apartment in the city. I also have to return to my job in late July.',
+                        chinese: '我的父母和全家都住在这里，我在市里还有一套住房。而且七月底我必须回去工作。',
+                        audioCue: null,
+                        expectedResponse: 'My family lives here... / I own... / I have to return to...',
+                        hints: ['说明家庭、房产等国内联系', '强调必须回国的理由（工作或家庭）'],
+                        alternatives: [
+                            { text: 'My daughter just started primary school here, and my parents need my care, so I will definitely come back.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'Have you booked your return ticket? Could you briefly walk me through your itinerary?',
+                        chinese: '您订好回程机票了吗？能简单介绍一下您的行程吗？',
+                        audioCue: 'Have you booked your return ticket?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'applicant',
+                        english: 'Yes, my return flight leaves New York on July 23rd. I will spend five days in New York, three days in Boston, and the rest in Los Angeles.',
+                        chinese: '订好了，我的回程航班7月23日从纽约起飞。我会在纽约待五天，波士顿三天，其余时间在洛杉矶。',
+                        audioCue: null,
+                        expectedResponse: 'My return flight is on... / I will spend... days in...',
+                        hints: ['说明回程机票信息', '按顺序概述行程安排'],
+                        alternatives: [
+                            { text: 'Everything is booked. New York first, then Boston, and I fly back home from Los Angeles.', nextOffset: 1 }
+                        ],
+                        isEnding: true
+                    }
+                ]
+            },
+
+            // ===== 12. 值机与登机检查 (Check-in & Boarding) =====
+            {
+                id: 'sce_012',
+                title: 'Airport Check-in and Boarding Questions',
+                situation: '在国际航班值机柜台出示证件并回答登机前的问询',
+                category: 'visa_immigration',
+                categoryName: '签证/入境',
+                difficulty: 'easy',
+                roles: [
+                    { id: 'passenger', name: 'Passenger (你)', description: '准备登机的旅客' },
+                    { id: 'agent', name: 'Check-in Agent (系统)', description: '航空公司值机柜员' }
+                ],
+                dialogue: [
+                    {
+                        speaker: 'agent',
+                        english: 'Good afternoon. May I see your passport and visa, please? Are you checking in for flight UA838 to San Francisco?',
+                        chinese: '下午好。请出示您的护照和签证。您是办理飞往旧金山的UA838航班值机吗？',
+                        audioCue: 'May I see your passport and visa, please?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'passenger',
+                        english: 'Good afternoon. Here are my passport and visa. Yes, that is my flight.',
+                        chinese: '下午好。这是我的护照和签证。是的，就是那趟航班。',
+                        audioCue: null,
+                        expectedResponse: 'Here are my... / Here you are...',
+                        hints: ['递上护照和签证', '确认航班信息'],
+                        alternatives: [
+                            { text: 'Sure, here is my passport. And yes, I am on flight UA838.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'agent',
+                        english: 'Thank you. May I ask the purpose of your visit, and how long will you be staying?',
+                        chinese: '谢谢。请问您此行的目的是什么？将停留多久？',
+                        audioCue: 'What is the purpose of your visit?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'passenger',
+                        english: 'I am going there on vacation, and I will stay for ten days.',
+                        chinese: '我是去度假的，会停留十天。',
+                        audioCue: null,
+                        expectedResponse: 'I am going there for... / I will stay for...',
+                        hints: ['说明出行目的', '说明停留天数'],
+                        alternatives: [
+                            { text: 'It is a family trip. The three of us will stay for two weeks.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'agent',
+                        english: 'I see. Could you tell me the address where you will be staying in San Francisco?',
+                        chinese: '好的。能告诉我您在旧金山期间的住宿地址吗？',
+                        audioCue: 'Where will you be staying?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'passenger',
+                        english: 'Yes, of course. I will be staying at the Grand Pacific Hotel on Market Street. Here is my booking confirmation.',
+                        chinese: '当然可以。我会住在市场街的太平洋大酒店。这是我的预订确认单。',
+                        audioCue: null,
+                        expectedResponse: 'I will be staying at... / The address is...',
+                        hints: ['提供住宿名称和地址', '可以出示预订确认单'],
+                        alternatives: [
+                            { text: 'I will stay with my friend. Her address is 58 King Street, Apartment 3B.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'agent',
+                        english: 'Great. Do you have a return ticket? May I take a quick look at it?',
+                        chinese: '好的。您有回程机票吗？能让我快速看一下吗？',
+                        audioCue: 'Do you have a return ticket?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'passenger',
+                        english: 'Sure. My return flight leaves on the 25th. Here is the e-ticket confirmation on my phone.',
+                        chinese: '当然。我的回程航班25日起飞。这是我手机上的电子机票确认。',
+                        audioCue: null,
+                        expectedResponse: 'Sure, my return flight is on... / Here is my...',
+                        hints: ['配合出示回程机票', '说明回程日期'],
+                        alternatives: [
+                            { text: 'Of course. I booked the return trip for the 25th of next month.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'agent',
+                        english: 'That looks fine. Are you checking any bags today?',
+                        chinese: '没问题。您今天有行李要托运吗？',
+                        audioCue: 'Are you checking any bags today?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'passenger',
+                        english: 'Yes, I have one suitcase to check. Is it within the free weight allowance?',
+                        chinese: '是的，我有一个行李箱要托运。在免费重量限额之内吗？',
+                        audioCue: null,
+                        expectedResponse: 'Yes, I have one suitcase to check...',
+                        hints: ['说明托运行李数量', '可以顺便询问重量限额'],
+                        alternatives: [
+                            { text: 'No checked bags today. I only have one carry-on with me.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'agent',
+                        english: 'It weighs 22 kilograms, so you are fine. One last thing — do you have any power banks, spare lithium batteries, or lighters in your bags?',
+                        chinese: '它重22公斤，没有超重。最后确认一下——您的行李里有充电宝、备用锂电池或打火机吗？',
+                        audioCue: 'Do you have any power banks or lighters in your bags?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'passenger',
+                        english: 'No lighters, and no batteries in the suitcase. My power bank is in my carry-on bag.',
+                        chinese: '没有打火机，行李箱里也没有电池。我的充电宝在随身背包里。',
+                        audioCue: null,
+                        expectedResponse: 'No lighters... / My power bank is in my carry-on...',
+                        hints: ['如实回答违禁品问题', '充电宝和锂电池必须随身携带'],
+                        alternatives: [
+                            { text: 'I have a power bank in my backpack. Is that allowed?', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'agent',
+                        english: 'That is exactly where it should be. Here is your boarding pass and baggage tag. Your gate is C12, and boarding starts at 9:40.',
+                        chinese: '放在那里就对了。这是您的登机牌和行李票。登机口是C12，9:40开始登机。',
+                        audioCue: null,
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'passenger',
+                        english: 'Great, thank you for your help. Have a nice day!',
+                        chinese: '太好了，谢谢您的帮助。祝您愉快！',
+                        audioCue: null,
+                        expectedResponse: 'Thank you for your help...',
+                        hints: ['确认信息并致谢', '礼貌结束对话'],
+                        alternatives: [
+                            { text: 'Thanks a lot. Which gate is it again, and when should I be there?', nextOffset: 1 }
+                        ],
+                        isEnding: true
+                    }
+                ]
+            },
+
+            // ===== 13. 入境边检 (Immigration Check) =====
+            {
+                id: 'sce_013',
+                title: 'Immigration Check at the Border',
+                situation: '抵达国外后在边检柜台接受护照查验和入境问询',
+                category: 'visa_immigration',
+                categoryName: '签证/入境',
+                difficulty: 'medium',
+                roles: [
+                    { id: 'traveler', name: 'Traveler (你)', description: '入境的旅客' },
+                    { id: 'officer', name: 'Immigration Officer (系统)', description: '边检官' }
+                ],
+                dialogue: [
+                    {
+                        speaker: 'officer',
+                        english: 'Welcome. Passport, please. What is the purpose of your visit?',
+                        chinese: '欢迎。请出示护照。您来访的目的是什么？',
+                        audioCue: 'What is the purpose of your visit?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'traveler',
+                        english: 'Here is my passport. I am here for tourism. I plan to travel along the West Coast for about two weeks.',
+                        chinese: '这是我的护照。我是来旅游的，计划用两周左右时间沿西海岸旅行。',
+                        audioCue: null,
+                        expectedResponse: 'Here is my passport. / I am here for...',
+                        hints: ['递交护照', '说明来访目的'],
+                        alternatives: [
+                            { text: 'Here you are. I am visiting my brother, who studies at a university here.', nextOffset: 1 },
+                            { text: 'Here is my passport. I am here for a one-week business conference.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'How many days exactly will you stay, and when is your departure date?',
+                        chinese: '您具体停留多少天？离境日期是哪天？',
+                        audioCue: 'How many days will you stay?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'traveler',
+                        english: 'Twelve days in total. My departure flight is scheduled for the 28th of this month.',
+                        chinese: '总共十二天。我预订的离境航班是这个月28日。',
+                        audioCue: null,
+                        expectedResponse: 'I will stay for... days / My departure flight is on...',
+                        hints: ['给出确切的停留天数', '说明离境日期'],
+                        alternatives: [
+                            { text: 'Ten days. I fly out next Friday morning.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'Where will you be staying during your visit?',
+                        chinese: '访问期间您将住在哪里？',
+                        audioCue: 'Where will you be staying?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'traveler',
+                        english: 'I have booked a hotel downtown for the first four nights, and then I will move to a hostel near the beach.',
+                        chinese: '前四晚我订了市中心的酒店，之后会搬到海滩附近的一家青年旅舍。',
+                        audioCue: null,
+                        expectedResponse: 'I have booked... / I will be staying at...',
+                        hints: ['说明住宿安排', '可以分阶段说明行程中的住处'],
+                        alternatives: [
+                            { text: 'At a friend\'s place near the city center for the whole trip.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'How much cash are you carrying with you today?',
+                        chinese: '您今天随身携带了多少现金？',
+                        audioCue: 'How much cash are you carrying?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'traveler',
+                        english: 'About three hundred dollars in cash. I will mainly use my credit card for expenses.',
+                        chinese: '大约三百美元现金。其余开销我主要用信用卡支付。',
+                        audioCue: null,
+                        expectedResponse: 'About ... dollars in cash...',
+                        hints: ['如实说明携带的现金数额', '可补充其他支付方式'],
+                        alternatives: [
+                            { text: 'Just one hundred dollars. I will pay mostly by card.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'Do you have a return ticket? May I see it, please?',
+                        chinese: '您有返程机票吗？请让我看一下。',
+                        audioCue: 'Do you have a return ticket?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'traveler',
+                        english: 'Yes, of course. Here is my return flight confirmation. It leaves on the 28th.',
+                        chinese: '当然有。这是我的返程航班确认，28日起飞。',
+                        audioCue: null,
+                        expectedResponse: 'Yes, here is my return ticket... / My return flight is on...',
+                        hints: ['出示返程机票', '说明返程日期'],
+                        alternatives: [
+                            { text: 'Sure, I can show you the e-ticket on my phone. It is on the 28th.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'Is this your first visit to our country?',
+                        chinese: '这是您第一次来我们国家吗？',
+                        audioCue: 'Is this your first visit?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'traveler',
+                        english: 'Yes, it is my first time here. I have been looking forward to this trip for a long time.',
+                        chinese: '是的，这是我第一次来。这次旅行我期待很久了。',
+                        audioCue: null,
+                        expectedResponse: 'Yes, it is my first time... / No, I have been here before...',
+                        hints: ['如实回答是否首次来访', '可简单补充背景'],
+                        alternatives: [
+                            { text: 'No, this is my third visit. I usually come once a year.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'Everything looks in order. Here is your passport with the entry stamp. Enjoy your stay.',
+                        chinese: '一切都没有问题。这是盖了入境章的护照。祝您停留愉快。',
+                        audioCue: null,
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'traveler',
+                        english: 'Thank you very much, Officer. Have a nice day!',
+                        chinese: '非常感谢，长官。祝您愉快！',
+                        audioCue: null,
+                        expectedResponse: 'Thank you very much...',
+                        hints: ['取回护照并致谢', '礼貌结束对话'],
+                        alternatives: [
+                            { text: 'Thank you. Could you point me to the baggage claim area?', nextOffset: 1 }
+                        ],
+                        isEnding: true
+                    }
+                ]
+            },
+
+            // ===== 14. 海关申报 (Customs Declaration) =====
+            {
+                id: 'sce_014',
+                title: 'Going Through Customs',
+                situation: '入境后通过海关柜台，回答关员关于携带物品和申报的问询',
+                category: 'visa_immigration',
+                categoryName: '签证/入境',
+                difficulty: 'medium',
+                roles: [
+                    { id: 'traveler', name: 'Traveler (你)', description: '通过海关的旅客' },
+                    { id: 'officer', name: 'Customs Officer (系统)', description: '海关关员' }
+                ],
+                dialogue: [
+                    {
+                        speaker: 'officer',
+                        english: 'Good afternoon, welcome. Do you have anything to declare today?',
+                        chinese: '下午好，欢迎。您今天有什么需要申报的物品吗？',
+                        audioCue: 'Do you have anything to declare?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'traveler',
+                        english: 'I am not sure, to be honest. I have some gifts for friends and a few personal items.',
+                        chinese: '说实话我不太确定。我带了些送朋友的礼物和一些个人物品。',
+                        audioCue: null,
+                        expectedResponse: 'I am not sure... / I have some...',
+                        hints: ['如实回答是否有需申报物品', '说明携带的物品种类'],
+                        alternatives: [
+                            { text: 'No, I do not think so. Just my personal belongings.', nextOffset: 1 },
+                            { text: 'Yes, I have two bottles of wine in my suitcase.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'Please put your suitcase on the table. What items are you bringing into the country?',
+                        chinese: '请把行李箱放到桌上。您带了哪些物品入境？',
+                        audioCue: 'What items are you bringing into the country?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'traveler',
+                        english: 'Mostly clothes and shoes. I also have some gifts — a scarf, a watch, and two boxes of tea for my cousin.',
+                        chinese: '主要是衣服和鞋子。还有一些礼物——一条围巾、一块手表和两盒送表弟的茶叶。',
+                        audioCue: null,
+                        expectedResponse: 'Mostly... / I also have some...',
+                        hints: ['如实列举携带物品', '提到礼物和大致内容'],
+                        alternatives: [
+                            { text: 'Just clothes and my camera. The only gifts are a scarf and some tea.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'Are you carrying any fresh fruit, vegetables, meat, or dairy products?',
+                        chinese: '您携带了新鲜水果、蔬菜、肉类或乳制品吗？',
+                        audioCue: 'Are you carrying any fresh fruit or meat?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'traveler',
+                        english: 'No fresh fruit or meat. Just the packaged tea and a few sealed snacks.',
+                        chinese: '没有新鲜水果或肉类。只有包装茶叶和几样密封零食。',
+                        audioCue: null,
+                        expectedResponse: 'No fresh fruit or... / Just some packaged...',
+                        hints: ['如实回答是否携带农产品', '区分新鲜食品与密封包装食品'],
+                        alternatives: [
+                            { text: 'No, nothing like that. Only packaged cookies and chocolate.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'The sealed snacks are fine, but tea leaves must be declared. I will make a note of it. Now, how much cash are you carrying?',
+                        chinese: '密封零食没有问题，但茶叶必须申报。我会记录一下。那么，您携带了多少现金？',
+                        audioCue: 'How much cash are you carrying?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'traveler',
+                        english: 'About four hundred dollars in cash. Is that within the allowed limit?',
+                        chinese: '大约四百美元现金。这在允许限额之内吗？',
+                        audioCue: null,
+                        expectedResponse: 'About ... dollars in cash...',
+                        hints: ['如实说明现金金额', '可以顺便询问限额'],
+                        alternatives: [
+                            { text: 'Roughly six hundred dollars. Do I need to declare that?', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'No worries there — the reporting threshold is ten thousand dollars. Also, your personal duty-free allowance is 800 dollars. What is the total value of your gifts?',
+                        chinese: '这个不用担心——现金申报门槛是一万美元。另外，您的个人免税额度是800美元。您礼物的总价值是多少？',
+                        audioCue: 'What is the total value of your gifts?',
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'traveler',
+                        english: 'Around one hundred and fifty dollars in total. The watch was ninety dollars and the scarf was thirty.',
+                        chinese: '总共大约一百五十美元。手表九十美元，围巾三十美元。',
+                        audioCue: null,
+                        expectedResponse: 'Around ... dollars in total / The watch was...',
+                        hints: ['估算礼物的总价值', '可以逐项说明价值'],
+                        alternatives: [
+                            { text: 'Probably no more than two hundred dollars altogether.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'That is well below your allowance, so there is no duty to pay. Just remember to declare food items like tea next time.',
+                        chinese: '远低于您的免税额度，所以无需缴税。只是下次请记得申报茶叶这类食品。',
+                        audioCue: null,
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'traveler',
+                        english: 'I see. Thank you for letting me know. Should I fill out any additional form?',
+                        chinese: '明白了。谢谢您的提醒。我还需要填写其他表格吗？',
+                        audioCue: null,
+                        expectedResponse: 'I see... / Should I fill out...',
+                        hints: ['确认海关要求', '询问是否需要补填表格'],
+                        alternatives: [
+                            { text: 'Got it. I will declare food items properly next time.', nextOffset: 1 }
+                        ]
+                    },
+                    {
+                        speaker: 'officer',
+                        english: 'No form is needed this time. You are all set. Enjoy your stay.',
+                        chinese: '这次不需要填表。您可以走了。祝您停留愉快。',
+                        audioCue: null,
+                        expectedResponse: null
+                    },
+                    {
+                        speaker: 'traveler',
+                        english: 'Thank you very much for your help. Have a great day!',
+                        chinese: '非常感谢您的帮助。祝您今天愉快！',
+                        audioCue: null,
+                        expectedResponse: 'Thank you very much for your help...',
+                        hints: ['感谢关员放行', '礼貌结束对话'],
+                        alternatives: [
+                            { text: 'Thanks. Could you tell me where the taxi stand is?', nextOffset: 1 }
+                        ],
+                        isEnding: true
+                    }
+                ]
             }
         ];
     }
@@ -1233,6 +1810,16 @@ var SpeakingScenario = (function() {
             chosenAlternative: alternativeIndex,
             offset: alt.nextOffset || 1
         });
+
+        // 分支选择同样计入回应与完成行数，避免完成度/总分被分母拉低
+        _dialogState.responses.push({
+            lineNumber: _dialogState.currentLineIndex,
+            expected: currentLine.english,
+            actual: alt.text,
+            score: 0,
+            usedHint: false
+        });
+        _dialogState.completedLines++;
 
         // 应用偏移量跳转
         _dialogState.currentLineIndex += (alt.nextOffset || 1);

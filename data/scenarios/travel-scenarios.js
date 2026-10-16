@@ -367,7 +367,7 @@ var travelScenarios = [
       { speaker: "Manager", text: "I sincerely apologize for these issues. Let me immediately send maintenance staff to your room to address both problems. They should arrive within ten minutes." },
       { speaker: "Guest", text: "Additionally, the walls are quite thin, and I can hear everything happening in the adjacent rooms. It has been difficult to sleep." },
       { speaker: "Manager", text: "I understand completely. That must be frustrating. Let me check if we have any quieter rooms available on a higher floor away from the elevator. I can arrange a room change for you tonight if you would like." },
-      { speaker: "Guestenger", text: "Yes, I would appreciate that. Also, given all these inconveniences, is there any possibility of a partial refund or complimentary upgrade?" },
+      { speaker: "Guest", text: "Yes, I would appreciate that. Also, given all these inconveniences, is there any possibility of a partial refund or complimentary upgrade?" },
       { speaker: "Manager", text: "As a gesture of goodwill, I would like to offer you a complimentary dinner for two at our hotel restaurant tonight, and I will also waive the minibar charges for your entire stay. Does that sound fair?" },
       { speaker: "Guest", text: "That is very generous of you. Thank you for resolving this matter professionally." },
       { speaker: "Manager", text: "It is the least we can do. Maintenance will be at your door shortly, and I will personally ensure your new room is prepared perfectly. Once again, my deepest apologies." }

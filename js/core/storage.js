@@ -490,7 +490,7 @@ var Storage = (function () {
           try {
             var testData = new Array(testSizes[t] + 1).join('x');
             localStorage.setItem('__quota_detect__', testData);
-            localStorage.removeItem('__quota_detect__);
+            localStorage.removeItem('__quota_detect__');
             detectedTotal = testSizes[t];
           } catch (e) {
             break;
