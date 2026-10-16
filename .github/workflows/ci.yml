@@ -47,12 +47,15 @@ jobs:
         # Exits non-zero on errors. Current baseline: 0 errors (warnings allowed).
         run: npm run lint
 
+      # server.security.test.js 会 spawn 真实服务器进程：必须先有 .env
+      # （JWT/AES 启动硬校验 + DB 连接），否则子进程在 CI 上无限挂起
+      - name: Configure .env (before Test — security spec spawns a real server)
+        run: |
+          printf 'DB_HOST=127.0.0.1\nDB_PORT=3306\nDB_USER=root\nDB_PASSWORD=rootpass\nDB_NAME=english_learning\nJWT_SECRET=%s\nAES_ENCRYPTION_KEY=%s\n' \
+            "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env
+
       - name: Test
         run: npm test
-
-      - name: Configure .env for migration smoke
-        run: |
-          printf 'DB_HOST=127.0.0.1\nDB_PORT=3306\nDB_USER=root\nDB_PASSWORD=rootpass\nDB_NAME=english_learning\nJWT_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
 
       - name: Migration smoke test
         # Runs the versioned migrator against the MySQL service container.
