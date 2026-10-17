@@ -55,14 +55,12 @@ jobs:
           printf 'DB_HOST=127.0.0.1\nDB_PORT=3306\nDB_USER=root\nDB_PASSWORD=rootpass\nDB_NAME=english_learning\nJWT_SECRET=%s\nAES_ENCRYPTION_KEY=%s\n' \
             "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env
 
-      - name: Test
+      - name: Test (timeout 防挂死：CI Linux 上 jest 全过后偶发不退出，240s 强杀并透传退出码)
         run: |
-          timeout 300 npx jest --detectOpenHandles --silent=false 2>&1 | tail -60
-          code=${PIPESTATUS[0]}
+          timeout 240 npx jest
+          code=$?
           echo "JEST_EXIT_CODE=$code"
-          echo "--- 残留进程:"
-          ps -ef --forest | head -25
-          if [ "$code" -ne 0 ]; then exit $code; fi
+          exit $code
 
       - name: Migration smoke test
         # Runs the versioned migrator against the MySQL service container.
