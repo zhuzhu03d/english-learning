@@ -114,3 +114,9 @@
 - e2e 抓出并修复 3 个真问题: ①阅读结果面板从未显示（.reading-result 靠 .show 类但代码只设 style.display=''，改 classList）②CSP unsafe-hashes 组被 chromium 报 script-src-attr 违规——5 个内联 onclick chips 重构为 data-chat-prompt+事件委托，CSP 净化为纯 script-src 'self' ③口语场景卡非 button 标签（测试侧修正）
 - 验证: e2e 27/27 全绿（本地 chromium headless）；后端 lint 0 error
 - 提交: 未提交（待用户确认）
+
+## Block: GitHub 远程托管 + CI 暂停说明 (2026-10-17)
+- 完成: 查重(57仓库无重复)→新建私有仓 Richardzhuyujing/english-learning-platform→全量推送(8+提交)；e2e job 首跑全绿✅
+- CI 状态: **workflow 已禁用(disabled_manually)** — 账号 Actions 免费额度耗尽(billing 拒绝)，恢复入口: Settings→Billing & plans 处理后，Actions 页面 → CI → Enable workflow（或 API PUT .../enable），现有 workflow_dispatch 手动触发器可直接验证
+- 已知问题: CI Linux 上 jest 282 用例全过后偶发不退出(本地正常/空库模拟/无env三种均不复现)，Test 步骤已套 timeout 240s 兜底；额度恢复后首跑如仍挂，取 job 日志定位(疑似 server.security.test.js spawn 进程句柄)
+- 推送备注: github.com TLS 间歇重置时可用 api.github.com Git Data API 构造提交(blob→tree→commit→ref)绕过
