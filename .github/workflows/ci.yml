@@ -10,6 +10,7 @@ jobs:
   quality:
     name: Lint & Test (server)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     services:
       mysql:
@@ -55,7 +56,7 @@ jobs:
             "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env
 
       - name: Test
-        run: npm test
+        run: npx jest --detectOpenHandles
 
       - name: Migration smoke test
         # Runs the versioned migrator against the MySQL service container.
