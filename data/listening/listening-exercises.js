@@ -259,7 +259,7 @@ var listeningExercises = [
       },
       {
         question: "What diagnosis does the doctor give?",
-        options: "['Common cold', 'Flu', 'Allergy', 'Food poisoning']",
+        options: ["Common cold", "Flu", "Allergy", "Food poisoning"],
         answer: 1
       },
       {
@@ -544,6 +544,559 @@ var listeningExercises = [
       { phrase: "accountability", meaning: "问责制/责任追究" },
       { phrase: "intervention", meaning: "干预" },
       { phrase: "bureaucrat", meaning: "官僚" }
+    ]
+  },
+
+  // --- 2026-11 扩充批次：A2/B1/B2 对话（listen-019 起，场景不与上方 10 篇重复）---
+
+  {
+    id: "listen-019",
+    title: "Hotel Check-in",
+    level: "A2",
+    type: "dialogue",
+    category: "travel",
+    script: [
+      { speaker: "Receptionist", text: "Good evening! Welcome to the Garden Hotel. How can I help you?" },
+      { speaker: "Guest", text: "Hi. I have a reservation under the name Chen. C-H-E-N." },
+      { speaker: "Receptionist", text: "Let me check... Yes, here it is. A single room for three nights, is that right?" },
+      { speaker: "Guest", text: "That's right. Does the room have Wi-Fi?" },
+      { speaker: "Receptionist", text: "Of course. The Wi-Fi is free in all rooms. The password is on the card next to the phone." },
+      { speaker: "Guest", text: "Great. What time is breakfast?" },
+      { speaker: "Receptionist", text: "Breakfast is from seven to ten in the dining room on the first floor." },
+      { speaker: "Guest", text: "Sounds good. And how do I get to the city center from here?" },
+      { speaker: "Receptionist", text: "The subway station is just across the street. It takes about fifteen minutes." },
+      { speaker: "Guest", text: "Perfect. By the way, is it possible to check out late? My flight leaves at eight in the evening." },
+      { speaker: "Receptionist", text: "No problem, sir. You can check out at one o'clock instead of eleven. Just tell us the night before." },
+      { speaker: "Guest", text: "Wonderful. Thank you very much." },
+      { speaker: "Receptionist", text: "You're welcome. Here's your key card, room 508. Enjoy your stay!" }
+    ],
+    translation: "前台接待：晚上好！欢迎来到花园酒店。有什么可以帮您？\n客人：你好。我有一个预订，名字是 Chen，C-H-E-N。\n前台接待：让我查一下……找到了。一间单人房，住三晚，对吗？\n客人：没错。房间有无线网络吗？\n前台接待：当然。所有房间都有免费 Wi-Fi。密码在电话旁边的卡片上。\n客人：太好了。早餐几点开始？\n前台接待：早餐时间是七点到十点，在一楼的餐厅。\n客人：听起来不错。从这里怎么去市中心？\n前台接待：地铁站就在街对面。大约十五分钟。\n客人：完美。顺便问一下，可以延迟退房吗？我的航班是晚上八点的。\n前台接待：没问题，先生。您可以下午一点退房，不用上午十一点。只要提前一晚告诉我们就行。\n客人：太好了。非常感谢。\n前台接待：不客气。这是您的房卡，508 房。祝您入住愉快！",
+    questions: [
+      {
+        question: "How many nights is the guest staying?",
+        options: ["Two nights", "Three nights", "Four nights", "Five nights"],
+        answer: 1
+      },
+      {
+        question: "Where is breakfast served?",
+        options: ["In the guest's room", "In the dining room on the first floor", "In a cafe across the street", "On the hotel roof"],
+        answer: 1
+      },
+      {
+        question: "What special request does the guest make?",
+        options: ["A room with a city view", "Late check-out on the last day", "An extra bed for a friend", "Free airport pick-up"],
+        answer: 1
+      },
+      {
+        question: "How long does it take to get to the city center by subway?",
+        options: ["About five minutes", "About ten minutes", "About fifteen minutes", "About twenty minutes"],
+        answer: 2
+      }
+    ],
+    keyPhrases: [
+      { phrase: "have a reservation", meaning: "有预订" },
+      { phrase: "single room", meaning: "单人间" },
+      { phrase: "check out", meaning: "退房" },
+      { phrase: "key card", meaning: "房卡" },
+      { phrase: "Enjoy your stay", meaning: "祝您入住愉快" }
+    ]
+  },
+
+  {
+    id: "listen-020",
+    title: "Airport Check-in",
+    level: "A2",
+    type: "dialogue",
+    category: "travel",
+    script: [
+      { speaker: "Agent", text: "Good morning. May I see your passport and ticket, please?" },
+      { speaker: "Passenger", text: "Here you are. I'm flying to London on flight BA 208." },
+      { speaker: "Agent", text: "Thank you. Are you checking in any bags today?" },
+      { speaker: "Passenger", text: "Yes, this big suitcase. And I'm taking this small bag onto the plane." },
+      { speaker: "Agent", text: "Could you put the suitcase on the scale, please? ... Hmm, it's twenty-six kilos. I'm afraid that's over the limit." },
+      { speaker: "Passenger", text: "Oh no, really? What's the limit?" },
+      { speaker: "Agent", text: "Twenty-three kilos. You would need to pay an extra fee of forty dollars, or you could take some things out." },
+      { speaker: "Passenger", text: "Hmm, let me see... I have some books in here. Actually, I can carry them in my small bag. There, that should be lighter now." },
+      { speaker: "Agent", text: "Let's check again... twenty-two kilos. Perfect, no extra charge." },
+      { speaker: "Passenger", text: "Great! Could I get a window seat, please?" },
+      { speaker: "Agent", text: "Let me see... yes, seat 32A by the window. Boarding starts at ten thirty at gate 14." },
+      { speaker: "Passenger", text: "Gate 14 at ten thirty. Got it. Is the flight on time?" },
+      { speaker: "Agent", text: "Yes, no delays so far. Have a nice flight!" },
+      { speaker: "Passenger", text: "Thanks a lot. Bye!" }
+    ],
+    translation: "值机员：早上好。请出示您的护照和机票。\n乘客：给您。我坐 BA208 航班去伦敦。\n值机员：谢谢。您今天有行李要托运吗？\n乘客：有，这个大行李箱。这个小包我随身带上飞机。\n值机员：请把行李箱放到秤上……嗯，26 公斤，恐怕超重了。\n乘客：哦不，真的吗？限额是多少？\n值机员：23 公斤。您需要付 40 美元的超重费，或者取出一些东西。\n乘客：嗯，让我看看……这里面有几本书。其实我可以把它们放进小包里。好了，现在应该轻了。\n值机员：再称一次……22 公斤。正好，不用加收费用。\n乘客：太好了！可以给我一个靠窗的座位吗？\n值机员：我看一下……可以，32A 靠窗。10 点 30 分在 14 号登机口开始登机。\n乘客：14 号登机口，10 点 30 分。记住了。航班准点吗？\n值机员：准点，目前没有延误。祝您旅途愉快！\n乘客：多谢。再见！",
+    questions: [
+      {
+        question: "Where is the passenger flying to?",
+        options: ["New York", "London", "Paris", "Sydney"],
+        answer: 1
+      },
+      {
+        question: "Why does the passenger pay no extra fee in the end?",
+        options: ["The agent made a mistake", "He moved some books into his small bag", "The airline offers a holiday discount", "The suitcase was never overweight"],
+        answer: 1
+      },
+      {
+        question: "Which seat does the passenger get?",
+        options: ["Seat 32A by the window", "Seat 14A by the window", "Seat 32C by the aisle", "Seat 30B in the middle"],
+        answer: 0
+      },
+      {
+        question: "What time does boarding start?",
+        options: ["At ten thirty, at gate 14", "At ten thirty, at gate 4", "At eleven thirty, at gate 14", "At nine thirty, at gate 40"],
+        answer: 0
+      }
+    ],
+    keyPhrases: [
+      { phrase: "check in bags", meaning: "托运行李" },
+      { phrase: "over the limit", meaning: "超过限额（超重）" },
+      { phrase: "extra fee", meaning: "额外费用" },
+      { phrase: "window seat", meaning: "靠窗座位" },
+      { phrase: "boarding", meaning: "登机" },
+      { phrase: "gate", meaning: "登机口" }
+    ]
+  },
+
+  {
+    id: "listen-021",
+    title: "Renting an Apartment",
+    level: "A2",
+    type: "dialogue",
+    category: "daily life",
+    script: [
+      { speaker: "Agent", text: "Hi, you must be Linda. I'm Peter, the apartment agent. Shall we look around?" },
+      { speaker: "Linda", text: "Hi, Peter. Yes, please. Is this a one-bedroom apartment?" },
+      { speaker: "Agent", text: "Yes. There's one bedroom, a living room, a kitchen, and a bathroom." },
+      { speaker: "Linda", text: "It's quite bright. I like the big windows. Does the rent include electricity and water?" },
+      { speaker: "Agent", text: "Water is included, but you pay for electricity and the internet yourself." },
+      { speaker: "Linda", text: "OK. How much is the rent each month?" },
+      { speaker: "Agent", text: "It's eight hundred dollars a month. The deposit is one month's rent." },
+      { speaker: "Linda", text: "I see. Is the neighborhood safe? I usually come home late from work." },
+      { speaker: "Agent", text: "Very safe. There's a police station two blocks away, and the street has lights everywhere." },
+      { speaker: "Linda", text: "Good to know. How far is the nearest supermarket?" },
+      { speaker: "Agent", text: "Just five minutes on foot. There's also a bus stop right outside the building." },
+      { speaker: "Linda", text: "Sounds great. When can I move in?" },
+      { speaker: "Agent", text: "The apartment is empty now, so you can move in this weekend if you sign the contract." },
+      { speaker: "Linda", text: "Let me think about it tonight, and I'll call you tomorrow." }
+    ],
+    translation: "中介：你好，你一定是 Linda 吧。我是 Peter，公寓中介。我们到处看看？\nLinda：你好，Peter。好的。这是一居室吗？\n中介：是的。有一间卧室、一间客厅、一个厨房和一个卫生间。\nLinda：挺明亮的，我喜欢这些大窗户。租金包含电费和水费吗？\n中介：水费包含在内，但电费和网络要你自己付。\nLinda：好的。每月租金多少？\n中介：每月 800 美元。押金是一个月的租金。\nLinda：明白了。这个社区安全吗？我下班通常回家很晚。\n中介：非常安全。两个街区外有个警察局，街上到处都有路灯。\nLinda：很好。最近的超市有多远？\n中介：走路只要五分钟。楼下就有一个公交站。\nLinda：听起来很棒。我什么时候可以搬进来？\n中介：公寓现在是空的，如果你签合同的话，这个周末就能搬进来。\nLinda：我今晚考虑一下，明天给你打电话。",
+    questions: [
+      {
+        question: "Which costs are included in the rent?",
+        options: ["Electricity and the internet", "Water and electricity", "Water only", "All bills are included"],
+        answer: 2
+      },
+      {
+        question: "How much is the deposit?",
+        options: ["Half a month's rent", "One month's rent", "Two months' rent", "Three months' rent"],
+        answer: 1
+      },
+      {
+        question: "Why does Linda ask about safety in the neighborhood?",
+        options: ["She has young children", "She usually comes home late from work", "There was a break-in last month", "Her office is in a dangerous area"],
+        answer: 1
+      },
+      {
+        question: "When can Linda move in?",
+        options: ["Next month", "This weekend if she signs the contract", "Today, without signing anything", "In two weeks, after cleaning"],
+        answer: 1
+      }
+    ],
+    keyPhrases: [
+      { phrase: "one-bedroom apartment", meaning: "一居室公寓" },
+      { phrase: "rent", meaning: "租金" },
+      { phrase: "be included", meaning: "包含在内" },
+      { phrase: "deposit", meaning: "押金" },
+      { phrase: "move in", meaning: "搬入/入住" },
+      { phrase: "sign the contract", meaning: "签订合同" }
+    ]
+  },
+
+  {
+    id: "listen-022",
+    title: "Online Shopping Customer Service",
+    level: "B1",
+    type: "dialogue",
+    category: "daily life",
+    script: [
+      { speaker: "Agent", text: "Thank you for calling ShopFast customer service. This is Emma speaking. How may I help you?" },
+      { speaker: "Customer", text: "Hi Emma. I ordered a brown leather jacket online last week, but I got the wrong size." },
+      { speaker: "Agent", text: "I'm sorry about that. Could you give me your order number, please?" },
+      { speaker: "Customer", text: "Sure, it's S-F-4-4-8-2-9." },
+      { speaker: "Agent", text: "Thank you... I can see the order here. You ordered a medium, but we sent a large. Is that correct?" },
+      { speaker: "Customer", text: "Yes, exactly. The tag says L. Medium is my usual size, so this one is way too big." },
+      { speaker: "Agent", text: "Understood. Would you like a refund or an exchange for the correct size?" },
+      { speaker: "Customer", text: "An exchange, please. I really like the style, and brown is my favorite color." },
+      { speaker: "Agent", text: "Good news: the medium is still in stock, so we can ship it today." },
+      { speaker: "Customer", text: "Oh, that's great. What should I do with the large one?" },
+      { speaker: "Agent", text: "Just put it back in the same box and use the return label inside. The courier will pick it up tomorrow between nine and twelve." },
+      { speaker: "Customer", text: "OK. Do I need to pay for the return shipping?" },
+      { speaker: "Agent", text: "Not at all. The mistake was ours, so the exchange is completely free. You'll get a confirmation email within the hour." },
+      { speaker: "Customer", text: "Perfect. Thanks for sorting this out so quickly, Emma." },
+      { speaker: "Agent", text: "My pleasure. Is there anything else I can help you with?" },
+      { speaker: "Customer", text: "No, that's everything. Have a nice day!" }
+    ],
+    translation: "客服：感谢致电 ShopFast 客服中心。我是 Emma。有什么可以帮您？\n顾客：你好 Emma。我上周在网上订了一件棕色皮夹克，但收到的尺码不对。\n客服：非常抱歉。能告诉我您的订单号吗？\n顾客：好的，是 S-F-4-4-8-2-9。\n客服：谢谢……我看到了您的订单。您订的是 M 码，但我们发成了 L 码，对吗？\n顾客：对，就是这样。标签上写着 L。我平时穿 M 码，这件太大了。\n客服：明白了。您想要退款还是换成正确的尺码？\n顾客：换货吧。我真的很喜欢这个款式，棕色也是我最喜欢的颜色。\n客服：好消息：M 码还有现货，我们今天就能发货。\n顾客：太好了。那件 L 码的我要怎么处理？\n客服：把它放回原来的盒子里，用里面的退货标签就行。快递员明天 9 点到 12 点之间上门取件。\n顾客：好的。退货运费需要我出吗？\n客服：完全不用。错误在我们这边，所以换货完全免费。一小时内您会收到确认邮件。\n顾客：太好了。谢谢你这么快就解决了问题，Emma。\n客服：很乐意为您服务。还有其他需要帮忙的吗？\n顾客：没有了，就这些。祝您一天愉快！",
+    questions: [
+      {
+        question: "What problem does the customer have?",
+        options: ["The jacket never arrived", "The jacket came in the wrong size", "The jacket came in the wrong color", "The jacket arrived damaged"],
+        answer: 1
+      },
+      {
+        question: "What does the customer choose to do?",
+        options: ["Get a full refund", "Exchange it for the correct size", "Keep the large jacket at a discount", "Order a different jacket"],
+        answer: 1
+      },
+      {
+        question: "Why is the exchange completely free?",
+        options: ["The customer is a VIP member", "It is a holiday promotion", "The mistake was made by the company", "The customer bought shipping insurance"],
+        answer: 2
+      },
+      {
+        question: "When will the courier pick up the large jacket?",
+        options: ["Today between nine and twelve", "Tomorrow between nine and twelve", "Tomorrow after twelve", "Within an hour"],
+        answer: 1
+      }
+    ],
+    keyPhrases: [
+      { phrase: "order number", meaning: "订单号" },
+      { phrase: "refund", meaning: "退款" },
+      { phrase: "exchange", meaning: "换货" },
+      { phrase: "in stock", meaning: "有现货" },
+      { phrase: "return label", meaning: "退货标签" },
+      { phrase: "sort out", meaning: "解决/处理好" }
+    ]
+  },
+
+  {
+    id: "listen-023",
+    title: "Group Project Discussion",
+    level: "B1",
+    type: "dialogue",
+    category: "education",
+    script: [
+      { speaker: "Mia", text: "OK guys, we only have two weeks until the presentation. Are we all clear on the topic?" },
+      { speaker: "Jack", text: "The Silk Road trade routes, right? I've already found a map we can use." },
+      { speaker: "Priya", text: "Nice. I was thinking we could start with why the Silk Road mattered. You know, goods, ideas, and even diseases traveled along it." },
+      { speaker: "Mia", text: "Good point. Diseases are an angle most groups won't think of. Jack, your map could go right after that." },
+      { speaker: "Jack", text: "Works for me. What about the conclusion? I'm bad at wrapping things up." },
+      { speaker: "Priya", text: "I can write the conclusion. But someone needs to design the slides. Mine always look boring." },
+      { speaker: "Mia", text: "I'll handle the slides. I took a design course last year, so it won't take long." },
+      { speaker: "Jack", text: "Great. So who's presenting which part? Professor Lee said everyone must speak." },
+      { speaker: "Priya", text: "Let's split it evenly. Ten minutes total, so about three minutes each, and Mia can do the intro since she's confident." },
+      { speaker: "Mia", text: "Fine by me. Shall we meet again on Thursday to rehearse?" },
+      { speaker: "Jack", text: "Thursday is a bit tight for me. I have a part-time job until six. Could we do Friday lunchtime instead?" },
+      { speaker: "Priya", text: "Friday works. The library has group study rooms. I'll book one in advance." },
+      { speaker: "Mia", text: "Perfect. Let's each finish our section by Wednesday night and share the draft in the group chat." },
+      { speaker: "Jack", text: "Deal. If anyone gets stuck, just post in the chat. Don't wait for the meeting." }
+    ],
+    translation: "Mia：好了各位，距离展示只剩两周了。大家都清楚主题了吗？\nJack：丝绸之路贸易路线，对吧？我已经找到一张可以用的地图了。\nPriya：不错。我在想我们可以从丝绸之路为什么重要讲起。你知道的，商品、思想，甚至疾病都沿着它传播。\nMia：有道理。疾病是大多数小组想不到的角度。Jack，你的地图可以紧接在那之后。\nJack：我没问题。结论呢？我不擅长收尾。\nPriya：结论我来写。但得有人设计幻灯片，我做的总是很无聊。\nMia：幻灯片交给我。我去年上过设计课，不会花太长时间。\nJack：太好了。那谁讲哪个部分？Lee 教授要求每个人都必须发言。\nPriya：我们平均分配吧。总共十分钟，每人大约三分钟。Mia 很自信，开场就交给她。\nMia：我没意见。我们周四再见面排练一次？\nJack：周四我有点忙，我兼职到六点。改到周五午饭时间行吗？\nPriya：周五可以。图书馆有小组研讨室，我提前订一间。\nMia：完美。我们各自在周三晚上之前完成自己的部分，把草稿发到群聊里。\nJack：成交。谁卡住了就在群里说，别等到开会。",
+    questions: [
+      {
+        question: "What is the group's presentation topic?",
+        options: ["The Great Wall", "The Silk Road", "Ocean pollution", "Chinese tea culture"],
+        answer: 1
+      },
+      {
+        question: "Which task does Mia take on?",
+        options: ["Writing the conclusion", "Designing the slides", "Finding the map", "Booking the study room"],
+        answer: 1
+      },
+      {
+        question: "Why does Jack prefer Friday to Thursday?",
+        options: ["He has a doctor's appointment", "He works part-time until six", "He has another presentation that day", "He needs to pick up his sister"],
+        answer: 1
+      },
+      {
+        question: "What does Professor Lee require?",
+        options: ["At least ten slides", "Everyone in the group must speak", "A video must be included", "A written report after the talk"],
+        answer: 1
+      }
+    ],
+    keyPhrases: [
+      { phrase: "be clear on", meaning: "清楚/明确" },
+      { phrase: "wrap up", meaning: "收尾/总结" },
+      { phrase: "rehearse", meaning: "排练" },
+      { phrase: "split it evenly", meaning: "平均分配" },
+      { phrase: "in advance", meaning: "提前" },
+      { phrase: "part-time job", meaning: "兼职工作" }
+    ]
+  },
+
+  {
+    id: "listen-024",
+    title: "Weekly Team Meeting",
+    level: "B1",
+    type: "dialogue",
+    category: "work & career",
+    script: [
+      { speaker: "Rachel", text: "Morning, everyone. Let's keep it to twenty minutes today. Tom, can you start with the app update?" },
+      { speaker: "Tom", text: "Sure. The design is done and most of the coding is finished. But we found a bug in the payment page on Monday." },
+      { speaker: "Rachel", text: "How serious is it?" },
+      { speaker: "Tom", text: "Pretty serious. Some users were charged twice. We've stopped the release until it's fixed." },
+      { speaker: "Elena", text: "Sorry to jump in, but that explains the emails we got yesterday. Two customers complained about double charges." },
+      { speaker: "Rachel", text: "Thanks, Elena. Tom, when do you expect the fix?" },
+      { speaker: "Tom", text: "By Friday, if no new problems appear. I'd rather delay than ship something broken." },
+      { speaker: "Rachel", text: "Agreed. Quality first. Elena, what's the status of the user survey?" },
+      { speaker: "Elena", text: "We collected over three hundred responses. Most users love the new interface, but many say the app starts too slowly." },
+      { speaker: "Rachel", text: "That matches what I saw in the reviews. Can we make it faster?" },
+      { speaker: "Elena", text: "The tech team thinks cutting the startup ads could help. But that's a business decision. The ads bring in money." },
+      { speaker: "Rachel", text: "Good point. Let me discuss it with the sales team and decide next week. Anything else?" },
+      { speaker: "Tom", text: "One thing. Could we hire a tester? Finding bugs after release costs us more than testing before." },
+      { speaker: "Rachel", text: "I'll raise it in the budget meeting. OK, summary: Tom fixes the payment bug by Friday, Elena shares the survey report today, and I'll get back to you about the ads. Thanks, everyone." }
+    ],
+    translation: "Rachel：各位早上好。今天控制在二十分钟以内。Tom，先从应用更新说起吧？\nTom：好的。设计已完成，代码也基本写完。但周一我们在支付页面发现了一个 bug。\nRachel：严重吗？\nTom：相当严重。一些用户被重复扣款了。在修好之前我们暂停了发布。\nElena：抱歉插一句，这正好解释了我们昨天收到的邮件。两位客户投诉被扣了两次钱。\nRachel：谢谢，Elena。Tom，预计什么时候能修复？\nTom：周五之前，前提是没有出现新问题。我宁愿推迟发布，也不愿上线有缺陷的东西。\nRachel：同意。质量第一。Elena，用户调查进展如何？\nElena：我们收到了三百多份回复。大多数用户喜欢新界面，但很多人说应用启动太慢。\nRachel：这和我在评论里看到的一致。能把它变快吗？\nElena：技术团队认为取消启动广告可能有帮助。但那是商业决策，广告是赚钱的。\nRachel：说得有道理。我和销售团队讨论一下，下周决定。还有别的事吗？\nTom：有一件事。我们能招一名测试人员吗？发布后修 bug 的成本比发布前测试高得多。\nRachel：我会在预算会议上提出来。好，总结一下：Tom 周五前修复支付 bug，Elena 今天分享调查报告，广告的事我有消息后通知大家。谢谢各位。",
+    questions: [
+      {
+        question: "Why has the app release been stopped?",
+        options: ["The design is not finished", "A bug charged some users twice", "The app starts too slowly", "The survey results were bad"],
+        answer: 1
+      },
+      {
+        question: "What do most survey respondents say?",
+        options: ["They dislike the new interface", "They want more features", "They love the interface but find the app slow to start", "They find the app too expensive"],
+        answer: 2
+      },
+      {
+        question: "Why might the startup ads stay?",
+        options: ["Users asked to keep them", "They bring in money, so removing them is a business decision", "The tech team has no time to remove them", "They are required by law"],
+        answer: 1
+      },
+      {
+        question: "What is Rachel's own action item?",
+        options: ["Fix the payment bug by Friday", "Share the survey report today", "Discuss the ads with the sales team", "Hire a new tester"],
+        answer: 2
+      }
+    ],
+    keyPhrases: [
+      { phrase: "release", meaning: "发布/上线" },
+      { phrase: "bug", meaning: "程序错误/漏洞" },
+      { phrase: "be charged twice", meaning: "被重复扣款" },
+      { phrase: "jump in", meaning: "插话/插嘴" },
+      { phrase: "survey", meaning: "调查" },
+      { phrase: "action item", meaning: "待办事项" }
+    ]
+  },
+
+  {
+    id: "listen-025",
+    title: "Joining a Gym",
+    level: "B1",
+    type: "dialogue",
+    category: "health",
+    script: [
+      { speaker: "Trainer", text: "Hi there! You must be David. Welcome to FitZone. Did you manage to find the place okay?" },
+      { speaker: "David", text: "Yeah, no problem. It's my first time in a gym, though, so I'm a bit nervous." },
+      { speaker: "Trainer", text: "Don't worry, everyone starts somewhere. Did you fill in the health questionnaire online?" },
+      { speaker: "David", text: "Yes, I did. I mentioned that I had a knee injury two years ago." },
+      { speaker: "Trainer", text: "I saw that, thanks. We'll avoid heavy leg exercises at the beginning and see how your knee feels. Now, what's your main goal?" },
+      { speaker: "David", text: "Honestly? I sit at a desk all day. I want to lose some weight and just feel less tired." },
+      { speaker: "Trainer", text: "Very common, and very achievable. I'd suggest two strength sessions and one cardio class a week to start." },
+      { speaker: "David", text: "Sounds reasonable. How much does a membership cost?" },
+      { speaker: "Trainer", text: "The standard plan is fifty dollars a month, and it includes all group classes. There's also a twelve-month plan at forty dollars a month." },
+      { speaker: "David", text: "Hmm, what if I take the standard plan first and upgrade later?" },
+      { speaker: "Trainer", text: "Totally fine. Lots of members do that. The difference is just the locker room and the pool. Those are for twelve-month members only." },
+      { speaker: "David", text: "I don't swim much anyway, so the standard plan is fine for now." },
+      { speaker: "Trainer", text: "Great choice. Shall we start with a light warm-up today, and I'll show you five basic machines?" },
+      { speaker: "David", text: "Let's do it. Thanks, Ben!" }
+    ],
+    translation: "教练：你好！你一定是 David。欢迎来到 FitZone。找这里还顺利吗？\nDavid：挺顺利的。不过这是我第一次进健身房，有点紧张。\n教练：别担心，每个人都是从新手开始的。你在网上填健康问卷了吗？\nDavid：填了。我提到两年前膝盖受过伤。\n教练：我看到了，谢谢。一开始我们会避免大强度的腿部训练，看看你膝盖的反应。那么，你的主要目标是什么？\nDavid：说实话？我整天坐在办公桌前。我想减掉一些体重，感觉不那么疲惫。\n教练：这很常见，也完全可以实现。我建议一开始每周两次力量训练加一节有氧课。\nDavid：听起来合理。会员费多少钱？\n教练：标准套餐是每月 50 美元，包含所有团课。还有一种 12 个月的套餐，每月 40 美元。\nDavid：嗯，如果我先办标准套餐，以后再升级呢？\n教练：完全可以。很多会员都这样。区别只是更衣柜和泳池，那两个只有 12 个月套餐会员能用。\nDavid：反正我也不怎么游泳，那就先办标准套餐。\n教练：好选择。我们今天先做点轻松的热身，然后我带你认识五台基础器械，怎么样？\nDavid：走吧。谢谢你，Ben！",
+    questions: [
+      {
+        question: "Why does the trainer avoid heavy leg exercises at first?",
+        options: ["David is a complete beginner", "David had a knee injury two years ago", "The leg machines are being repaired", "David only wants cardio classes"],
+        answer: 1
+      },
+      {
+        question: "What is David's main goal?",
+        options: ["To become a professional athlete", "To prepare for a marathon", "To lose weight and feel less tired", "To build a lot of muscle quickly"],
+        answer: 2
+      },
+      {
+        question: "What can twelve-month members use that standard members cannot?",
+        options: ["Group classes", "The locker room and the pool", "The basic machines", "The health questionnaire"],
+        answer: 1
+      },
+      {
+        question: "Which plan does David choose in the end?",
+        options: ["The twelve-month plan", "The standard monthly plan", "A pay-per-visit pass", "A family plan"],
+        answer: 1
+      }
+    ],
+    keyPhrases: [
+      { phrase: "health questionnaire", meaning: "健康问卷" },
+      { phrase: "injury", meaning: "受伤" },
+      { phrase: "strength session", meaning: "力量训练" },
+      { phrase: "membership", meaning: "会员资格/会籍" },
+      { phrase: "upgrade", meaning: "升级" },
+      { phrase: "warm-up", meaning: "热身" }
+    ]
+  },
+
+  {
+    id: "listen-026",
+    title: "Help at the Library Research Desk",
+    level: "B2",
+    type: "dialogue",
+    category: "education",
+    script: [
+      { speaker: "Librarian", text: "Good afternoon. You look like you've been staring at that screen for hours. Anything I can do to help?" },
+      { speaker: "Nadia", text: "Oh, hi. Yes, please. I'm writing my master's thesis on urban beekeeping, and I've hit a wall." },
+      { speaker: "Librarian", text: "Alright, urban beekeeping. What exactly are you looking for?" },
+      { speaker: "Nadia", text: "I need studies from the last five years on pollination in cities, but our database only gives me papers from before 2020." },
+      { speaker: "Librarian", text: "Ah, you're probably searching the general archive. For recent work, you want GreenSci. We subscribed to it last spring. Let me show you." },
+      { speaker: "Nadia", text: "I didn't even know we had that. Is it available off campus?" },
+      { speaker: "Librarian", text: "Yes, with your student login. Click 'Remote Access' on the library homepage and sign in with your university ID." },
+      { speaker: "Nadia", text: "Brilliant. Another thing: half of my references are missing page numbers, and my supervisor keeps marking me down for it." },
+      { speaker: "Librarian", text: "That's a common issue with online-first journals. Some papers don't get final page numbers until they are printed. Use the DOI instead. It's a permanent link, and our style guide accepts it." },
+      { speaker: "Nadia", text: "That would save me hours. Can I book a one-to-one session with a research specialist? I still have about forty sources to sort through." },
+      { speaker: "Librarian", text: "Of course. There's a slot on Thursday at two, or Friday morning. Which suits you?" },
+      { speaker: "Nadia", text: "Thursday at two, please. Oh, and one last thing. Is there a limit on how many books I can borrow?" },
+      { speaker: "Librarian", text: "Postgrads can borrow up to twelve books for four weeks. If someone else requests a book you have, you'll get an email asking you to return it earlier." },
+      { speaker: "Nadia", text: "Understood. Thank you so much. You've been incredibly helpful." }
+    ],
+    translation: "图书管理员：下午好。看你已经盯着屏幕好几个小时了。有什么我能帮忙的吗？\nNadia：哦，你好。有的，请帮帮我。我在写关于城市养蜂的硕士论文，现在遇到瓶颈了。\n图书管理员：好，城市养蜂。你具体想找什么？\nNadia：我需要近五年关于城市授粉的研究，但数据库只给我 2020 年以前的论文。\n图书管理员：啊，你可能用的是综合档案库。找新文献要用 GreenSci，我们去年春天订了。我给你演示一下。\nNadia：我都不知道我们有这个库。校外能用吗？\n图书管理员：可以，用你的学生账号。在图书馆主页点 'Remote Access'，然后用学校 ID 登录。\nNadia：太好了。还有一件事：我一半的参考文献都缺页码，导师一直因此扣我的分。\n图书管理员：这是在线优先期刊的常见问题。有些论文正式印刷前没有最终页码。改用 DOI 吧，它是永久链接，我们的格式规范也认可。\nNadia：这能省我几个小时。我可以预约一次和研究专家的一对一咨询吗？我还有大约四十篇文献要整理。\n图书管理员：当然可以。周四下午两点有个时段，或者周五上午。哪个合适？\nNadia：周四下午两点，谢谢。哦，最后一个问题。借书有数量限制吗？\n图书管理员：研究生最多可以借 12 本，借期四周。如果别人预约了你手上的书，你会收到邮件要求提前归还。\nNadia：明白了。非常感谢，你帮了大忙。",
+    questions: [
+      {
+        question: "What is Nadia's main problem when she arrives?",
+        options: ["She cannot log in to her account", "Her searches only return papers from before 2020", "The library has lost her borrowed books", "Her thesis topic was rejected"],
+        answer: 1
+      },
+      {
+        question: "What does the librarian suggest for missing page numbers?",
+        options: ["Leave the references out", "Ask the supervisor for an exception", "Use the DOI as a permanent link", "Cite only printed journals"],
+        answer: 2
+      },
+      {
+        question: "What can we infer about Nadia's supervisor?",
+        options: ["He is careless about small details", "He is strict about citation accuracy", "He dislikes her thesis topic", "He never reads her drafts"],
+        answer: 1
+      },
+      {
+        question: "How many books can postgraduate students borrow, and for how long?",
+        options: ["Eight books for two weeks", "Ten books for three weeks", "Twelve books for four weeks", "Twenty books for six weeks"],
+        answer: 2
+      }
+    ],
+    keyPhrases: [
+      { phrase: "hit a wall", meaning: "遇到瓶颈" },
+      { phrase: "subscribe to", meaning: "订阅" },
+      { phrase: "remote access", meaning: "远程访问" },
+      { phrase: "reference", meaning: "参考文献" },
+      { phrase: "style guide", meaning: "格式规范/写作规范" },
+      { phrase: "one-to-one session", meaning: "一对一辅导" }
+    ]
+  },
+
+  {
+    id: "listen-027",
+    title: "Opening a Bank Account",
+    level: "B2",
+    type: "dialogue",
+    category: "daily life",
+    script: [
+      { speaker: "Clerk", text: "Good morning. How can I help you today?" },
+      { speaker: "Customer", text: "Hello. I've just moved here for work, and I'd like to open a current account." },
+      { speaker: "Clerk", text: "Certainly. Do you have your passport and proof of address with you? A recent utility bill or a rental contract will do." },
+      { speaker: "Customer", text: "I have my passport here, and this letter from my employer. Does that count as proof of address?" },
+      { speaker: "Clerk", text: "Let me see... A signed employment letter with your home address on it is acceptable, yes. That saves you a trip home." },
+      { speaker: "Customer", text: "Perfect. I should mention, I'll be paid in euros, but my family back home uses dollars. Will transferring money abroad be complicated?" },
+      { speaker: "Clerk", text: "Not with our international plan. A transfer to an overseas account costs eight dollars each, or you can pay twelve dollars a month for unlimited transfers." },
+      { speaker: "Customer", text: "If I send money home twice a month, the plan is cheaper, right?" },
+      { speaker: "Clerk", text: "Exactly. Sixteen dollars in fees versus twelve, and the plan also includes a better exchange rate. Most of our expat customers take it." },
+      { speaker: "Customer", text: "Then I'll go with the plan. How long does a transfer usually take?" },
+      { speaker: "Clerk", text: "One to two working days. If a transfer is urgent, we offer a same-day service, but it costs more." },
+      { speaker: "Customer", text: "Good to know. One more question. Is there a minimum balance I need to keep?" },
+      { speaker: "Clerk", text: "There's no minimum for the first year. After that, it's one hundred dollars, or the account fee is five dollars a month." },
+      { speaker: "Customer", text: "That all sounds fair. When can I start using the account?" },
+      { speaker: "Clerk", text: "The account opens today. Just sign here and here, and your debit card will arrive within a week." }
+    ],
+    translation: "柜员：早上好。今天有什么可以帮您？\n顾客：你好。我刚搬到这边工作，想开一个活期账户。\n柜员：没问题。您带护照和地址证明了吗？最近的水电账单或租房合同都可以。\n顾客：我带了护照，还有这封雇主出的信。这能当地址证明吗？\n柜员：我看一下……写有您家庭地址的签字雇佣信是可以的。这省得您再跑一趟了。\n顾客：太好了。我得说明一下，我的工资是欧元发的，但我家里人用美元。往国外转账会麻烦吗？\n柜员：用我们的国际汇款套餐就不麻烦。向海外账户转账每笔 8 美元，或者每月 12 美元可以不限次数转账。\n顾客：如果我每月往家里汇两次，套餐更划算，对吧？\n柜员：没错。手续费 16 美元对 12 美元，而且套餐还包含更优惠的汇率。我们大多数外籍客户都选它。\n顾客：那我就选套餐。转账一般多久到账？\n柜员：一到两个工作日。如果是紧急转账，我们有当日到账服务，但费用更高。\n顾客：了解了。再问一个问题。账户有最低余额要求吗？\n柜员：第一年没有最低余额要求。之后是 100 美元，否则账户管理费是每月 5 美元。\n顾客：听起来都挺合理。我什么时候可以开始用这个账户？\n柜员：账户今天就能开通。在这里和这里签字就行，借记卡一周内寄到。",
+    questions: [
+      {
+        question: "What documents does the customer provide?",
+        options: ["A passport and a utility bill", "A passport and a letter from his employer", "A rental contract and a photo", "Only his work ID card"],
+        answer: 1
+      },
+      {
+        question: "Why does the customer choose the international plan?",
+        options: ["He sends money home twice a month, so it works out cheaper", "It has no monthly fee at all", "It comes with a free credit card", "His company pays for the plan"],
+        answer: 0
+      },
+      {
+        question: "How long does a standard international transfer take?",
+        options: ["The same day", "One to two working days", "Three to five working days", "About a week"],
+        answer: 1
+      },
+      {
+        question: "What happens to the minimum balance requirement after the first year?",
+        options: ["It disappears completely", "It becomes one hundred dollars, or the fee is five dollars a month", "It doubles to two hundred dollars", "It applies only to students"],
+        answer: 1
+      }
+    ],
+    keyPhrases: [
+      { phrase: "current account", meaning: "活期账户" },
+      { phrase: "proof of address", meaning: "地址证明" },
+      { phrase: "utility bill", meaning: "水电煤账单" },
+      { phrase: "transfer", meaning: "转账/汇款" },
+      { phrase: "exchange rate", meaning: "汇率" },
+      { phrase: "minimum balance", meaning: "最低余额" }
+    ]
+  },
+
+  {
+    id: "listen-028",
+    title: "Buying a Used Car",
+    level: "B2",
+    type: "dialogue",
+    category: "daily life",
+    script: [
+      { speaker: "Dealer", text: "Morning! You're here about the blue hatchback, I guess? It's one of our most popular cars." },
+      { speaker: "Grace", text: "That's right. The listing said it's a 2019 model with forty thousand kilometers?" },
+      { speaker: "Dealer", text: "Exactly. One owner, full service history, and I can show you the records right now." },
+      { speaker: "Grace", text: "Please do. I've been told to always check the service book... Everything looks complete. Has it ever been in an accident?" },
+      { speaker: "Dealer", text: "There was a minor scratch on the rear door two years ago. It's in the report, and it was properly repaired. Nothing structural." },
+      { speaker: "Grace", text: "Honest answer, I appreciate that. Can I take it for a test drive?" },
+      { speaker: "Dealer", text: "Of course. Grab a seat. Your license is on file from your booking, so we're good to go." },
+      { speaker: "Grace", text: "The drive feels smooth, but I noticed a strange smell inside, a bit like petrol." },
+      { speaker: "Dealer", text: "Good nose. That's a worn fuel seal. It's a cheap fix, and we'll replace it before you buy if you decide to go ahead." },
+      { speaker: "Grace", text: "And the tires?" },
+      { speaker: "Dealer", text: "Two are new. The other two will need replacing within a year, so I can knock three hundred off the price to cover them." },
+      { speaker: "Grace", text: "Make it four hundred and include new floor mats, and I'll sign today." },
+      { speaker: "Dealer", text: "You drive a hard bargain, but... alright, four hundred and the mats. Deal?" },
+      { speaker: "Grace", text: "Deal. Can we do the paperwork this afternoon? I'd like to drive it home before the weekend." }
+    ],
+    translation: "车商：早上好！您是来看那辆蓝色两厢车的吧？它是我们这里最受欢迎的车之一。\nGrace：对。广告上说是 2019 款，跑了四万公里？\n车商：没错。一手车，保养记录齐全，我现在就可以把记录给您看。\nGrace：请给我看看。别人告诉我一定要查保养手册……看起来都很完整。它出过事故吗？\n车商：两年前后车门有过一道小刮痕。报告里有记录，而且修得很到位。不是结构性损伤。\nGrace：回答得很坦率，我很欣赏。我可以试驾一下吗？\n车商：当然。请坐。预约时您的驾照已经登记过，我们可以出发了。\nGrace：开起来很平顺，但我注意到车里有一股奇怪的气味，有点像汽油味。\n车商：鼻子真灵。那是油封老化了。修起来很便宜，如果您决定买，我们交车前会换掉它。\nGrace：那轮胎呢？\n车商：两条是新的。另外两条一年内需要更换，所以我可以在价格上减 300 来覆盖这笔费用。\nGrace：减 400，再送新的脚垫，我今天就可以签字。\n车商：您可真会砍价，不过……好吧，减 400 再送脚垫。成交？\nGrace：成交。我们今天下午可以办手续吗？我想在周末前把它开回家。",
+    questions: [
+      {
+        question: "What does Grace check first before the test drive?",
+        options: ["The price list", "The service records", "The insurance papers", "The sound system"],
+        answer: 1
+      },
+      {
+        question: "What does the dealer admit about the car?",
+        options: ["It had a serious engine failure", "It was once stolen", "It had a minor scratch that was properly repaired", "It has no service history"],
+        answer: 2
+      },
+      {
+        question: "What causes the strange smell inside the car?",
+        options: ["Old cigarettes", "A worn fuel seal", "Spoiled food under a seat", "A broken air conditioner"],
+        answer: 1
+      },
+      {
+        question: "How does the negotiation end?",
+        options: ["Grace pays the full asking price", "The dealer refuses any discount", "Grace decides not to buy the car", "Grace gets four hundred off plus new floor mats"],
+        answer: 3
+      }
+    ],
+    keyPhrases: [
+      { phrase: "used car", meaning: "二手车" },
+      { phrase: "service history", meaning: "保养记录" },
+      { phrase: "test drive", meaning: "试驾" },
+      { phrase: "structural", meaning: "结构性的" },
+      { phrase: "knock off", meaning: "减掉（价格）" },
+      { phrase: "drive a hard bargain", meaning: "狠狠砍价/很会谈价" }
     ]
   },
 
@@ -914,6 +1467,358 @@ var listeningExercises = [
       { phrase: "saving face", meaning: "保全面子" },
       { phrase: "manifest", meaning: "表现/显现" },
       { phrase: "cultural intelligence", meaning: "文化智力/跨文化理解能力" }
+    ]
+  },
+
+  // --- 2026-11 扩充批次：A2/B1/B2 听写（listen-029 起；每段 25-45 词，语法完整、常用词为主）---
+
+  {
+    id: "listen-029",
+    title: "Cooking Dinner for Friends",
+    level: "A2",
+    type: "dictation",
+    category: "food & dining",
+    script: [
+      { speaker: "Narrator", text: "Last Saturday, I invited two friends over for dinner. I wanted to cook something special, so I chose a simple chicken and rice dish from a cooking video I watched the day before." },
+      { speaker: "Narrator", text: "First, I cut the chicken into small pieces and fried it with onions and garlic. Then I added rice, vegetables, and some soy sauce. The kitchen smelled wonderful, and I felt quite proud of myself." },
+      { speaker: "Narrator", text: "When my friends arrived, the food was almost ready. We ate together, talked about our week, and laughed a lot. They asked for the recipe, and I promised to send it to them." }
+    ],
+    translation: "上周六，我邀请了两位朋友来家里吃晚饭。我想做点特别的，所以选了一道简单的鸡肉盖饭，做法来自我前一天看的一个烹饪视频。\n首先，我把鸡肉切成小块，和洋葱、大蒜一起炒。然后加入米饭、蔬菜和一些酱油。厨房里香气扑鼻，我为自己感到挺自豪。\n朋友们到的时候，饭菜差不多做好了。我们一起吃饭，聊了聊这一周的事，笑了很多。他们要菜谱，我答应发给他们。",
+    questions: [
+      {
+        question: "What did the speaker cook?",
+        options: ["Fish and chips", "Chicken and rice", "Beef noodles", "Vegetable soup"],
+        answer: 1
+      },
+      {
+        question: "Where did the speaker get the recipe?",
+        options: ["From a cookbook", "From a friend", "From a cooking video", "From a restaurant menu"],
+        answer: 2
+      },
+      {
+        question: "How did the speaker feel while cooking?",
+        options: ["Nervous", "Proud", "Angry", "Bored"],
+        answer: 1
+      },
+      {
+        question: "What did the friends do at the end?",
+        options: ["They paid for the meal", "They asked for the recipe", "They washed the dishes", "They invited the speaker out"],
+        answer: 1
+      }
+    ],
+    keyPhrases: [
+      { phrase: "invite somebody over", meaning: "邀请某人来家里" },
+      { phrase: "cut into pieces", meaning: "切成小块" },
+      { phrase: "soy sauce", meaning: "酱油" },
+      { phrase: "smell wonderful", meaning: "闻起来很香" },
+      { phrase: "recipe", meaning: "菜谱/食谱" }
+    ]
+  },
+
+  {
+    id: "listen-030",
+    title: "My Hobby: Photography",
+    level: "A2",
+    type: "dictation",
+    category: "personal",
+    script: [
+      { speaker: "Speaker", text: "I started taking photos three years ago when my uncle gave me his old camera. At first, I only took pictures of my cat, but soon I was photographing everything in my neighborhood." },
+      { speaker: "Speaker", text: "Every weekend, I walk around the city with my camera. I love taking pictures of old buildings, street markets, and people laughing. My favorite photo shows an old man feeding birds at sunrise." },
+      { speaker: "Speaker", text: "Last month, two of my photos were shown in a small exhibition at my school. My classmates were surprised, and my teacher asked me to teach a photo club next term. I can't wait." }
+    ],
+    translation: "我三年前开始摄影，当时叔叔把他那台旧相机送给了我。一开始，我只拍我的猫，但很快我就开始拍社区里的一切。\n每个周末，我都带着相机在城里走走拍拍。我喜欢拍老建筑、街边市场，还有大笑的人们。我最喜欢的一张照片，是一位老人在日出时喂鸟。\n上个月，我的两张照片在学校的一个小型展览上展出了。同学们都很惊讶，老师请我下学期教一个摄影社团。我已经等不及了。",
+    questions: [
+      {
+        question: "Who gave the speaker the first camera?",
+        options: ["Her father", "Her uncle", "Her teacher", "Her grandfather"],
+        answer: 1
+      },
+      {
+        question: "What does the speaker like to photograph most?",
+        options: ["Sports games", "Wild animals in forests", "Old buildings, markets, and people", "Famous mountains"],
+        answer: 2
+      },
+      {
+        question: "What happened last month?",
+        options: ["The speaker sold a photo to a magazine", "The speaker bought a new camera", "Two photos were shown in a school exhibition", "The speaker visited an art museum"],
+        answer: 2
+      },
+      {
+        question: "What will the speaker do next term?",
+        options: ["Study abroad", "Join a basketball club", "Teach a photo club", "Stop taking photos"],
+        answer: 2
+      }
+    ],
+    keyPhrases: [
+      { phrase: "take pictures of", meaning: "拍……的照片" },
+      { phrase: "neighborhood", meaning: "社区/街坊" },
+      { phrase: "street market", meaning: "街边市场" },
+      { phrase: "at sunrise", meaning: "在日出时" },
+      { phrase: "exhibition", meaning: "展览" }
+    ]
+  },
+
+  {
+    id: "listen-031",
+    title: "Learning to Save Money",
+    level: "A2",
+    type: "dictation",
+    category: "daily life",
+    script: [
+      { speaker: "Speaker", text: "Last month, I looked at my bank app and realized I had almost no money left. I decided it was time to change my spending habits and start saving." },
+      { speaker: "Speaker", text: "First, I stopped buying coffee every morning and made it at home instead. I also started cooking dinner instead of ordering food online. Each week, I wrote down everything I spent." },
+      { speaker: "Speaker", text: "After two months, I saved three hundred dollars. It wasn't easy, but seeing the number grow made me happy. Next, I plan to open a savings account and put money in it every month." }
+    ],
+    translation: "上个月，我看了一眼银行应用，发现自己几乎没剩什么钱了。我决定是时候改变消费习惯，开始存钱了。\n首先，我不再每天早上买咖啡，而是自己在家里做。我也开始自己做晚饭，不再网上点外卖。每周我都把花的每一笔钱记下来。\n两个月后，我存下了三百美元。这并不容易，但看着数字增长让我很开心。下一步，我打算开一个储蓄账户，每个月往里面存钱。",
+    questions: [
+      {
+        question: "What problem did the speaker notice last month?",
+        options: ["He lost his wallet", "He had almost no money left", "His bank app stopped working", "His rent increased a lot"],
+        answer: 1
+      },
+      {
+        question: "Which is NOT one of the speaker's changes?",
+        options: ["Making coffee at home", "Cooking dinner himself", "Writing down his spending", "Taking a second job"],
+        answer: 3
+      },
+      {
+        question: "How much money did the speaker save after two months?",
+        options: ["One hundred dollars", "Two hundred dollars", "Three hundred dollars", "Five hundred dollars"],
+        answer: 2
+      },
+      {
+        question: "What does the speaker plan to do next?",
+        options: ["Buy a new phone", "Open a savings account", "Stop saving money", "Ask his parents for help"],
+        answer: 1
+      }
+    ],
+    keyPhrases: [
+      { phrase: "spending habits", meaning: "消费习惯" },
+      { phrase: "instead of", meaning: "而不是/代替" },
+      { phrase: "write down", meaning: "写下/记下" },
+      { phrase: "savings account", meaning: "储蓄账户" },
+      { phrase: "save money", meaning: "存钱/省钱" }
+    ]
+  },
+
+  {
+    id: "listen-032",
+    title: "Podcast: Tips for Speaking English",
+    level: "B1",
+    type: "dictation",
+    category: "education",
+    script: [
+      { speaker: "Host", text: "Welcome to today's episode. Many listeners write to us with the same question: why do I understand English, but can't speak it? Today we share three practical tips that really work." },
+      { speaker: "Host", text: "Tip one: stop translating every word in your head. Instead, try to think in simple English sentences during the day. It feels strange at first, but your brain gets faster with practice." },
+      { speaker: "Host", text: "Tip two: record yourself speaking for two minutes every day. Choose a topic you enjoy, like food or football. When you listen to the recording, you will notice mistakes you never heard before." },
+      { speaker: "Host", text: "Tip three: find a speaking partner and set a fixed time to talk. Our listeners who practice with a partner improve twice as fast as those who study alone. Good luck, and keep going!" }
+    ],
+    translation: "欢迎收听本期节目。很多听众给我们来信，问的都是同一个问题：为什么我听得懂英语，却说不出来？今天我们分享三个真正有效的实用技巧。\n技巧一：别在脑子里逐词翻译。试着在白天用简单的英语句子来思考。一开始会觉得很别扭，但练得多了，你的大脑会越来越快。\n技巧二：每天录两分钟自己说英语。选一个你喜欢的话题，比如美食或足球。回听录音时，你会发现自己以前从没注意到的错误。\n技巧三：找一个口语搭档，固定时间一起练。和我们那些有搭档练习的听众相比——他们进步的速度是独自学习者的两倍。祝你好运，坚持下去！",
+    questions: [
+      {
+        question: "What problem do many listeners mention?",
+        options: ["They can't read English news", "They understand English but can't speak it", "They forget grammar rules", "They have no time to study"],
+        answer: 1
+      },
+      {
+        question: "What does tip one suggest?",
+        options: ["Translate every word carefully", "Think in simple English sentences", "Memorize long word lists", "Avoid difficult topics"],
+        answer: 1
+      },
+      {
+        question: "Why should learners record themselves?",
+        options: ["To share videos online", "To hear their own mistakes", "To practice listening to music", "To prepare for exams"],
+        answer: 1
+      },
+      {
+        question: "According to the podcast, learners who practice with a partner improve...",
+        options: ["slowly but steadily", "twice as fast as those who study alone", "only in writing", "only before tests"],
+        answer: 1
+      }
+    ],
+    keyPhrases: [
+      { phrase: "practical tips", meaning: "实用技巧" },
+      { phrase: "translate in your head", meaning: "在脑子里翻译" },
+      { phrase: "record yourself", meaning: "给自己录音" },
+      { phrase: "speaking partner", meaning: "口语搭档" },
+      { phrase: "keep going", meaning: "坚持下去" }
+    ]
+  },
+
+  {
+    id: "listen-033",
+    title: "A Career Change Story",
+    level: "B1",
+    type: "dictation",
+    category: "work & career",
+    script: [
+      { speaker: "Narrator", text: "Five years ago, Emma worked as an accountant in a big company. Her salary was good, but she sat in front of numbers all day and went home feeling empty every evening." },
+      { speaker: "Narrator", text: "One weekend, she helped her neighbor's daughter with math homework. The girl's eyes lit up when she finally understood, and Emma felt something she had never felt in her office." },
+      { speaker: "Narrator", text: "That night, Emma searched for teaching courses online. For two years, she studied in the evenings and on weekends while keeping her day job. It was tiring, but she never thought about giving up." },
+      { speaker: "Narrator", text: "Today, Emma teaches math at a middle school. She earns less than before, but she says the smile on a student's face is worth more than any paycheck. Her only regret is not starting sooner." }
+    ],
+    translation: "五年前，Emma 在一家大公司做会计。薪水不错，但她整天面对着数字，每天晚上回家都觉得心里空落落的。\n一个周末，她帮邻居的女儿辅导数学作业。当那个女孩终于弄懂时，眼睛一下子亮了起来，Emma 体会到了一种她在办公室里从未有过的感觉。\n那天晚上，Emma 在网上搜索教学课程。两年时间里，她一边保住白天的工作，一边在晚上和周末学习。虽然很累，但她从没想过放弃。\n如今，Emma 在一所中学教数学。她挣得比以前少了，但她说，学生脸上的笑容比任何工资单都珍贵。她唯一的遗憾是没有早点开始。",
+    questions: [
+      {
+        question: "What was Emma's first job?",
+        options: ["Teacher", "Accountant", "Nurse", "Shop assistant"],
+        answer: 1
+      },
+      {
+        question: "What made Emma consider teaching?",
+        options: ["A TV program about schools", "Helping her neighbor's daughter with math", "A pay cut at her company", "Her friend's advice"],
+        answer: 1
+      },
+      {
+        question: "How did Emma prepare for her new career?",
+        options: ["She quit her job immediately", "She studied evenings and weekends for two years", "She moved to another city", "She borrowed money for university"],
+        answer: 1
+      },
+      {
+        question: "What is Emma's only regret?",
+        options: ["Choosing math instead of English", "Earning less money than before", "Not starting her change sooner", "Working too many hours now"],
+        answer: 2
+      }
+    ],
+    keyPhrases: [
+      { phrase: "accountant", meaning: "会计" },
+      { phrase: "eyes lit up", meaning: "眼睛亮了起来" },
+      { phrase: "day job", meaning: "白天的主业工作" },
+      { phrase: "give up", meaning: "放弃" },
+      { phrase: "paycheck", meaning: "工资/薪水" },
+      { phrase: "regret", meaning: "遗憾/后悔" }
+    ]
+  },
+
+  {
+    id: "listen-034",
+    title: "Community News: Riverside Clean-up Day",
+    level: "B1",
+    type: "dictation",
+    category: "current events",
+    script: [
+      { speaker: "Reporter", text: "Here is some good news from our community. Last Saturday, more than two hundred volunteers joined the Riverside Clean-up Day, the largest environmental event in our town this year." },
+      { speaker: "Reporter", text: "Volunteers of all ages collected rubbish along the river, planted three hundred young trees, and painted a long wall near the playground. Local restaurants offered free lunches to everyone who took part." },
+      { speaker: "Reporter", text: "The event was organized by a student club from Greenfield High School. Their leader, seventeen-year-old Amy Zhao, said the idea started as a small school project and grew on social media." },
+      { speaker: "Reporter", text: "The city government has promised to hold the clean-up twice a year from now on. Anyone who wants to join the next event can sign up on the community website or at the town hall." }
+    ],
+    translation: "本社区传来一则好消息。上周六，两百多名志愿者参加了河畔清洁日——这是我市今年规模最大的环保活动。\n不同年龄段的志愿者沿河捡拾垃圾，种下了三百棵小树苗，还粉刷了游乐场附近的一面长墙。本地餐馆为所有参与者提供了免费午餐。\n此次活动由 Greenfield 高中的一个学生社团组织。社团负责人、17 岁的 Amy Zhao 说，这个想法最初只是一个小小的学校项目，后来在社交媒体上传开了。\n市政府承诺今后每年举办两次清洁活动。想参加下次活动的市民，可以在社区网站或市政厅报名。",
+    questions: [
+      {
+        question: "How many volunteers joined the Clean-up Day?",
+        options: ["About fifty", "About one hundred", "More than two hundred", "More than a thousand"],
+        answer: 2
+      },
+      {
+        question: "Which activity is NOT mentioned?",
+        options: ["Collecting rubbish", "Planting young trees", "Painting a wall", "Building a new bridge"],
+        answer: 3
+      },
+      {
+        question: "Who organized the event?",
+        options: ["The city government", "A student club from Greenfield High School", "Local restaurant owners", "A national charity"],
+        answer: 1
+      },
+      {
+        question: "How often will the clean-up be held from now on?",
+        options: ["Once a year", "Twice a year", "Every month", "Every weekend"],
+        answer: 1
+      }
+    ],
+    keyPhrases: [
+      { phrase: "volunteer", meaning: "志愿者" },
+      { phrase: "clean-up", meaning: "清洁活动" },
+      { phrase: "take part", meaning: "参加" },
+      { phrase: "organize", meaning: "组织" },
+      { phrase: "sign up", meaning: "报名" }
+    ]
+  },
+
+  {
+    id: "listen-035",
+    title: "Mini Lecture: The Science of Sleep",
+    level: "B2",
+    type: "dictation",
+    category: "education",
+    script: [
+      { speaker: "Professor", text: "Most adults know they should sleep seven to nine hours a night, yet one in three people regularly sleeps less. What many consider a harmless habit is, in fact, a slow tax on the brain." },
+      { speaker: "Professor", text: "During deep sleep, the brain does not simply rest. It clears out waste proteins, strengthens the memories you formed during the day, and resets the emotional systems that keep your mood stable." },
+      { speaker: "Professor", text: "Research suggests that a single week of sleeping only six hours reduces attention to levels similar to a person who has stayed awake all night, even though the short sleeper feels only slightly tired." },
+      { speaker: "Professor", text: "The good news is that sleep responds to routine. Going to bed at the same time, keeping the bedroom dark and cool, and avoiding screens before bed can restore healthy sleep within a few weeks." }
+    ],
+    translation: "大多数成年人都知道每晚应睡七到九小时，但仍有三分之一的人长期睡眠不足。许多人认为这无害，实际上这是对大脑的一种慢性消耗。\n在深度睡眠中，大脑并不只是休息。它会清除废弃蛋白、巩固你白天形成的记忆，并重置那些让情绪保持稳定的情感系统。\n研究表明，仅一周每晚只睡六小时，注意力就会下降到与彻夜未眠的人相当的水平——尽管睡眠不足者自己只觉得有点累。\n好消息是，睡眠对规律作息反应良好。固定就寝时间、保持卧室黑暗凉爽、睡前远离屏幕，几周内就能恢复健康的睡眠。",
+    questions: [
+      {
+        question: "According to the passage, how many hours of sleep should most adults get?",
+        options: ["Five to six", "Six to seven", "Seven to nine", "Nine to eleven"],
+        answer: 2
+      },
+      {
+        question: "Which of the following happens during deep sleep?",
+        options: ["The brain stops all activity", "The brain clears waste and strengthens memories", "The body forgets the day's events", "Muscles grow weaker"],
+        answer: 1
+      },
+      {
+        question: "What does research show about sleeping six hours for a week?",
+        options: ["Attention drops to near all-night-wakefulness levels", "Memory becomes perfect", "People feel extremely tired", "The brain needs less rest"],
+        answer: 0
+      },
+      {
+        question: "Which habit is suggested to improve sleep?",
+        options: ["Exercising right before bed", "Drinking coffee in the evening", "Keeping a regular bedtime and avoiding screens", "Watching TV until falling asleep"],
+        answer: 2
+      }
+    ],
+    keyPhrases: [
+      { phrase: "regularly", meaning: "经常性地/定期地" },
+      { phrase: "harmless", meaning: "无害的" },
+      { phrase: "deep sleep", meaning: "深度睡眠" },
+      { phrase: "strengthen memories", meaning: "巩固记忆" },
+      { phrase: "routine", meaning: "惯例/规律作息" }
+    ]
+  },
+
+  {
+    id: "listen-036",
+    title: "Lecture: Smart Cities, Technology with a Purpose",
+    level: "B2",
+    type: "dictation",
+    category: "technology",
+    script: [
+      { speaker: "Professor", text: "Around the world, cities are experimenting with 'smart' technology: sensors that measure traffic, streetlights that dim when nobody is near, and apps that report a broken water pipe in seconds." },
+      { speaker: "Professor", text: "Supporters point to real results. In cities that use smart traffic lights, average travel time has fallen by up to twenty percent, and energy use has dropped because lighting adapts to real needs." },
+      { speaker: "Professor", text: "Critics, however, warn that the same sensors collect enormous amounts of personal data. Without clear rules about who owns that information and how it is used, smart cities could become convenient places to watch." },
+      { speaker: "Professor", text: "The lesson from early projects is clear: technology should follow a question, not the other way round. A city that asks 'what problem are we solving?' before buying sensors will waste far less money." }
+    ],
+    translation: "世界各地的城市都在试验“智能”技术：测量车流的传感器、无人靠近时会自动调暗的路灯，以及几秒钟内就能上报水管爆裂的应用程序。\n支持者拿出了实实在在的成果。在使用智能红绿灯的城市，平均出行时间下降了最多 20%；由于照明按实际需求调节，能源消耗也降低了。\n然而，批评者警告说，同样的传感器会收集大量个人数据。如果对数据的归属和使用缺乏明确规则，智能城市可能变成方便监控的地方。\n早期项目的教训很清楚：技术应该服务于问题，而不是反过来。一座城市在购买传感器之前先问“我们要解决什么问题”，就能少浪费很多钱。",
+    questions: [
+      {
+        question: "Which example of smart city technology is NOT mentioned?",
+        options: ["Sensors measuring traffic", "Streetlights that dim automatically", "Apps reporting broken pipes", "Robots cleaning the streets"],
+        answer: 3
+      },
+      {
+        question: "What results do supporters point to?",
+        options: ["Lower taxes and rents", "Shorter travel time and lower energy use", "Fewer cars on the roads at all", "More jobs for engineers"],
+        answer: 1
+      },
+      {
+        question: "What is the critics' main concern?",
+        options: ["Smart technology costs too much", "The technology breaks too often", "Sensors collect large amounts of personal data", "Cities will become too crowded"],
+        answer: 2
+      },
+      {
+        question: "What lesson does the passage draw from early projects?",
+        options: ["Buy the newest sensors first", "Cities should ask what problem they are solving before buying technology", "Governments should ban smart cities", "Data collection should be unlimited"],
+        answer: 1
+      }
+    ],
+    keyPhrases: [
+      { phrase: "experiment with", meaning: "试验/尝试" },
+      { phrase: "sensor", meaning: "传感器" },
+      { phrase: "adapt to", meaning: "适应/根据……调节" },
+      { phrase: "personal data", meaning: "个人数据" },
+      { phrase: "the other way round", meaning: "反过来/相反" }
     ]
   }
 ];
