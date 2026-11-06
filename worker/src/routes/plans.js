@@ -18,7 +18,7 @@ var { authenticateToken } = require('../middleware/auth');
 
 var router = new Hono();
 
-// POST /api/plans - Create plan
+// POST /api/plans - 创建计划
 router.post('/', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -46,7 +46,7 @@ router.post('/', authenticateToken, async function(c) {
   return c.json({ id: result[0].insertId, message: '学习计划创建成功' });
 });
 
-// GET /api/plans - List user's plans
+// GET /api/plans - 列出用户的计划
 router.get('/', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -78,7 +78,7 @@ router.get('/', authenticateToken, async function(c) {
   });
 });
 
-// GET /api/plans/templates - Predefined templates
+// GET /api/plans/templates - 预定义模板
 router.get('/templates', function(c) {
   return c.json({
     templates: [
@@ -94,7 +94,7 @@ router.get('/templates', function(c) {
   });
 });
 
-// GET /api/plans/:id - Plan detail with daily progress
+// GET /api/plans/:id - 计划详情及每日进度
 router.get('/:id', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -135,7 +135,7 @@ router.get('/:id', authenticateToken, async function(c) {
   });
 });
 
-// POST /api/plans/:id/progress - Record daily progress
+// POST /api/plans/:id/progress - 记录每日进度
 router.post('/:id/progress', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -145,7 +145,7 @@ router.post('/:id/progress', authenticateToken, async function(c) {
   var completed = body.completed ? 1 : 0;
   var date = body.date || new Date().toISOString().split('T')[0];
 
-  // Verify plan belongs to user and is active
+  // 校验计划属于当前用户且处于进行中
   var plans = (await db.execute(
     'SELECT * FROM study_plans WHERE id = ? AND user_id = ? AND status = ?',
     [planId, userId, 'active']
@@ -162,14 +162,14 @@ router.post('/:id/progress', authenticateToken, async function(c) {
     [planId, userId, date, completed, progressVal]
   );
 
-  // Update current_value on the plan (sum of all progress)
+  // 更新计划上的 current_value（全部进度之和）
   var sumResult = (await db.execute(
     'SELECT COALESCE(SUM(progress), 0) as total_progress FROM plan_daily_progress WHERE plan_id = ?',
     [planId]
   ))[0];
   var totalProgress = Number(sumResult[0].total_progress) || 0;
 
-  // Check if target reached
+  // 检查是否已达成目标
   var newStatus = 'active';
   if (totalProgress >= plans[0].target_value) {
     newStatus = 'completed';
@@ -185,7 +185,7 @@ router.post('/:id/progress', authenticateToken, async function(c) {
   return c.json({ message: '进度记录成功', currentTotal: totalProgress, status: newStatus });
 });
 
-// DELETE /api/plans/:id - Abandon plan
+// DELETE /api/plans/:id - 放弃计划
 router.delete('/:id', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');

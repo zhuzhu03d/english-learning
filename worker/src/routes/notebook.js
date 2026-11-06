@@ -15,7 +15,7 @@ var { authenticateToken } = require('../middleware/auth');
 
 var router = new Hono();
 
-// POST /api/notebook/auto-collect - Auto-collect wrong answers
+// POST /api/notebook/auto-collect - 自动收集错题
 router.post('/auto-collect', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -60,7 +60,7 @@ router.post('/auto-collect', authenticateToken, async function(c) {
   return c.json({ message: '已收集 ' + inserted + ' 条错题记录', collected: inserted });
 });
 
-// GET /api/notebook - Paginated list with filters
+// GET /api/notebook - 分页列出错题（支持筛选）
 router.get('/', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -118,7 +118,7 @@ router.get('/', authenticateToken, async function(c) {
   });
 });
 
-// POST /api/notebook/:id/review - Mark as reviewed
+// POST /api/notebook/:id/review - 标记为已复习
 router.post('/:id/review', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -131,7 +131,7 @@ router.post('/:id/review', authenticateToken, async function(c) {
   return c.json({ message: '已标记为复习' });
 });
 
-// POST /api/notebook/:id/master - Mark as mastered
+// POST /api/notebook/:id/master - 标记为已掌握
 router.post('/:id/master', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -147,7 +147,7 @@ router.post('/:id/master', authenticateToken, async function(c) {
   return c.json({ message: '已标记为已掌握' });
 });
 
-// DELETE /api/notebook/:id - Delete record
+// DELETE /api/notebook/:id - 删除记录
 router.delete('/:id', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -163,7 +163,7 @@ router.delete('/:id', authenticateToken, async function(c) {
   return c.json({ message: '记录已删除' });
 });
 
-// GET /api/notebook/stats - Notebook statistics
+// GET /api/notebook/stats - 错题本统计
 router.get('/stats', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');

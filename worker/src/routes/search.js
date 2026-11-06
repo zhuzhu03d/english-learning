@@ -1,7 +1,7 @@
 'use strict';
 
 /* Search Routes（自 server/routes/search.js 移植，泳道④ Wave 1）
- * Global search across vocabulary, grammar, reading, writing, users.
+ * 全局搜索：词汇、语法、阅读、写作、用户。
  * 对齐说明：
  *   - 响应键名/错误文案/状态码逐字对齐旧栈
  *   - sanitizeInput（旧 server/middleware/sanitizer.js 的 sanitize 导出：去 HTML 标签
@@ -23,7 +23,7 @@ function sanitizeInput(value) {
 }
 
 // ============================================================
-// GET / - Global search across all content types
+// GET / - 跨所有内容类型的全局搜索
 // ============================================================
 router.get('/', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -38,7 +38,7 @@ router.get('/', authenticateToken, async function(c) {
   }
   if (limit < 1 || limit > 30) limit = 10;
 
-  // If specific types requested, only search those
+  // 若指定了类型，则只搜索这些类型
   if (types.length > 0) {
     var validTypes = ['vocabulary', 'grammar', 'reading', 'writing', 'users'];
     types = types.filter(function(t) { return validTypes.includes(t); });
@@ -50,7 +50,7 @@ router.get('/', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /users - Search users by username/display name
+// GET /users - 按用户名/显示名搜索用户
 // ============================================================
 router.get('/users', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -73,7 +73,7 @@ router.get('/users', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /words - Search vocabulary with relevance scoring
+// GET /words - 搜索词汇（带相关度评分）
 // ============================================================
 router.get('/words', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -98,7 +98,7 @@ router.get('/words', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /topics - Search grammar topics
+// GET /topics - 搜索语法主题
 // ============================================================
 router.get('/topics', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -122,7 +122,7 @@ router.get('/topics', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /passages - Search reading passages
+// GET /passages - 搜索阅读文章
 // ============================================================
 router.get('/passages', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -147,7 +147,7 @@ router.get('/passages', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /autocomplete - Quick autocomplete suggestions
+// GET /autocomplete - 快速自动补全建议
 // ============================================================
 router.get('/autocomplete', authenticateToken, async function(c) {
   var db = c.get('db');

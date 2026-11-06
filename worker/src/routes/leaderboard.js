@@ -27,7 +27,7 @@ router.get('/', authenticateToken, async function(c) {
   return c.json(result);
 });
 
-// PUT /api/leaderboard/privacy - Toggle anonymous mode
+// PUT /api/leaderboard/privacy - 切换匿名模式
 router.put('/privacy', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');

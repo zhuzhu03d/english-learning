@@ -1,7 +1,7 @@
 'use strict';
 
 /* Notification Routes（自 server/routes/notifications.js 移植，泳道④ Wave 1）
- * List, unread count, mark read/read-all, delete.
+ * 列表、未读数、标记已读/全部已读、删除。
  * 对齐说明：
  *   - 响应键名/错误文案/状态码逐字对齐旧栈（含 list 主名 + 旧名别名由 service 提供）
  *   - LIMIT/OFFSET 钳制后以数字绑定（D1 原生支持数字参数，旧栈
@@ -17,7 +17,7 @@ var NotificationService = require('../services/notification.service');
 var router = new Hono();
 
 // ============================================================
-// GET / - List notifications with pagination and filtering
+// GET / - 分页列出通知并支持筛选
 // ============================================================
 router.get('/', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -45,7 +45,7 @@ router.get('/', authenticateToken, async function(c) {
     sortOrder: sortOrder
   });
 
-  // Parse metadata JSON for each notification
+  // 为每条通知解析 metadata JSON
   for (var i = 0; i < result.notifications.length; i++) {
     try { result.notifications[i].metadata = JSON.parse(result.notifications[i].metadata || '{}'); }
     catch (e) { result.notifications[i].metadata = {}; }
@@ -55,7 +55,7 @@ router.get('/', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /unread-count - Unread count with type breakdown
+// GET /unread-count - 未读数及按类型分布
 // ============================================================
 router.get('/unread-count', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -78,7 +78,7 @@ router.get('/unread-count', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// PUT /:id/read - Mark single notification as read
+// PUT /:id/read - 标记单条通知为已读
 // ============================================================
 router.put('/:id/read', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -98,7 +98,7 @@ router.put('/:id/read', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// PUT /read-all - Mark all as read (optionally by type)
+// PUT /read-all - 全部标记为已读（可按类型）
 // ============================================================
 router.put('/read-all', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -123,7 +123,7 @@ router.put('/read-all', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// DELETE /:id - Delete notification
+// DELETE /:id - 删除通知
 // ============================================================
 router.delete('/:id', authenticateToken, async function(c) {
   var db = c.get('db');

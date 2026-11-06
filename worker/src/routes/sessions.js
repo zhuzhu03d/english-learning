@@ -17,7 +17,7 @@ var { sha256Hex } = require('../utils/jwt');
 
 var router = new Hono();
 
-// GET /api/sessions - List all active sessions for user
+// GET /api/sessions - 列出用户的所有活跃会话
 router.get('/', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -45,7 +45,7 @@ router.get('/', authenticateToken, async function(c) {
   return c.json({ sessions: result });
 });
 
-// DELETE /api/sessions/:id - Delete specific session
+// DELETE /api/sessions/:id - 删除指定会话
 router.delete('/:id', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -66,7 +66,7 @@ router.delete('/:id', authenticateToken, async function(c) {
   return c.json({ message: '会话已删除' });
 });
 
-// DELETE /api/sessions - Delete all sessions except current
+// DELETE /api/sessions - 删除除当前外的所有会话
 router.delete('/', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -80,7 +80,7 @@ router.delete('/', authenticateToken, async function(c) {
       [userId, currentTokenHash]
     );
   } else {
-    // If no current token hash available, keep the most recent session
+    // 若当前无可用 token 哈希，则保留最近活跃的会话
     await db.execute(
       'DELETE FROM user_sessions WHERE user_id = ? AND id NOT IN (SELECT id FROM user_sessions WHERE user_id = ? ORDER BY last_active DESC LIMIT 1)',
       [userId, userId]

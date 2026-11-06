@@ -57,24 +57,24 @@ function validateVocabularySearch(query) {
   var limit = parseInt(query.limit, 10);
   if (isNaN(page) || page < 1) page = 1;
   if (isNaN(limit) || limit < 1) limit = 20;
-  else if (limit > 100) limit = 20; // Silently clamp to default when over max
+  else if (limit > 100) limit = 20; // 超过上限时静默回退为默认值
 
   // Search keyword（空关键词报错分支在路由侧不可达，保留结构）
   var search = sanitizeString(query.search, 200);
 
-  // Level filter
+  // 等级筛选
   var level = sanitizeString(query.level, 10).toUpperCase();
   if (level && VALID_LEVELS.indexOf(level) === -1) {
     errors.push('无效的等级，可选值: ' + VALID_LEVELS.join(', '));
   }
 
-  // Category filter
+  // 分类筛选
   var category = sanitizeString(query.category, 100);
   if (category.length > 50) {
     errors.push('分类名称过长');
   }
 
-  // Sort field
+  // 排序字段
   var sortBy = sanitizeString(query.sortBy, 50).toLowerCase();
   if (sortBy && ALLOWED_SORT_FIELDS.indexOf(sortBy) === -1) {
     errors.push('无效的排序字段，可选值: ' + ALLOWED_SORT_FIELDS.join(', '));
@@ -89,7 +89,7 @@ var CsvParser = {
   parse: function(csvString, options) {
     options = options || {};
     var delimiter = options.delimiter || ',';
-    var hasHeader = options.hasHeader !== false; // Default: assume header row
+    var hasHeader = options.hasHeader !== false; // 默认：首行视为表头
 
     var lines = csvString.split(/\r?\n/).filter(function(line) { return line.trim().length > 0; });
     if (lines.length === 0) {
@@ -100,19 +100,19 @@ var CsvParser = {
     var rows = [];
     var startRow = hasHeader ? 1 : 0;
 
-    // Parse header row
+    // 解析表头行
     if (hasHeader) {
       headers = this._parseLine(lines[0], delimiter);
       headers = headers.map(function(h) { return h.trim(); });
     } else {
-      // Auto-generate headers: col1, col2, ...
+      // 自动生成表头：col1、col2、……
       var colCount = this._parseLine(lines[0], delimiter).length;
       for (var h = 0; h < colCount; h++) {
         headers.push('column_' + (h + 1));
       }
     }
 
-    // Parse data rows
+    // 解析数据行
     for (var i = startRow; i < lines.length; i++) {
       var values = this._parseLine(lines[i], delimiter);
       var row = {};
@@ -135,10 +135,10 @@ var CsvParser = {
 
     var lines = [];
 
-    // Header row
+    // 表头行
     lines.push(cols.join(','));
 
-    // Data rows
+    // 数据行
     for (var i = 0; i < data.length; i++) {
       var vals = [];
       for (var j = 0; j < cols.length; j++) {
@@ -174,7 +174,7 @@ var CsvParser = {
     for (var i = 0; i < parsed.rows.length; i++) {
       var row = parsed.rows[i];
 
-      // Validate required fields
+      // 校验必填字段
       if (!row.word || row.word.length === 0) {
         invalidRows.push({ rowIndex: i + 1, reason: 'Missing word', data: row });
         continue;
@@ -184,7 +184,7 @@ var CsvParser = {
         continue;
       }
 
-      // Clean up and validate
+      // 清洗并校验
       var word = {
         word: row.word.trim(),
         definition: (row.definition || '').trim(),
@@ -194,7 +194,7 @@ var CsvParser = {
         category: (row.category || '').trim() || 'general'
       };
 
-      // Validate word format
+      // 校验单词格式
       if (!/^[a-zA-Z\s\-']+$/.test(word.word)) {
         invalidRows.push({ rowIndex: i + 1, reason: 'Invalid word characters', data: row });
         continue;
@@ -240,7 +240,7 @@ async function readJson(c) {
 }
 
 // ============================================================
-// GET / - List words with pagination, filtering by level/category, search
+// GET / - 分页列出单词，支持等级/分类筛选与搜索
 // ============================================================
 router.get('/', authenticateToken, async function(c) {
   try {
@@ -254,7 +254,7 @@ router.get('/', authenticateToken, async function(c) {
     var sortBy = c.req.query('sortBy') || 'created_at';
     var sortOrder = c.req.query('sortOrder') === 'asc' ? 'ASC' : 'DESC';
 
-    // Validate pagination
+    // 校验分页参数
     var validation = validateVocabularySearch({ page: page, limit: limit, search: search, level: level, category: category, sortBy: sortBy, sortOrder: sortOrder });
     if (!validation.isValid) {
       return c.json({ error: validation.errors[0] }, 400);
@@ -278,7 +278,7 @@ router.get('/', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /random - Random words for quizzes / SRS review
+// GET /random - 随机取词（用于测验 / SRS 复习）
 // ============================================================
 router.get('/random', authenticateToken, async function(c) {
   try {
@@ -288,17 +288,17 @@ router.get('/random', authenticateToken, async function(c) {
     var level = c.req.query('level') || '';
     var excludeLearned = c.req.query('excludeLearned') === 'true';
     var category = c.req.query('category') || '';
-    var mode = c.req.query('mode') || 'quiz'; // quiz or review
+    var mode = c.req.query('mode') || 'quiz'; // quiz 或 review
 
     if (count < 1 || count > 50) count = 10;
 
     var words;
     if (mode === 'review') {
-      // SRS mode: get due words for review
+      // SRS 模式：取到期单词供复习
       var srsResult = await SRSService.getDueWords(db, userId, count);
       words = srsResult.success ? (srsResult.dueWords || []) : [];
       if (words.length < count) {
-        // Fill remaining with random new words
+        // 不足部分用随机新词补齐
         var randomResult = await VocabularyService.getRandomWords(db, userId, {
           count: count - words.length,
           level: level,
@@ -308,7 +308,7 @@ router.get('/random', authenticateToken, async function(c) {
         words = words.concat(randomResult.success ? randomResult.data.words : []);
       }
     } else {
-      // Quiz mode: fully random
+      // 测验模式：完全随机
       var quizResult = await VocabularyService.getRandomWords(db, userId, {
         count: count,
         level: level,
@@ -326,7 +326,7 @@ router.get('/random', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /categories - Word categories with counts
+// GET /categories - 单词分类及数量
 // ============================================================
 router.get('/categories', authenticateToken, async function(c) {
   try {
@@ -342,7 +342,7 @@ router.get('/categories', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /levels - Available CEFR levels with word counts
+// GET /levels - 可用 CEFR 等级及单词数
 // ============================================================
 router.get('/levels', authenticateToken, async function(c) {
   try {
@@ -354,7 +354,7 @@ router.get('/levels', authenticateToken, async function(c) {
       "FROM vocabulary GROUP BY level ORDER BY CASE level WHEN 'A1' THEN 1 WHEN 'A2' THEN 2 WHEN 'B1' THEN 3 WHEN 'B2' THEN 4 WHEN 'C1' THEN 5 WHEN 'C2' THEN 6 ELSE 7 END"
     ))[0];
 
-    // User progress per level
+    // 用户在各等级的进度
     var userLevelProgress = (await db.execute(
       'SELECT v.level, COUNT(*) AS learned, AVG(ul.mastery_level) AS avg_mastery ' +
       'FROM user_vocabulary_list ul INNER JOIN vocabulary v ON v.id = ul.word_id ' +
@@ -382,7 +382,7 @@ router.get('/levels', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// POST /my-list - Add word to personal list
+// POST /my-list - 添加单词到个人词表
 // ============================================================
 router.post('/my-list', authenticateToken, async function(c) {
   try {
@@ -408,7 +408,7 @@ router.post('/my-list', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// DELETE /my-list/:wordId - Remove from personal list
+// DELETE /my-list/:wordId - 从个人词表移除
 // ============================================================
 router.delete('/my-list/:wordId', authenticateToken, async function(c) {
   try {
@@ -432,7 +432,7 @@ router.delete('/my-list/:wordId', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /my-list - Get personal word list
+// GET /my-list - 获取个人词表
 // ============================================================
 router.get('/my-list', authenticateToken, async function(c) {
   try {
@@ -465,7 +465,7 @@ router.get('/my-list', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// PUT /my-list/:wordId/mastery - Update mastery level (SRS integrated)
+// PUT /my-list/:wordId/mastery - 更新掌握等级（集成 SRS）
 // ============================================================
 router.put('/my-list/:wordId/mastery', authenticateToken, async function(c) {
   try {
@@ -474,7 +474,7 @@ router.put('/my-list/:wordId/mastery', authenticateToken, async function(c) {
     var body = await readJson(c);
     var wordId = parseInt(c.req.param('wordId'));
     var masteryLevel = parseInt(body.masteryLevel);
-    var isCorrect = body.isCorrect === true; // Whether the review answer was correct
+    var isCorrect = body.isCorrect === true; // 本次复习作答是否正确
 
     if (!wordId || isNaN(wordId)) {
       return c.json({ error: '无效的单词 ID' }, 400);
@@ -483,7 +483,7 @@ router.put('/my-list/:wordId/mastery', authenticateToken, async function(c) {
       return c.json({ error: '掌握等级必须在 1-5 之间' }, 400);
     }
 
-    // Get current SRS state before updating
+    // 更新前先取当前 SRS 状态
     var currentState = (await db.execute(
       'SELECT mastery_level, ease_factor, interval, repetition_count, next_review FROM user_vocabulary_list WHERE user_id = ? AND word_id = ?',
       [userId, wordId]
@@ -495,21 +495,21 @@ router.put('/my-list/:wordId/mastery', authenticateToken, async function(c) {
 
     var previousState = currentState[0];
 
-    // Map review correctness to an SM-2 quality grade (0-5).
+    // 将复习正误映射为 SM-2 质量评分（0-5）。
     var quality = isCorrect !== false ? 5 : 2;
 
-    // Calculate new SRS parameters using the tested SM-2 algorithm
-    // (DECIMAL/INT columns may arrive as strings, so coerce to numbers.)
+    // 使用经过测试的 SM-2 算法计算新的 SRS 参数
+    // （DECIMAL/INT 列可能以字符串形式返回，故强转为数字。）
     var srsUpdate = SRS.calculateNextReview(quality, {
       interval: Number(previousState.interval) || 0,
       repetition: Number(previousState.repetition_count) || 0,
       easinessFactor: Number(previousState.ease_factor) || 2.5
     });
 
-    // Derive a 1-5 mastery level from the new SRS state.
+    // 从新的 SRS 状态推导 1-5 的掌握等级。
     var derivedMastery = SRS.getMasteryLevel(srsUpdate.repetition, srsUpdate.easinessFactor);
 
-    // Update mastery level and SRS data in one query
+    // 一条语句同时更新掌握等级与 SRS 数据
     await db.execute(
       "UPDATE user_vocabulary_list SET mastery_level = ?, review_count = review_count + 1, " +
       "last_reviewed_at = datetime('now'), ease_factor = ?, interval = ?, repetition_count = ?, next_review = ?, " +
@@ -528,11 +528,11 @@ router.put('/my-list/:wordId/mastery', authenticateToken, async function(c) {
       ]
     );
 
-    // Award XP for review
+    // 为复习发放经验值
     var xpEarned = isCorrect !== false ? 5 : 2;
     await XpService.award(db, userId, xpEarned); // 审计 Q2：统一走 XpService
 
-    // Log activity
+    // 记录学习活动
     await db.execute(
       "INSERT INTO learning_activities (user_id, activity_type, item_type, item_id, metadata, created_at) VALUES (?, ?, ?, ?, ?, datetime('now'))",
       [userId, 'review_word', 'vocabulary', wordId, JSON.stringify({ masteryLevel: derivedMastery, isCorrect: isCorrect, xpEarned: xpEarned, newInterval: srsUpdate.interval })]
@@ -556,7 +556,7 @@ router.put('/my-list/:wordId/mastery', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// PUT /my-list/:wordId/favorite - Toggle favorite status
+// PUT /my-list/:wordId/favorite - 切换收藏状态
 // ============================================================
 router.put('/my-list/:wordId/favorite', authenticateToken, async function(c) {
   try {
@@ -586,57 +586,57 @@ router.put('/my-list/:wordId/favorite', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /my-list/stats - Word list statistics with SRS overview
+// GET /my-list/stats - 词表统计与 SRS 总览
 // ============================================================
 router.get('/my-list/stats', authenticateToken, async function(c) {
   try {
     var db = c.get('db');
     var userId = c.get('userId');
 
-    // Total words in list
+    // 词表内单词总数
     var totalResult = (await db.execute(
       'SELECT COUNT(*) AS total FROM user_vocabulary_list WHERE user_id = ?',
       [userId]
     ))[0];
     var totalWords = totalResult[0].total;
 
-    // By mastery level
+    // 按掌握等级统计
     var masteryStats = (await db.execute(
       'SELECT mastery_level, COUNT(*) AS count FROM user_vocabulary_list WHERE user_id = ? GROUP BY mastery_level ORDER BY mastery_level',
       [userId]
     ))[0];
 
-    // By CEFR level
+    // 按 CEFR 等级统计
     var levelStats = (await db.execute(
       'SELECT v.level, COUNT(*) AS count FROM user_vocabulary_list ul INNER JOIN vocabulary v ON v.id = ul.word_id WHERE ul.user_id = ? GROUP BY v.level ORDER BY v.level',
       [userId]
     ))[0];
 
-    // By category (top 10)
+    // 按分类统计（前 10）
     var categoryStats = (await db.execute(
       'SELECT v.category, COUNT(*) AS count FROM user_vocabulary_list ul INNER JOIN vocabulary v ON v.id = ul.word_id WHERE ul.user_id = ? GROUP BY v.category ORDER BY count DESC LIMIT 10',
       [userId]
     ))[0];
 
-    // Favorites count
+    // 收藏数量
     var favResult = (await db.execute(
       'SELECT COUNT(*) AS favorites FROM user_vocabulary_list WHERE user_id = ? AND is_favorite = 1',
       [userId]
     ))[0];
 
-    // Words reviewed today
+    // 今日已复习单词数
     var todayResult = (await db.execute(
       "SELECT COUNT(*) AS today_reviews FROM user_vocabulary_list WHERE user_id = ? AND date(last_reviewed_at) = date('now')",
       [userId]
     ))[0];
 
-    // Average mastery
+    // 平均掌握等级
     var avgResult = (await db.execute(
       'SELECT AVG(mastery_level) AS avg_mastery FROM user_vocabulary_list WHERE user_id = ?',
       [userId]
     ))[0];
 
-    // SRS-specific stats
+    // SRS 专项统计
     var srsStats = (await db.execute(
       'SELECT ' +
       "COUNT(CASE WHEN next_review <= datetime('now') THEN 1 END) AS due_count, " +
@@ -649,13 +649,13 @@ router.get('/my-list/stats', authenticateToken, async function(c) {
       [userId]
     ))[0];
 
-    // Streak info
+    // 连对信息
     var streakResult = (await db.execute(
       "SELECT COUNT(DISTINCT date(last_reviewed_at)) AS active_days FROM user_vocabulary_list WHERE user_id = ? AND last_reviewed_at >= date('now', '-30 days')",
       [userId]
     ))[0];
 
-    // Review calendar data (last 30 days)
+    // 复习日历数据（最近 30 天）
     var calendarData = (await db.execute(
       "SELECT date(last_reviewed_at) AS date, COUNT(*) AS reviews, SUM(CASE WHEN last_streak_correct = 1 THEN 1 ELSE 0 END) AS correct " +
       "FROM user_vocabulary_list WHERE user_id = ? AND last_reviewed_at >= date('now', '-30 days') GROUP BY date(last_reviewed_at) ORDER BY date",
@@ -688,7 +688,7 @@ router.get('/my-list/stats', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /my-list/due - Get words due for SRS review
+// GET /my-list/due - 获取 SRS 到期待复习的单词
 // ============================================================
 router.get('/my-list/due', authenticateToken, async function(c) {
   try {
@@ -706,7 +706,7 @@ router.get('/my-list/due', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// POST /import - Batch import words (JSON array)
+// POST /import - 批量导入单词（JSON 数组）
 // ============================================================
 router.post('/import', authenticateToken, async function(c) {
   try {
@@ -730,7 +730,7 @@ router.post('/import', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// POST /import/csv - Import words from CSV file content
+// POST /import/csv - 从 CSV 文件内容导入单词
 // ============================================================
 router.post('/import/csv', authenticateToken, async function(c) {
   try {
@@ -742,7 +742,7 @@ router.post('/import/csv', authenticateToken, async function(c) {
       return c.json({ error: '请提供 CSV 内容' }, 400);
     }
 
-    // Parse CSV
+    // 解析 CSV
     var parsed = CsvParser.parseVocabularyImport(csvContent);
 
     if (parsed.validWords.length === 0) {
@@ -752,7 +752,7 @@ router.post('/import/csv', authenticateToken, async function(c) {
       }, 400);
     }
 
-    // Import valid words
+    // 导入有效单词
     var importResult = await VocabularyService.batchImport(db, userId, parsed.validWords);
 
     return c.json({
@@ -771,7 +771,7 @@ router.post('/import/csv', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /export/csv - Export personal word list as CSV
+// GET /export/csv - 将个人词表导出为 CSV
 // ============================================================
 router.get('/export/csv', authenticateToken, async function(c) {
   try {
@@ -800,7 +800,7 @@ router.get('/export/csv', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /search - Global vocabulary search (delegates to SearchService)
+// GET /search - 词汇全局搜索（委托给 SearchService）
 // （移植：SearchService.searchVocabulary 切片已并入 VocabularyService.searchVocabulary）
 // ============================================================
 router.get('/search', authenticateToken, async function(c) {
@@ -824,7 +824,7 @@ router.get('/search', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /autocomplete - Autocomplete suggestions for vocabulary
+// GET /autocomplete - 词汇自动补全建议
 // ============================================================
 router.get('/autocomplete', authenticateToken, async function(c) {
   try {
@@ -850,9 +850,9 @@ router.get('/autocomplete', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /:id - Word detail
-// IMPORTANT: Defined LAST so it does not shadow the one-segment static
-// routes above (/random, /categories, /levels, /my-list, /search, /autocomplete).
+// GET /:id - 单词详情
+// 注意：必须定义在最后，以免遮蔽上方的单段静态路由
+// （/random、/categories、/levels、/my-list、/search、/autocomplete）。
 // ============================================================
 router.get('/:id', authenticateToken, async function(c) {
   try {
