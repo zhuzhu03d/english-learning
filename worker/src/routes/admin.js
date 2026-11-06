@@ -134,6 +134,12 @@ router.post('/users/:id/ban', async function(c) {
   var reason = (body.reason || '').trim();
   var banDays = parseInt(body.days) || 30;
 
+  // 目标存在性校验（ban/unban 与 delete 行为对齐；此前零命中也返回 200）
+  var target = (await db.execute('SELECT id FROM users WHERE id = ?', [userId]))[0];
+  if (!target.length) {
+    return c.json({ error: '用户不存在' }, 404);
+  }
+
   await db.execute(
     'UPDATE users SET locked_until = ?, login_attempts = 5 WHERE id = ?',
     [msToSqlite(Date.now() + banDays * 24 * 60 * 60 * 1000), userId]
@@ -156,6 +162,13 @@ router.post('/users/:id/unban', async function(c) {
   var adminId = c.get('userId');
 
   var userId = parseInt(c.req.param('id'));
+
+  // 目标存在性校验（与 ban/delete 行为对齐）
+  var target = (await db.execute('SELECT id FROM users WHERE id = ?', [userId]))[0];
+  if (!target.length) {
+    return c.json({ error: '用户不存在' }, 404);
+  }
+
   await db.execute(
     'UPDATE users SET locked_until = NULL, login_attempts = 0 WHERE id = ?',
     [userId]

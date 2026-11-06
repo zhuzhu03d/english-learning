@@ -47,6 +47,8 @@ function mockAdminRoutes(dbRole, overrides) {
     { match: /SELECT id FROM user_sessions/, result: ok.select([{ id: 1 }]) },
     { match: /UPDATE user_sessions SET last_active/, result: ok.update(1) },
     { match: /SELECT role FROM users WHERE id = \?/, result: ok.select(dbRole ? [{ role: dbRole }] : []) },
+    // ban/unban 目标存在性校验（404 修复配套）；overrides 可覆盖为空数组以测 404
+    { match: /^SELECT id FROM users WHERE id = \?$/, result: ok.select([{ id: 7 }]) },
     { match: /INSERT INTO admin_actions/, result: ok.insert(1) },
     { match: /INSERT INTO operation_logs/, result: ok.insert(1) },
     { match: /UPDATE users SET locked_until = NULL/, result: ok.update(1) },
