@@ -131,3 +131,14 @@
 - 提交: 见 git log block1
 - 下一块入口: Block 2 认证栈——新建 worker/src/utils/password.js(PBKDF2-SHA256 100k via WebCrypto, 格式 `pbkdf2$100000$salt$hash`) + utils/jwt.js(WebCrypto HMAC-SHA256, 7d, 载荷 {userId, role}) + worker/src/routes/auth.js(从 server/routes/auth.js 移植: register/login/change-password/profile/delete, 对照密码策略+登录分段退避) + migrations/001_users.sql 系(SQLite 方言改写 server/migrations/001_create_tables.sql+003+004+005+011 的用户相关表)。npm script 已备好: npm run migrate:local
 - 阻塞/决策点: 无（app.js 20 行在途 diff 未夹带，归属仍待并行会话确认）
+
+## Block 2: 认证栈——PBKDF2 + WebCrypto JWT + auth 路由 ✅ (~110m / 预算 120m)
+
+- 完成: 0001_auth_core.sql（users/user_profiles/user_sessions/operation_logs/admin_actions/email_verification_tokens 六表 SQLite 方言，role/email/昵称列一并并入免后续改号）；utils/password.js（PBKDF2-SHA256 100k via WebCrypto，格式 pbkdf2$iter$salt$hash，迭代数入库可平滑上调；免费层 CPU 取舍已记录）；utils/jwt.js（HS256 显式固定=审计 M4、恒定时间签名比较、sha256Hex）；middleware/auth.js（authenticateToken：session 行存在性校验=审计 H3 + 异步 last_active；generateToken：await INSERT=审计 Q10/A2，CF-Connecting-IP 取代 trust proxy）；routes/auth.js 七端点逐行对齐旧栈（register/login/change-password/me/profile/account/logout，含弱口令黑名单、昵称白名单=审计 🔴-2、改密撤销其他会话=复审 S1、登录分段退避 30s/5min/30min、审计 C2 拒绝 legacy FNV）；password-policy.js 原样拷贝
+- 踩坑记录: ①jwt.verifyToken 曾把 parts[2]（签名段）当载荷解析→往返恒 null，单测当场抓住（测试范式价值的实证）②wrangler dev 被 TaskStop 杀壳后 workerd.exe 僵尸进程继续监听端口，多实例并存致请求挂起/500——清理法 taskkill //F //IM workerd.exe，之后冒烟一律换新端口 ③curl -d 直接传中文经 Git Bash GBK 污染，测中文用 JSON \uXXXX 转义
+- 产出文件: worker/migrations/0001_auth_core.sql、src/{utils/password.js, utils/jwt.js, utils/password-policy.js, utils/logger.js, middleware/auth.js, routes/auth.js}、src/app.js（挂载）、.dev.vars（gitignore）、tests/{mock-d1.js, password.test.js, jwt.test.js, auth-route.test.js}
+- 验证: jest 34/34 绿（shim 9 + password 4 + jwt 7 + auth 路由 14，登录锁定/session 撤销/alg 混淆等安全分支全覆盖）；真库 migrate:local 14 commands 成功；wrangler dev 真库 curl 全链路 15 项通过：注册/重复 409/弱口令与旧栈同行为/登录//me/改密→旧会话保留当前撤销/登出→token 即刻 401（H3）/错密码 5 次锁定 30s 且锁定期正确密码也 429/中文昵称+emoji 回读 UTF-8 完整/XSS 昵称 400/删号级联后登录 401/静态站+CSP 头正常
+- 提交: 见 git log block2
+- 已知限制（如实记录）: ①弱口令黑名单为精确匹配，'password123' 类后缀变体可通过（旧栈同行为，忠实移植；加固候选记入 Block 15 缓冲）②login 响应 state 暂为 null（StateService.assembleState 归 Block 3，register 本就返回 null，前端兼容）③PBKDF2 100k 轮低于 OWASP 600k 建议（免费层 CPU 取舍，DEPLOY.md 待记）
+- 下一块入口: Block 3 状态与 AI——①移植 server/services/state.service.js（assembleState/全量保存，注意 study_days/learned_words 等 state 表需新建 0002_state.sql，事务点改 batch/乐观并发）②routes/state.js + routes/data.js（导出/导入/重置/migrate；data.js 有 beginTransaction→重设计）③utils/encryption.js 改 WebCrypto AES-GCM（**签名变异步**，调用方 routes/ai.js 同步改）④routes/ai.js（key 管理 + /chat 代理 glm-4-flash + aiLimiter 占位）
+- 阻塞/决策点: 无

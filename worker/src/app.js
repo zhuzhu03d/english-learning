@@ -8,6 +8,7 @@ var { Hono } = require('hono');
 var { createDb } = require('./config/database');
 var healthRoutes = require('./routes/health');
 var devSpikeRoutes = require('./routes/dev-spike');
+var authRoutes = require('./routes/auth');
 
 var app = new Hono();
 
@@ -28,6 +29,10 @@ app.use('/api/*', async function(c, next) {
 app.route('/api/health', healthRoutes);
 /* Block 1 spike：D1 batch 原子性/语义验证，dev 专用，Block 13 前移除 */
 app.route('/api/dev', devSpikeRoutes);
+/* Block 2：认证栈（register/login/change-password/me/profile/account/logout）
+ * TODO Block 12: /api/auth/login、/api/auth/register 挂 Workers Rate Limiting
+ * （对齐旧 loginLimiter/authLimiter 额度） */
+app.route('/api/auth', authRoutes);
 
 /* API 404/500 返回 {error} 形态——前端 api.js 读 err.error（api.js:55） */
 app.notFound(function(c) {
