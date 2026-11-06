@@ -6472,8 +6472,25 @@ var vocabModule = {
     var self = this;
     var levelEl = document.getElementById('vocabLevel');
     if (levelEl) {
+      // 级别记忆：优先消费测评页带来的预设（leVocabLevelPreset），否则恢复用户上次手动选择
+      var preset = null;
+      try { preset = localStorage.getItem('leVocabLevelPreset'); } catch (e) {}
+      if (preset && preset !== this.currentLevel) {
+        this.currentLevel = preset;
+        levelEl.value = preset;
+      } else {
+        try {
+          var saved = localStorage.getItem('leVocabLevel');
+          if (saved && saved !== this.currentLevel) {
+            this.currentLevel = saved;
+            levelEl.value = saved;
+          }
+        } catch (e) {}
+      }
+      try { localStorage.removeItem('leVocabLevelPreset'); } catch (e) {}
       levelEl.addEventListener('change', function() {
         self.currentLevel = this.value;
+        try { localStorage.setItem('leVocabLevel', this.value); } catch (e) {}
       });
     }
     var startBtn = document.getElementById('startVocab');
@@ -8700,7 +8717,7 @@ var levelTest = {
       var badge = document.getElementById('testLevelBadge');
       if (badge) badge.textContent = level;
       var title = document.getElementById('testResultTitle');
-      if (title) title.textContent = 'Your English Level: ' + level;
+      if (title) title.textContent = '你的英语水平：' + level;
       var scores = document.getElementById('testScores');
       if (scores) {
         scores.innerHTML = '<p>Score: ' + score + '/' + this.questions.length + '</p>';
@@ -8710,10 +8727,12 @@ var levelTest = {
       }
       var rec = document.getElementById('testRecommendation');
       if (rec) {
-        if (level.startsWith('A')) rec.textContent = 'Focus on building basic vocabulary and grammar fundamentals.';
-        else if (level.startsWith('B')) rec.textContent = 'Practice reading and listening to improve comprehension.';
-        else rec.textContent = 'Engage in advanced writing and speaking exercises.';
+        // 推荐语中文化 + 具体可执行（对齐中文 UI 约定）
+        if (level.startsWith('A')) rec.textContent = '建议先夯实基础：从「初级 (A1-A2)」单词卡片和基础语法练起，每天 15 分钟。';
+        else if (level.startsWith('B')) rec.textContent = '建议主攻理解：多做分级阅读和听力练习，积累中级词汇，配合语法专项巩固。';
+        else rec.textContent = '建议进阶输出：以写作批改和口语情景对话为主，阅读高级文章扩充高级词汇。';
       }
+      renderTestActions(level);
     }
     showToast('Level test complete! Your level: ' + level, 'success');
   },
@@ -8722,6 +8741,44 @@ var levelTest = {
     this.start();
   }
 };
+
+/* 测评→个性化联动（用户价值 2026-11）：测完水平给出三步引导——
+ * ①按水平背单词（级别预设经 leVocabLevelPreset 传给词汇页）
+ * ②一键生成 30 天词汇冲刺计划（复用计划页模板创建流）
+ * ③按级别推荐练习模块（A→词汇 / B→阅读 / C→写作） */
+function renderTestActions(level) {
+  var box = document.getElementById('testActionButtons');
+  if (!box) return;
+  box.innerHTML = '';
+
+  var bucket = level.charAt(0) === 'A' ? 'beginner' : (level.charAt(0) === 'B' ? 'intermediate' : 'advanced');
+  var levelCn = { A: '初级', B: '中级', C: '高级' }[level.charAt(0)] || '';
+
+  function makeBtn(text, primary, onClick) {
+    var b = document.createElement('button');
+    b.className = primary ? 'btn btn-primary' : 'btn btn-secondary';
+    b.textContent = text;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  box.appendChild(makeBtn('📚 按 ' + levelCn + '水平背单词', true, function() {
+    try { localStorage.setItem('leVocabLevelPreset', bucket); } catch (e) {}
+    navigateTo('page-vocabulary');
+  }));
+
+  box.appendChild(makeBtn('🎯 生成 30 天词汇冲刺计划', false, function() {
+    navigateTo('page-studyplan');
+    // 计划页渲染后创建（复用其模板流：登录直接建，游客走本地展示）
+    setTimeout(function() { createPlanFromTemplate('vocab_30'); }, 300);
+  }));
+
+  var recPage = level.charAt(0) === 'A' ? 'page-vocabulary' : (level.charAt(0) === 'B' ? 'page-reading' : 'page-writing');
+  var recCn = level.charAt(0) === 'A' ? '单词学习' : (level.charAt(0) === 'B' ? '阅读理解' : '写作练习');
+  box.appendChild(makeBtn('✏️ 推荐练习：' + recCn, false, function() {
+    navigateTo(recPage);
+  }));
+}
 
 function initRefSubTabs() {
   document.querySelectorAll('.ref-sub-tab').forEach(function(tab) {
