@@ -184,3 +184,17 @@
 - 提交: 01c9ee0(block13) + 本提交（api-reference）
 - 下一块入口: **Block 14 部署（用户明确暂缓，触发条件=用户发话）**——按 worker/DEPLOY.md 从第 0 步（wrangler login）逐步执行；需要用户配合的动作已在该文档标注（login 授权、域名 NS 接入）
 - 阻塞/决策点: 7 项 P2/P3 问题是否修（①性能项建议下会话优先）由用户定
+
+## 用户价值冲刺 + agent 限额中断收口 ✅ (2026-11-06 深夜，7 agent 撞 5h 上限后协调者接手)
+
+- 用户价值走查（真实浏览器）：定位三堵墙——AI 墙/内容墙/找回密码。已拆前两堵：
+- **平台托管 AI key（770b16c）**: 0028_ai_usage 表 + ai.js 双模式（自有 key 优先/平台 PLATFORM_GLM_TOKEN 兜底日限 20 次防刷、失败回退额度）+ 前端放行四处本地拦截 + 免费额度提示条。激活=站长 wrangler secret put PLATFORM_GLM_TOKEN（glm-4-flash 免费）
+- **PWA（cc88f48）+ SW 离线壳**: manifest+图标+apple-touch；sw.js 静态 SWR/导航网络优先离线回退/api 直连；浏览器实测注册+6 壳文件入缓存
+- **新手引导条**: 零记录未测级用户首页 CTA→水平测试，关闭本地记忆，浏览器实测三态
+- **背单词升级（2dd886b）**: 今日复习按钮接线闲置 SRS 引擎（徽标 N/禁用态）、错词本轮重现（限一次）、学习小结卡、自动发音开关；浏览器全链路实测（学 20→错 2→重现→小结 91%→复习轮 2→归零）
+- **7 agent 限额中断收口**: 阅读清理 agent 已交付（94 行注释，17963e6）；其余 7 个死在半途，协调者接手：①streak N+1→单查 + 北京日界（ee64fb9 games/achievements/stats/sqlite-date + a828358 state-writer daily 补齐；mock 登记补齐修红）②内容扩充（3ec7f6f：阅读 4→32 篇 155 题、语法 12 组 70 题中文解析、写作 20→40、口语 12→30——data+seed 两栈同源 vm 加载；修 worker seed-writing 作用域 bug、重写 seed-reading 数据段接 data 文件）③注释第二批 13 文件 195 行（527b413，numstat 相等验证纯注释）
+- **听力扩充未完成**（agent 死得早，data/seed 零改动）——遗留：对话 10→20、听写 8→16，下次会话补
+- 验证: jest **459/459** + e2e **27/27** + validate-content 0 error + worker 库实测 writing40/grammar70(12 组)/speaking30/reading32(155 题)/listening 10+8(34 段 72 题) + 起服 10 端点冒烟全 200
+- 提交: 770b16c/cc88f48/新手引导/2dd886b/17963e6/ee64fb9/3ec7f6f/a828358/527b413（9 笔，工作区干净）
+- 下一块入口: ①听力内容扩充（照 3ec7f6f 模式：data/listening + 两栈 seed 同源化）②admin ban/unban 补 404（等下次）③部署（DEPLOY.md 就绪，PLATFORM_GLM_TOKEN/RESEND_TOKEN 两个 secret 待用户）
+- 阻塞/决策点: agent 用量上限 2026-11-07 01:19 重置；听力扩充建议重置后再派或协调者手做
