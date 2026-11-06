@@ -175,3 +175,12 @@
 - 提交: 9fca5cb(脚手架)/a937ae2(⑤)/a783cc9(⑥)/3aaa259(⑦)/fe7c4af(⑧)/集成提交见下
 - 下一块入口: **Block 13 测试收尾+E2E**——①wrangler.toml 的 main 已是 src/index.js，直接复用 e2e/ 27 用例（改 playwright.config.js 的 webServer: `npm run dev` 于 worker/ 目录 + baseURL 端口对齐）②补迁移测试：全迁移在干净库（删 .wrangler/state 后 migrate:local）一遍过 ③api-reference.md 全量核对（旧计划 Block 15 遗留项，21+12 路由逐一对照）④shuffleArray/vocab-data.js 死文件确认后从 build-assets 白名单评估剔除
 - 阻塞/决策点: 无（reports 砍除已留证在 lane6 提交；app.js 根目录 diff 已收口为 content 提交，工作区干净）
+
+## Block 13+15: E2E 收尾 + 文档核对 + 缓冲项 ✅ (2026-11-06 收口，部署 Block 14 按用户要求搁置)
+
+- 完成: ①干净库迁移测试（state 清空→12 迁移一遍过→6 类种子重灌 vocab1006/games4/ach4/speaking12/听力72/写作20）②e2e 27 用例切 wrangler dev **全绿**（webServer 换 npx wrangler dev，端口 3123 不变；唯一失败项为新栈语义差异：白名单构建+SPA 兜底返回壳页 vs 旧黑名单 404，断言改为"响应体不含源码标记"+新增 wrangler.toml/worker/src 探测路径）③api-reference.md 全量重写为 Workers 栈权威文档（后台 agent 逐路由核对：**160 端点/27 路由文件**，修正 9 处文档过期项，含旧栈从未成文的 6 个模块新章节）④spike 路由按计划移除 ⑤DEPLOY.md runbook 备齐（8 步+验收清单+运维速查+已知限制）⑥密码黑名单后缀变体加固（password123/qwerty1! 类拦截，仅 worker 栈）
+- 核对 agent 报告的 7 项可疑代码问题（**只记录不修**，均为 P2/P3 非上线阻断，入口已注明）：①games/stats 与 achievements 的 streak 计算为 N+1 串行查询（最长 365 次 D1 往返，性能项，改单查日期列表 JS 遍历即可）②streak 按 UTC 日界（UTC+8 用户晚 8 小时切"今天"，全局既定语义）③admin ban/unban 无目标存在性校验（沿旧栈 200）④notebook review 对不存在 id 返回成功（旧语义保留，与 master/DELETE 不对称）⑤messages GET conversations/:userId 带标记已读副作用（旧契约）⑥email bind 桩期"token 已入库但邮件未发"中间态（激活 Resend 后自然消失）⑦stats days=0 回落 30 的钳制写法问题
+- 验证: jest **452/452** + e2e **27/27** + 干净库迁移 12/12 + 种子计数核对
+- 提交: 01c9ee0(block13) + 本提交（api-reference）
+- 下一块入口: **Block 14 部署（用户明确暂缓，触发条件=用户发话）**——按 worker/DEPLOY.md 从第 0 步（wrangler login）逐步执行；需要用户配合的动作已在该文档标注（login 授权、域名 NS 接入）
+- 阻塞/决策点: 7 项 P2/P3 问题是否修（①性能项建议下会话优先）由用户定
