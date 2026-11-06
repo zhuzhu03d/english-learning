@@ -8893,6 +8893,20 @@ function callGLM(messages) {
   });
 }
 
+// AI 功能放行判断（平台 key 加固 2026-11）：有本地 key 直接放行；
+// 登录且在线时放行（服务端会用平台免费额度或返回明确提示）；
+// 游客/离线且无 key 才拦截。
+function aiGateCheck() {
+  if (state.glmApiKey) return true;
+  if (typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn() && apiAdapter.isOnline()) return true;
+  if (typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn() === false) {
+    showToast('游客模式下无法使用 AI 功能，注册登录后即可免费体验', 'warning');
+  } else {
+    showToast('请先保存 API Key', 'warning');
+  }
+  return false;
+}
+
 var aiModule = {
   _loading: false,
   init: function() {
@@ -8925,6 +8939,26 @@ var aiModule = {
       var raw = state.glmApiKey || '';
       apiKeyInput.value = raw.startsWith('enc:') ? decodeURIComponent(escape(atob(raw.substring(4)))) : raw;
     }
+    this.refreshAiPlatformHint();
+  },
+
+  // 平台 AI 额度提示（用户价值加固 2026-11）：服务端返回 platformAvailable 时，
+  // 在 key 卡片上方插入"免费额度"提示条；已有自有 key 的用户提示"将优先使用你的 Key"。
+  refreshAiPlatformHint: function() {
+    if (typeof apiAdapter === 'undefined' || !apiAdapter.isLoggedIn() || !apiAdapter.isOnline()) return;
+    apiAdapter.getApiKeyStatus().then(function(st) {
+      if (!st || !st.platformAvailable) return;
+      var input = document.getElementById('apiKeyInput');
+      if (!input) return;
+      var card = input.closest('.card') || input.parentElement;
+      if (!card || document.getElementById('platformAiHint')) return;
+      var hint = document.createElement('div');
+      hint.id = 'platformAiHint';
+      hint.style.cssText = 'background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:10px 14px;margin:10px 0;font-size:13px;color:#4338ca;line-height:1.6;';
+      var remain = st.dailyLimit - (st.usedToday || 0);
+      hint.textContent = '🎁 平台已提供免费 AI（glm-4-flash）：无需配置即可使用本页全部功能，今日剩余 ' + remain + '/' + st.dailyLimit + ' 次。填写自己的 Key 可不受此限额（将优先使用）。';
+      card.parentElement.insertBefore(hint, card);
+    }).catch(function() { /* 状态获取失败不影响页面 */ });
   },
 
   saveApiKey: function() {
@@ -8948,10 +8982,7 @@ var aiModule = {
   },
 
   analyze: function() {
-    if (!state.glmApiKey) {
-      showToast('请先保存 API Key', 'warning');
-      return;
-    }
+    if (!aiGateCheck()) return;
     if (this._loading) return;
     this._loading = true;
     var resultEl = document.getElementById('analysisResult');
@@ -8989,7 +9020,7 @@ var aiModule = {
   sendChat: function() {
     var input = document.getElementById('chatInput');
     if (!input || !input.value.trim()) return;
-    if (!state.glmApiKey) { showToast('请先保存 API Key', 'warning'); return; }
+    if (!aiGateCheck()) return;
     var msg = input.value.trim();
     input.value = '';
     var messages = document.getElementById('chatMessages');
@@ -9015,7 +9046,7 @@ var aiModule = {
   },
 
   generateQuestion: function() {
-    if (!state.glmApiKey) { showToast('请先保存 API Key', 'warning'); return; }
+    if (!aiGateCheck()) return;
     if (this._loading) { showToast('正在生成中，请稍候...', 'info'); return; }
     this._loading = true;
     var topic = document.getElementById('aiQuestionTopic');
@@ -9179,10 +9210,7 @@ var translateModule = {
       showToast('请先输入或粘贴英文文本', 'warning');
       return;
     }
-    if (!state.glmApiKey) {
-      showToast('请先在 AI 助手页面保存 API Key', 'warning');
-      return;
-    }
+    if (!aiGateCheck()) return;
     if (this._loading) { showToast('正在翻译中，请稍候...', 'info'); return; }
     this._loading = true;
     var text = input.value.trim();

@@ -40,6 +40,10 @@ node scripts/seed-writing.js --remote
 ```bash
 npx wrangler secret put JWT_SECRET          # node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 npx wrangler secret put AES_ENCRYPTION_KEY  # 64 位 hex；⚠️ 一旦有用户存 AI key 后不可更换（解不开）
+# 平台托管 AI（强烈建议，用户价值最大的一步）：
+npx wrangler secret put PLATFORM_GLM_TOKEN  # 智谱 open.bigmodel.cn 免费注册 → 创建 API Key（glm-4-flash 免费）
+                                            # 配置后所有登录用户开箱可用 AI（默认 20 次/人/天）
+npx wrangler secret put PLATFORM_AI_DAILY_LIMIT  # 可选，默认 20
 # 邮件激活（可选，降级桩无需此步）：
 npx wrangler secret put RESEND_TOKEN        # Resend 控制台 API Key（re_ 开头）
 npx wrangler secret put MAIL_FROM           # 例: 'English Learning <no-reply@yourdomain.com>'（需在 Resend 验证域名）
