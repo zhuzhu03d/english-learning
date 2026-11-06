@@ -43,6 +43,8 @@ Migration strategy is **strangler fig** (manual: `docs/架构迁移策略.md`): 
 
 ### Backend (server/)
 
+> **2026-11 迁移注**：生产后端已迁至 `worker/`（Cloudflare Workers + D1），见 `docs/plans/PLAN_20261106_cloudflare-migration.md` 与 `worker/DEPLOY.md`。本节保留作为旧栈（自托管兜底）说明。**移植约定**：从 server/ 拷贝代码到 worker/ 时，英文注释必须顺手翻译成中文（项目约定：注释/提交信息/文档一律中文）；D1 方言改写与事务范式见 `worker/src/config/database.js` 与 `worker/src/services/state-writer.js` 头注释。
+
 Layering: `routes/*` → `services/*` → `config/database.js` (mysql2 pool, parameterized queries). Middleware: `authMiddleware` (JWT), `adminMiddleware`, `rateLimiter`, `sanitizer`, `errorHandler`, `requestLogger`.
 
 **B-generation module mounting**: new learning-module routes are brought online one at a time as vertical "P1 slices" (see git history: vocabulary → games → grammar → reading). Each slice consists of:
