@@ -6457,6 +6457,42 @@ function checkAchievements() {
   });
 }
 
+/* ===== 词汇跟读评分（Levenshtein 相似度）=====
+ * 算法与 worker/src/utils/pronunciation.js 的 scoreWord 同源（60 分档区分
+ * 近音词如 ship/sheep）；前端内联提炼避免为单个函数引入整模块。 */
+function vocabNormalize(w) {
+  return String(w).toLowerCase().replace(/[^a-z]/g, '');
+}
+
+function vocabLevenshtein(a, b) {
+  var m = a.length, n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  var matrix = [], i, j;
+  for (i = 0; i <= m; i++) { matrix[i] = [i]; }
+  for (j = 0; j <= n; j++) { matrix[0][j] = j; }
+  for (i = 1; i <= m; i++) {
+    for (j = 1; j <= n; j++) {
+      matrix[i][j] = Math.min(
+        matrix[i - 1][j] + 1,
+        matrix[i][j - 1] + 1,
+        matrix[i - 1][j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1)
+      );
+    }
+  }
+  return matrix[m][n];
+}
+
+function vocabScoreWord(expected, spoken) {
+  var e = vocabNormalize(expected), s = vocabNormalize(spoken);
+  if (!e || !s) return 0;
+  if (e === s) return 100;
+  var dist = vocabLevenshtein(e, s);
+  var score = Math.max(0, Math.round((1 - dist / Math.max(e.length, s.length)) * 100));
+  // worker 版语义：60 分以下判不匹配；这里原样返回分数由 UI 分档
+  return score;
+}
+
 var vocabModule = {
   currentLevel: 'beginner',
   currentIndex: 0,
@@ -6505,6 +6541,16 @@ var vocabModule = {
     if (knowBtn) knowBtn.addEventListener('click', function() { self.markKnown(); });
     var dontKnowBtn = document.getElementById('btnDontKnow');
     if (dontKnowBtn) dontKnowBtn.addEventListener('click', function() { self.markDontKnow(); });
+    // 跟读评分（浏览器能力检测：不支持语音识别的浏览器隐藏按钮，不占版面）
+    var shadowBtn = document.getElementById('btnShadow');
+    if (shadowBtn) {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        shadowBtn.style.display = 'none';
+      } else {
+        shadowBtn.addEventListener('click', function() { self.startShadow(); });
+      }
+    }
     var autoSpeakEl = document.getElementById('autoSpeakToggle');
     if (autoSpeakEl) {
       try { this.autoSpeak = localStorage.getItem('leAutoSpeak') === '1'; } catch (e) {}
@@ -6605,6 +6651,11 @@ var vocabModule = {
     if (vocabMeaning) vocabMeaning.textContent = word.meaning;
     var vocabExample = document.getElementById('vocabExample');
     if (vocabExample) vocabExample.textContent = word.example;
+    // 跟读区复位：按钮文案恢复 + 上一张卡的评分清掉
+    var shadowBtn = document.getElementById('btnShadow');
+    if (shadowBtn) { shadowBtn.disabled = false; shadowBtn.textContent = '🎤 跟读这个词'; }
+    var shadowResult = document.getElementById('shadowResult');
+    if (shadowResult) { shadowResult.style.display = 'none'; shadowResult.innerHTML = ''; }
     var actions = document.getElementById('vocabActions');
     if (actions) actions.style.display = 'none';
     var fc = document.getElementById('flashcard');
@@ -6641,6 +6692,50 @@ var vocabModule = {
     if (this.currentIndex < this.words.length) {
       speak(this.words[this.currentIndex].word);
     }
+  },
+
+  /* 跟读评分：语音识别 → Levenshtein 相似度 → 分档反馈（背面结果区） */
+  startShadow: function() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR || this.currentIndex >= this.words.length) return;
+    var self = this;
+    var btn = document.getElementById('btnShadow');
+    var resultEl = document.getElementById('shadowResult');
+    if (btn) { btn.disabled = true; btn.textContent = '🎤 请跟读…'; }
+    if (resultEl) resultEl.style.display = 'none';
+
+    var recog = new SR();
+    recog.lang = 'en-US';
+    recog.interimResults = false;
+    recog.maxAlternatives = 3;
+    recog.onresult = function(event) {
+      var spoken = event.results[0][0].transcript;
+      self.showShadowScore(spoken);
+    };
+    recog.onerror = function(event) {
+      if (btn) { btn.disabled = false; btn.textContent = '🎤 跟读这个词'; }
+      if (event.error !== 'no-speech' && resultEl) {
+        resultEl.style.display = '';
+        resultEl.textContent = '识别失败（' + event.error + '），请检查麦克风权限后重试';
+      }
+    };
+    recog.onend = function() {
+      if (btn) { btn.disabled = false; btn.textContent = '🎤 再读一次'; }
+    };
+    try { recog.start(); } catch (e) {
+      if (btn) { btn.disabled = false; btn.textContent = '🎤 跟读这个词'; }
+    }
+  },
+
+  showShadowScore: function(spoken) {
+    var word = this.words[this.currentIndex].word;
+    var score = vocabScoreWord(word, spoken);
+    var resultEl = document.getElementById('shadowResult');
+    if (!resultEl) return;
+    resultEl.style.display = '';
+    var tier = score >= 85 ? ['🎯', '#bbf7d0', '发音很棒！'] : score >= 60 ? ['👍', '#fde68a', '不错！更接近 "' + word + '" 试试'] : ['💪', '#fecaca', '再听一遍发音，跟读试试'];
+    resultEl.innerHTML = tier[0] + ' <b>' + score + ' 分</b> <span style="opacity:.85;">（你说: "' + spoken + '"）</span>' +
+      '<div style="font-size:13px;color:' + tier[1] + ';">' + tier[2] + '</div>';
   },
 
   /* 词条实际所属级别桶（复习模式下词条可能来自任意桶，统计不能记错） */
