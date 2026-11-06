@@ -15,7 +15,7 @@
  *   reset 用单次 batch 保持原子（语句少）。
  */
 
-var { msToSqlite, todayUtc } = require('../utils/sqlite-date');
+var { msToSqlite, todayBeijing, beijingDateFromMs } = require('../utils/sqlite-date');
 
 /* 单语句绑定参数上限 100，留余量取 90 */
 var MAX_PARAMS = 90;
@@ -218,14 +218,16 @@ async function saveFullState(db, userId, s) {
 
   await overwriteState(db, userId, clamped, { withIdentity: true });
 
-  // daily_xp_records upsert（旧栈为提交后 fire-and-forget，同语义）
-  var today = todayUtc();
+  // daily_xp_records upsert（旧栈为提交后 fire-and-forget，同语义）。
+  // 北京日界（UTC+8）：UTC+8 用户本地 0-8 点的学习计入"今天"（旧 UTC 口径记到
+  // "昨天"）；题目记录的 UTC 时间戳在 JS 侧转北京日期再比，库内仍存 UTC 时刻
+  var today = todayBeijing();
   var todayQuestions = 0;
   var todayCorrect = 0;
   if (s.questionRecords) {
     for (var qi = 0; qi < s.questionRecords.length; qi++) {
       var qr = s.questionRecords[qi];
-      var qrDate = qr.timestamp ? new Date(qr.timestamp).toISOString().split('T')[0] : today;
+      var qrDate = qr.timestamp ? beijingDateFromMs(qr.timestamp) : today;
       if (qrDate === today) {
         todayQuestions++;
         if (qr.correct) todayCorrect++;
