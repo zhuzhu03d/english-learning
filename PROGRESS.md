@@ -198,3 +198,14 @@
 - 提交: 770b16c/cc88f48/新手引导/2dd886b/17963e6/ee64fb9/3ec7f6f/a828358/527b413（9 笔，工作区干净）
 - 下一块入口: ①听力内容扩充（照 3ec7f6f 模式：data/listening + 两栈 seed 同源化）②admin ban/unban 补 404（等下次）③部署（DEPLOY.md 就绪，PLATFORM_GLM_TOKEN/RESEND_TOKEN 两个 secret 待用户）
 - 阻塞/决策点: agent 用量上限 2026-11-07 01:19 重置；听力扩充建议重置后再派或协调者手做
+
+## 批量用户价值冲刺 ✅ (2026-11-07，5 笔提交)
+
+- **测评→个性化联动（967666a）**: 测完水平三步引导（按水平背单词/一键 30 天词汇计划/按档推荐练习 A→词汇 B→阅读 C→写作）、推荐语中文化、词汇页级别预设消费+手动选择持久化；浏览器实测 A1 全流程+B2/C1 组+计划跳转
+- **错题本↔背单词联动（618be3f）**: 错词一键闪卡重练（vocabModule.startWithWords + _noRequeue 错题场景不重复重现）；dashboard 图表**替换 mock 假数据为真实聚合**（state.questionRecords 北京日界逐日聚合）+ 本周 vs 上周对比卡；浏览器实测（计数/复习轮/不重现/报告卡渲染）
+- **admin ban/unban 404（ca257fe）**: 目标存在性校验对齐 delete 行为
+- **构建期 JS 压缩（d0fdd72）**: terser 进白名单构建链 490KB→329KB(-33%)，SW 缓存 bump v2；修复 terser.minify Promise 误用
+- **听力内容扩充（本提交）**: 对话 10→20、听写 8→16（63 段/144 题，两栈 seed 同源 vm 化，listen-005 options 历史转义 bug 修复），validate-content 0 error
+- 验证: jest **459/459** + e2e **27/27** + 全部浏览器实测 + 库内计数核对（听力 20/16/63/144）
+- 内容墙**全面拆除**：阅读 32 篇/语法 70 题/写作 40 题/听力 20+16/口语 30 条/词库 1006
+- 下一块入口: 部署（DEPLOY.md 就绪，等用户 PLATFORM_GLM_TOKEN+域名）；可选余项：跟读评分进词汇页（pronunciation.js 已在 worker，前端词汇卡加跟读按钮）
