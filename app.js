@@ -6362,7 +6362,47 @@ function updateHomeStats() {
   if (el) el.textContent = state.xp;
   el = document.getElementById('levelBadge');
   if (el) el.textContent = 'Lv.' + state.level;
+  renderOnboardingBanner();
   updateDailyGoal();
+}
+
+/* 新手引导条（用户价值 2026-11）：零学习记录且未测过水平的用户，
+ * 首页顶部引导做水平测试（3 分钟，推荐起点）。关闭后本地记忆不再打扰。 */
+function renderOnboardingBanner() {
+  var home = document.getElementById('page-home');
+  if (!home) return;
+  var old = document.getElementById('onboardingBanner');
+  if (old) old.parentNode.removeChild(old);
+
+  var dismissed = false;
+  try { dismissed = localStorage.getItem('leOnboardingDismissed') === '1'; } catch (e) {}
+  var isNew = state.learnedWords.length === 0
+    && state.questionRecords.length === 0
+    && !state.testLevel;
+  if (dismissed || !isNew) return;
+
+  var banner = document.createElement('div');
+  banner.id = 'onboardingBanner';
+  banner.style.cssText = 'background:linear-gradient(135deg,#eef2ff,#fdf4ff);border:1px solid #c7d2fe;border-radius:12px;padding:14px 18px;margin:0 0 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;';
+  var text = document.createElement('div');
+  text.style.cssText = 'flex:1;min-width:220px;font-size:14px;color:#3730a3;line-height:1.6;';
+  text.textContent = '👋 欢迎来到 LearnEnglish！先花 3 分钟做个水平测试（A1-C2），我们会按你的水平推荐学习内容，避免起点太难或太简单。';
+  var cta = document.createElement('button');
+  cta.textContent = '开始测试';
+  cta.style.cssText = 'background:#4f46e5;color:#fff;border:none;border-radius:8px;padding:9px 18px;font-size:14px;cursor:pointer;';
+  cta.addEventListener('click', function() { navigateTo('page-test'); });
+  var close = document.createElement('button');
+  close.textContent = '×';
+  close.setAttribute('aria-label', '关闭引导');
+  close.style.cssText = 'background:transparent;border:none;color:#6366f1;font-size:20px;cursor:pointer;padding:4px 8px;line-height:1;';
+  close.addEventListener('click', function() {
+    try { localStorage.setItem('leOnboardingDismissed', '1'); } catch (e) {}
+    if (banner.parentNode) banner.parentNode.removeChild(banner);
+  });
+  banner.appendChild(text);
+  banner.appendChild(cta);
+  banner.appendChild(close);
+  home.insertBefore(banner, home.firstChild);
 }
 
 function updateDailyGoal() {
