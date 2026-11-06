@@ -20,12 +20,21 @@ var TOP_COMMON_PASSWORDS = [
  * 校验新密码强度。
  * @param {string} password - 待设置的新密码
  * @returns {Object} { valid: boolean, error?: string } — error 为可直接下发的中文提示
+ *
+ * 迁移期加固（Block 15 缓冲项，仅 worker/ 栈；server/ 冻结不改）：
+ * 黑名单精确匹配会被后缀变体绕过（password123/password1! 等）——
+ * 去除尾部数字/常见符号后再次比对黑名单。
  */
 function validatePasswordStrength(password) {
   if (!password || password.length < MIN_PASSWORD_LENGTH) {
     return { valid: false, error: '密码至少' + MIN_PASSWORD_LENGTH + '个字符' };
   }
-  if (TOP_COMMON_PASSWORDS.indexOf(String(password).toLowerCase()) !== -1) {
+  var lower = String(password).toLowerCase();
+  if (TOP_COMMON_PASSWORDS.indexOf(lower) !== -1) {
+    return { valid: false, error: '密码过于简单' };
+  }
+  var stripped = lower.replace(/[0-9!@#$%^&*._-]+$/, '');
+  if (stripped && stripped !== lower && TOP_COMMON_PASSWORDS.indexOf(stripped) !== -1) {
     return { valid: false, error: '密码过于简单' };
   }
   return { valid: true };

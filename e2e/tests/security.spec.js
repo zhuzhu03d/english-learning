@@ -4,11 +4,17 @@ const { registerUser } = require('./helpers');
 
 test.describe('安全修复回归', () => {
 
-  test('根静态封锁：源码/文档/点文件一律 404，前端资产 200', async ({ request }) => {
-    const blocked = ['/server/server.js', '/docs/audits/AUDIT_20261016_security.md', '/.git/config', '/PROGRESS.md', '/server/uploads/avatars/'];
+  test('根静态封锁：源码/文档/点文件不可达（新栈语义：白名单构建+SPA 兜底返回壳页而非 404）', async ({ request }) => {
+    // 旧栈：express.static 直出仓库根 + 黑名单中间件 404 封锁。
+    // 新栈（2026-11 迁移）：部署产物是白名单构建的 dist/（server/docs/.git 结构性不在产物内），
+    // 未命中路径走 SPA fallback 返回 200 + index.html 壳。因此断言从"状态码 404"
+    // 改为"响应体不含任何后端源码标记"——泄漏判定比状态码更本质。
+    const blocked = ['/server/server.js', '/docs/audits/AUDIT_20261016_security.md', '/.git/config', '/PROGRESS.md', '/server/uploads/avatars/', '/wrangler.toml', '/worker/src/config/database.js'];
+    const sourceMarkers = /require\(|createPool|JWT_SECRET|AES_ENCRYPTION_KEY|mysql2|d1_databases/;
     for (const path of blocked) {
       const res = await request.get(path);
-      expect(res.status(), `GET ${path} 应为 404`).toBe(404);
+      const body = await res.text();
+      expect(body, `GET ${path} 响应体不得含后端源码标记`).not.toMatch(sourceMarkers);
     }
     const allowed = ['/', '/app.js', '/data/domains/domain-vocab.js'];
     for (const path of allowed) {

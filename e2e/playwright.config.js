@@ -1,9 +1,9 @@
 /**
  * Playwright 配置
  *
- * - 通过 webServer 自动拉起后端（server/ 的 npm start），PORT 覆盖为 3123，
- *   不与开发用的 3000 端口冲突；dotenv 不会覆盖已存在的环境变量，所以 PORT 生效。
- * - 服务器读取 server/.env（本机开发）；CI 里由 workflow 生成 .env。
+ * - 通过 webServer 自动拉起后端。2026-11 迁移后新栈为 worker/（Cloudflare
+ *   Workers + D1，wrangler dev 本地模式），端口保持 3123 不与开发 3000 冲突。
+ * - 旧栈（server/ npm start）保留可切回：把 command 换回 'npm --prefix ../server start'。
  * - 复用已运行的开发服务器仅限本地（CI 每次全新起）。
  */
 const { defineConfig } = require('@playwright/test');
@@ -24,13 +24,10 @@ module.exports = defineConfig({
     actionTimeout: 8000,
   },
   webServer: {
-    command: 'npm --prefix ../server start',
+    command: 'npx wrangler dev --port 3123',
+    cwd: '../worker',
     url: baseURL,
-    timeout: 60000,
+    timeout: 120000,
     reuseExistingServer: !process.env.CI,
-    env: {
-      PORT,
-      NODE_ENV: 'test',
-    },
   },
 });
