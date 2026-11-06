@@ -34,7 +34,6 @@ function gameTypeRow(id, name) {
 }
 
 function gamesEnv(extra) {
-  var streakCalls = 0;
   var routes = [
     { match: /SELECT id FROM user_sessions/, result: ok.select([{ id: 9 }]) },
     { match: /UPDATE user_sessions SET last_active/, result: ok.update(1) },
@@ -77,9 +76,9 @@ function gamesEnv(extra) {
     { match: /GROUP BY difficulty ORDER BY difficulty/, result: ok.select([{ difficulty: '3', games: 5, avg_score: 60, avg_accuracy: 80 }]) },
     { match: /ORDER BY gh\.played_at DESC LIMIT 10/, result: ok.select([{ id: 900, game_type_id: 4, score: 90, accuracy: 80, difficulty: '3', mode: 'normal', played_at: '2026-11-06 08:00:00', game_name: 'quiz_battle', game_icon: 'i' }]) },
     { match: /played_at >= datetime\('now', '-7 days'\)/, result: ok.select([{ cnt: 2 }]) },
-    { match: /date\(played_at\) = \?/, result: function() {
-      streakCalls++;
-      return ok.select([{ cnt: streakCalls === 1 ? 1 : 0 }]);
+    /* streak 单查（北京日界重构）：返回 1 条"现在"的 played_at（其北京日恒等于今天）→ currentStreak=1 */
+    { match: /SELECT played_at FROM game_history WHERE user_id = \? AND played_at >= \?/, result: function() {
+      return ok.select([{ played_at: new Date().toISOString().slice(0, 19).replace('T', ' ') }]);
     } },
     { match: /COALESCE\(SUM\(score\), 0\) AS total_game_score/, result: ok.select([{ total_game_score: 300 }]) }
   ];
@@ -335,7 +334,8 @@ describe('GET /api/games/stats', function() {
     expect(body.byGameType).toHaveLength(1);
     expect(body.recentGames).toHaveLength(1);
     expect(env.binding.calls.filter(function(x) { return /played_at >= datetime\('now', '-7 days'\)/.test(x.sql); })).toHaveLength(1);
-    // 连续天数：date(played_at) = ?（首日命中 1 次、次日断档）
-    expect(env.binding.calls.filter(function(x) { return /date\(played_at\) = \?/.test(x.sql); })).toHaveLength(2);
+    // 连续天数已重构为单查窗口（N+1 消除）：一条窗口查询 + JS 北京日界计数
+    expect(env.binding.calls.filter(function(x) { return /SELECT played_at FROM game_history WHERE user_id = \? AND played_at >= \?/.test(x.sql); })).toHaveLength(1);
+    expect(env.binding.calls.filter(function(x) { return /date\(played_at\) = \?/.test(x.sql); })).toHaveLength(0);
   });
 });

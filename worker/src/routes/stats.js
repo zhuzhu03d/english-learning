@@ -4,8 +4,10 @@
  * 自 server/routes/stats.js 移植（Wave2-泳道⑤）。daily_xp_records 已在
  * migrations/0002（server 006 的等价物），本模块不建表。
  * 对齐说明：
- *   - DATE_SUB(CURDATE(), INTERVAL ? DAY) → JS 计算截止日绑参（workerd 时区 UTC，
- *     与旧栈 CURDATE() 服务器时区语义差异已在全局决策中接受；填充循环同样 UTC）
+ *   - DATE_SUB(CURDATE(), INTERVAL ? DAY) → JS 计算截止日绑参；填充循环同构。
+ *     日界为北京（UTC+8，todayBeijing/addDays）：UTC+8 用户本地 0-8 点的学习
+ *     计入"今天"，不再被 UTC 口径记到"昨天"（daily_xp_records 的 date 由
+ *     state-writer 以同一北京日界写入，两侧口径一致）
  *   - SUM()/COUNT() 聚合统一 Number() 强转：旧栈 mysql2 对 SUM 返回字符串，
  *     `|| 0` 拦不住 '0'/'123' 拼接（旧栈 bug 教训）；D1 原生返回数字，强转为双保险
  *   - 防御性钳制（任务规程）：days 负数时旧栈 JS 填充循环按 |days| 迭代，
@@ -15,6 +17,7 @@
 
 var { Hono } = require('hono');
 var { authenticateToken } = require('../middleware/auth');
+var { todayBeijing, addDays } = require('../utils/sqlite-date');
 
 var router = new Hono();
 
@@ -26,7 +29,9 @@ router.get('/daily', authenticateToken, async function(c) {
   if (days > 365) days = 365;
   if (days < 0) days = 0; // 防御性：负数天填充循环在旧栈按 |days| 迭代（可挂死），归 0
 
-  var cutoff = new Date(Date.now() - days * 86400000).toISOString().split('T')[0];
+  // 北京日界：窗口以"今天(北京)"为基准（旧 UTC 口径把 UTC+8 用户 0-8 点的学习记到昨天）
+  var today = todayBeijing();
+  var cutoff = addDays(today, -days);
   var records = (await db.execute(
     'SELECT date, xp_earned, questions, correct, words_learned FROM daily_xp_records WHERE user_id = ? AND date >= ? ORDER BY date ASC',
     [userId, cutoff]
@@ -41,7 +46,7 @@ router.get('/daily', authenticateToken, async function(c) {
   }
 
   for (var offset = days - 1; offset >= 0; offset--) {
-    var dateStr = new Date(Date.now() - offset * 86400000).toISOString().split('T')[0];
+    var dateStr = addDays(today, -offset);
     if (recordMap[dateStr]) {
       var r = recordMap[dateStr];
       var questions = Number(r.questions) || 0;

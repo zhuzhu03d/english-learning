@@ -26,6 +26,7 @@
 var { Hono } = require('hono');
 var { authenticateToken } = require('../middleware/auth');
 var NotificationService = require('../services/notification.service');
+var { sqliteDateToMs, msToSqlite, beijingDateFromMs, countStreakDays } = require('../utils/sqlite-date');
 
 var router = new Hono();
 
@@ -211,21 +212,22 @@ router.post('/check', authenticateToken, async function(c) {
 
 async function calculateStreak(db, userId) {
   try {
-    var streak = 0;
-    var checkDate = new Date();
-    checkDate.setHours(0, 0, 0, 0);
-    while (streak < 365) {
-      var dateStr = checkDate.toISOString().split('T')[0];
-      // 阅读分片用 reading_completions.completed_at（015；passage_reads 表不存在）；
-      // DATE() 在 SQLite 为 date()，函数名大小写不敏感，参数 'YYYY-MM-DD' 口径一致
-      var [activity] = await db.execute(
-        '(SELECT 1 FROM learning_activities WHERE user_id = ? AND DATE(created_at) = ? LIMIT 1) UNION (SELECT 1 FROM reading_completions WHERE user_id = ? AND DATE(completed_at) = ? LIMIT 1) UNION (SELECT 1 FROM game_history WHERE user_id = ? AND DATE(played_at) = ? LIMIT 1)',
-        [userId, dateStr, userId, dateStr, userId, dateStr]
-      );
-      if (activity.length > 0) { streak++; checkDate.setDate(checkDate.getDate() - 1); }
-      else { break; }
+    // 单查三表窗口内时间戳（UNION ALL 一条语句），JS 侧转北京日期后从"今天(北京)"
+    // 往回数（旧版逐日三表 UNION 为每日一查，最长 365 次往返）。
+    // 阅读分片用 reading_completions.completed_at（015；passage_reads 表不存在）。
+    // 库内存 UTC 时刻不改，北京日界（UTC+8）在 JS 侧定。
+    var cutoff = msToSqlite(Date.now() - 371 * 86400000);
+    var [rows] = await db.execute(
+      'SELECT created_at AS ts FROM learning_activities WHERE user_id = ? AND created_at >= ? ' +
+      'UNION ALL SELECT completed_at FROM reading_completions WHERE user_id = ? AND completed_at >= ? ' +
+      'UNION ALL SELECT played_at FROM game_history WHERE user_id = ? AND played_at >= ?',
+      [userId, cutoff, userId, cutoff, userId, cutoff]
+    );
+    var dates = [];
+    for (var i = 0; i < rows.length; i++) {
+      dates.push(beijingDateFromMs(sqliteDateToMs(rows[i].ts)));
     }
-    return streak;
+    return countStreakDays(dates, 365);
   } catch (e) { return 0; }
 }
 

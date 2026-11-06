@@ -23,6 +23,7 @@ var GameService = require('../services/game.service');
 var XpService = require('../services/xp.service');
 var { authenticateToken } = require('../middleware/auth');
 var { chunkedInserts } = require('../services/state-writer');
+var { sqliteDateToMs, msToSqlite, beijingDateFromMs, countStreakDays } = require('../utils/sqlite-date');
 
 var router = new Hono();
 
@@ -439,21 +440,16 @@ router.get('/stats', authenticateToken, async function(c) {
       [userId]
     ))[0];
 
-    // Streak calculation
-    var streak = 0;
-    var checkDate = new Date();
-    while (streak < 365) {
-      var dayActivity = (await db.execute(
-        'SELECT COUNT(*) AS cnt FROM game_history WHERE user_id = ? AND date(played_at) = ?',
-        [userId, checkDate.toISOString().split('T')[0]]
-      ))[0];
-      if (dayActivity[0].cnt > 0) {
-        streak++;
-        checkDate.setDate(checkDate.getDate() - 1);
-      } else {
-        break;
-      }
-    }
+    // Streak calculation：单查窗口内全部 played_at（库内 UTC 时刻原样不改），
+    // JS 侧转北京日期后从"今天(北京)"往回数（旧版逐日 COUNT 为 N+1 查询，最长 365 次）
+    var streakCutoff = msToSqlite(Date.now() - 371 * 86400000);
+    var streakRows = (await db.execute(
+      'SELECT played_at FROM game_history WHERE user_id = ? AND played_at >= ?',
+      [userId, streakCutoff]
+    ))[0];
+    var streak = countStreakDays(streakRows.map(function(r) {
+      return beijingDateFromMs(sqliteDateToMs(r.played_at));
+    }), 365);
 
     // Total XP from games
     var xpFromGames = (await db.execute(

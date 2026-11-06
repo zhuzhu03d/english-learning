@@ -180,7 +180,17 @@ describe('POST /api/achievements/check', function() {
         { id: 1, code: 'first_login', name: '初来乍到', icon: '🎉', category: 'general' },
         { id: 9, code: 'streak_7', name: '七日连击', icon: '🔥', category: 'streak' }
       ]) },
-      { match: /UNION/, result: ok.select([{ '1': 1 }]) }
+      /* streak 单查（北京日界重构）：三表 UNION ALL 返回近 7 个北京日各 1 条活动 → streak=7 */
+      { match: /UNION ALL SELECT completed_at FROM reading_completions/, result: function() {
+        var DAY = 86400000;
+        var now = Date.now();
+        var rows = [];
+        for (var i = 0; i < 7; i++) {
+          // 每 i 天前一个时刻（+8h 偏移后仍落在不同的北京日）
+          rows.push({ ts: new Date(now - i * DAY).toISOString().slice(0, 19).replace('T', ' ') });
+        }
+        return ok.select(rows);
+      } }
     ]);
     var app = buildApp(env.env.DB);
     var res = await app.request('/api/achievements/check', await authedRequest('POST'), env.env);
