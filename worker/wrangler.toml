@@ -1,0 +1,30 @@
+name = "english-learning-platform"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+# nodejs_compat：拷贝自 server/ 的纯 JS utils 一般用不到，但开着可消除
+# 第三方依赖触碰 Buffer/process 等的意外（compatibility_date ≥ 2024-09-23 为 v2 语义）
+compatibility_flags = ["nodejs_compat"]
+
+# ===== 静态资产 =====
+# 白名单构建产物（scripts/build-assets.js 复制前端资产到 dist/）。
+# run_worker_first：/api/* 一律进 Worker；其余路径 assets 优先、SPA fallback 兜底
+# —— 与旧 server.js 的 express.static + SPA fallback 行为对齐。
+# 非 API 请求直接由 CDN 边缘服务（免费、不计入 Workers 请求额度）。
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# ===== D1 数据库 =====
+# database_id 为占位：Block 14 部署时 `wrangler d1 create english_learning` 后回填真实 id。
+# 本地 dev（--local）不校验 id，使用 .wrangler/ 下的本地 SQLite。
+[[d1_databases]]
+binding = "DB"
+database_name = "english_learning"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# ===== 限流（Block 12 启用，替代 express-rate-limit）=====
+# Workers Rate Limiting binding 为最终方案；届时按 loginLimiter/authLimiter/
+# strictAuthLimiter/generalLimiter 的额度配置。Block 1 不启用以免 wrangler 版本兼容问题。

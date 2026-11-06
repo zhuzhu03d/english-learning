@@ -1,0 +1,28 @@
+{
+  "name": "english-learn-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LearnEnglish 后端 — Cloudflare Workers + D1（自 server/ Express+MySQL 全量迁移，见 docs/plans/PLAN_20261106_cloudflare-migration.md）",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "npm run build && wrangler dev",
+    "build": "node scripts/build-assets.js",
+    "deploy": "npm run build && wrangler deploy",
+    "migrate:local": "wrangler d1 migrations apply english_learning --local",
+    "migrate:remote": "wrangler d1 migrations apply english_learning --remote",
+    "test": "jest"
+  },
+  "dependencies": {
+    "hono": "^4.6.0"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "wrangler": "^4.0.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testMatch": [
+      "**/tests/**/*.test.js"
+    ]
+  }
+}

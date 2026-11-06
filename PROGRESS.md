@@ -1,15 +1,16 @@
-# PROGRESS — P1 切片：listening 模块上线（PLAN_20260919 批次）
+# PROGRESS — Cloudflare Workers + D1 全量迁移（PLAN_20261106 批次）
 
-- **计划文档**: docs/plans/PLAN_20260919_next-slices.md
-- **开始时间**: 2026-09-20
-- **状态**: 🔄 进行中（切片 1 reading / 切片 2 listening / notifications 已完成，下一片 writing）
-- **历史任务**: 后端收口 PLAN_20260920（reading/search/notifications/achievements 上线 + grammar 修复 + lint 0 error，git 7ea5790..4946356）；games 上线见 git 3b549a7/033d3f3；grammar 上线见 git cbc72ca；更早的 security/perf/vocab 进度见 PROGRESS_*_done.md
+- **计划文档**: docs/plans/PLAN_20261106_cloudflare-migration.md
+- **开始时间**: 2026-11-06
+- **状态**: 🔄 新计划已立项，Block 1（地基：worker/ 骨架 + D1 shim）未开始
+- **重新规划决策（2026-11-06）**: 用户确认部署目标改为 Cloudflare 免费层（Workers + D1 + R2），全量迁移保功能完整，不赶上线时间；旧 PLAN_20260919 剩余工作（speaking 切片 → 新 Block 11、api-reference 收尾 → Block 15）并入新计划；邮件走 Resend 降级桩（域名/token 就绪后激活）；server/ 冻结为自托管兜底，新栈在 worker/ 平行生长
+- **历史任务**: PLAN_20260919 批次（P1 切片：vocabulary/games/grammar/reading/search/notifications/achievements/listening/writing 全部上线，见下方 Block 1-9 及更早 PROGRESS_*_done.md）——该批次在 Express+MySQL 栈上已完成，其产出即本次迁移的规格基线
 
 ## 当前位置
 
-- **下一块**: 切片 3 writing 上线（PLAN_20260919 Slice 3，入口：routes/writing.js:106 契约断裂——读 result.data 而 submitEssay 返回顶层 essayId，:109 undefined.essayId 必 500）
-- **挂载全景**: 已上线 21 个路由（本次 +listening/018）；未挂载 6 个：writing(L)/speaking(M-L)/messages(M-L)/groups(L)/upload(S-M)/reports(M)
-- **已知破绽**: /api/social 大部分端点缺 posts/likes/comments 表（500，归社交批次）；writing/speaking 的 AI 评估缺口按计划降级本地实现；js/speaking-scenario-ui.js 等前端在途改动未提交（并行会话工作区，勿动勿夹带）
+- **下一块**: Block 1 地基——新建 `worker/` 目录（Hono 骨架 + wrangler.toml + D1 shim 数据层 + 静态资产白名单构建脚本 + `_headers` + /api/health），从零开始无既有文件入口
+- **迁移源清单**: 已挂载 21 路由全量移植；未挂载 4 路由中 speaking（Block 11 新建上线）、messages/groups（Block 10 挂载）、reports（Block 10 一并评估：补表挂载或确认砍除）
+- **已知破绽**: /api/social 缺 posts/likes/comments 表（Block 10 补 021 迁移）；js/speaking-scenario-ui.js 前端在途改动仍未提交、app.js 工作树有 20 行 diff（并行会话遗留，动前端前先确认归属，勿夹带）
 
 ---
 
@@ -120,3 +121,13 @@
 - CI 状态: **workflow 已禁用(disabled_manually)** — 账号 Actions 免费额度耗尽(billing 拒绝)，恢复入口: Settings→Billing & plans 处理后，Actions 页面 → CI → Enable workflow（或 API PUT .../enable），现有 workflow_dispatch 手动触发器可直接验证
 - 已知问题: CI Linux 上 jest 282 用例全过后偶发不退出(本地正常/空库模拟/无env三种均不复现)，Test 步骤已套 timeout 240s 兜底；额度恢复后首跑如仍挂，取 job 日志定位(疑似 server.security.test.js spawn 进程句柄)
 - 推送备注: github.com TLS 间歇重置时可用 api.github.com Git Data API 构造提交(blob→tree→commit→ref)绕过
+
+## Block 1: CF 迁移地基——worker/ 骨架 + D1 shim + batch spike ✅ (~75m / 预算 120m)
+
+- 完成: worker/ 全套骨架（wrangler.toml assets+D1 binding、Hono 入口、/api/health）；D1→mysql2 接口形态 shim（execute/query→[rows,fields]，INSERT→insertId←last_row_id、UPDATE/DELETE→affectedRows←changes，首关键词嗅探容忍前导注释；getConnection 故意抛错作事务守卫）；静态资产白名单构建脚本（173 文件 6MB→dist，泄漏防御断言 server/.env/docs/migrations 等禁止出现）；_headers 复刻 helmet CSP；9 用例 shim 契约单测钉死接口形态；**batch spike 7 项结论**：S1 batch 全成功 / S2 含 UNIQUE 冲突整组回滚(cRolledBack=true，事务重设计根基成立) / S3 INSERT OR IGNORE changes=0 / S4 ON CONFLICT DO UPDATE upsert 正确 / S5 LIMIT ? 原生数字绑定(旧 ER_WRONG_ARGUMENTS 缺陷类消失) / S6 datetime('now') 返回 'YYYY-MM-DD HH:MM:SS' 同 MySQL 形态 / S7 事务守卫抛错
+- 踩坑记录: 纯 CJS 入口被 wrangler 当 service-worker 格式报 "No event handlers were registered"——解法：src/index.js 用 ESM `export default app` 薄壳，业务应用在 src/app.js 保持 CommonJS（esbuild interop 衔接，后续拷贝 server/ 的 require 风格服务零摩擦）
+- 产出文件: worker/{package.json, wrangler.toml, _headers, .gitignore}、src/{index.js(ESM 薄壳), app.js(Hono 应用), config/database.js(shim), routes/{health,dev-spike}.js}、scripts/build-assets.js、migrations/README.md(方言映射速查+并发泳道迁移号段预分配)、tests/database.test.js(9 用例)、docs/plans/PLAN_20261106_cloudflare-migration.md(计划本体)
+- 验证: jest 9/9 绿；wrangler dev(4.158.0) 起服冒烟 5 项全过——/api/health 200、静态首页 200(74118B)、/app.js 200、SPA fallback(/page-vocabulary) 200、API 404 返回 {error} 形态；POST /api/dev/d1-spike 7 项全符合预期
+- 提交: 见 git log block1
+- 下一块入口: Block 2 认证栈——新建 worker/src/utils/password.js(PBKDF2-SHA256 100k via WebCrypto, 格式 `pbkdf2$100000$salt$hash`) + utils/jwt.js(WebCrypto HMAC-SHA256, 7d, 载荷 {userId, role}) + worker/src/routes/auth.js(从 server/routes/auth.js 移植: register/login/change-password/profile/delete, 对照密码策略+登录分段退避) + migrations/001_users.sql 系(SQLite 方言改写 server/migrations/001_create_tables.sql+003+004+005+011 的用户相关表)。npm script 已备好: npm run migrate:local
+- 阻塞/决策点: 无（app.js 20 行在途 diff 未夹带，归属仍待并行会话确认）

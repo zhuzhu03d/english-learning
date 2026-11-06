@@ -1,0 +1,10 @@
+# 静态资产响应头（复制进 dist 后生效；仅作用于静态文件，API 响应头由 src/index.js 中间件设置）
+# CSP 逐条对齐旧 server.js helmet 配置（审计 🟠-2 启用版）：
+#   - script-src 纯 'self'：e2e 落地时已移除内联 onclick，无 unsafe-hashes
+#   - connect-src 放行 open.bigmodel.cn：AI 浏览器直连 BYO Key 兜底路径
+#   - style-src 保留 'unsafe-inline'：前端大量行内 style（遗留面）
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://open.bigmodel.cn; media-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
