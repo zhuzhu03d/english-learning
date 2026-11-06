@@ -6543,13 +6543,24 @@ var vocabModule = {
       showToast('暂无待复习单词，先学几个新词吧', 'info');
       return;
     }
-    this.words = shuffleArray(found);
+    this.startWithWords(found, true);
+  },
+
+  /* 定制词集入口（错题本联动）：接收词条数组进入学习态。
+   * requeue=false 时错词不重复本轮重现（错题本复习本就是重练场景）。 */
+  startWithWords: function(entries, requeue) {
+    if (!entries || entries.length === 0) {
+      showToast('没有可复习的词', 'info');
+      return;
+    }
+    this.words = shuffleArray(entries.slice());
     this.currentIndex = 0;
     this.known = 0;
     this.unknown = 0;
     this.started = true;
     this.flipped = false;
     this.reviewMode = true;
+    this._noRequeue = !requeue;
     this.renderCard();
     this.updateProgress();
   },
@@ -6568,6 +6579,7 @@ var vocabModule = {
     this.started = true;
     this.flipped = false;
     this.reviewMode = false;
+    this._noRequeue = false;
     this.renderCard();
     this.updateProgress();
   },
@@ -6666,8 +6678,9 @@ var vocabModule = {
     this.unknown++;
     var word = this.words[this.currentIndex];
     state.questionRecords.push({ type: 'vocabulary', word: word.word, level: this.bucketOfWord(word.word), correct: false, timestamp: Date.now() });
-    // 学习闭环：不认识的词排到本轮队尾再来一次（只重现一次，防死循环）
-    if (!word._requeue) {
+    // 学习闭环：不认识的词排到本轮队尾再来一次（只重现一次，防死循环；
+    // 错题本复习场景 _noRequeue=true 不重复——重练本身即是复习）
+    if (!word._requeue && !this._noRequeue) {
       var clone = {};
       for (var k in word) clone[k] = word[k];
       clone._requeue = true;
@@ -6731,6 +6744,7 @@ var vocabModule = {
     showToast(this.reviewMode ? '复习完成！认得 ' + this.known + ' 个' : '学习完成！新认得 ' + this.known + ' 个词', 'success');
     this.started = false;
     this.reviewMode = false;
+    this._noRequeue = false;
     this.updateReviewBadge();
   }
 };
@@ -12101,10 +12115,54 @@ function renderNotebook() {
     });
   });
 
+  // 错题本↔背单词联动：vocabulary 类型错词收集 → 背单词闪卡重练
+  var rwBtn = document.getElementById('reviewWrongWords');
+  if (rwBtn) {
+    rwBtn.addEventListener('click', function() {
+      var wrongWords = {};
+      state.questionRecords.forEach(function(r) {
+        if (r.type === 'vocabulary' && r.word && !r.correct) wrongWords[r.word] = true;
+      });
+      var texts = Object.keys(wrongWords);
+      if (texts.length === 0) {
+        showToast('暂无单词类错题', 'info');
+        return;
+      }
+      var pool = [].concat(
+        vocabularyData.beginner || [],
+        vocabularyData.intermediate || [],
+        vocabularyData.advanced || []
+      );
+      var set = {};
+      texts.forEach(function(t) { set[t] = true; });
+      var entries = pool.filter(function(w) { return set[w.word]; });
+      if (entries.length === 0) {
+        showToast('错词不在当前词库中，暂无法闪卡复习', 'warning');
+        return;
+      }
+      vocabModule.startWithWords(entries, false);
+      navigateTo('page-vocabulary');
+    });
+  }
+  updateWrongWordsBadge();
+
   var showMasteredCb = document.getElementById('showMastered');
   if (showMasteredCb) {
     showMasteredCb.addEventListener('change', function() { renderNotebook(); });
   }
+}
+
+/* 错词复习按钮计数（去重 vocabulary 错词数；0 禁用） */
+function updateWrongWordsBadge() {
+  var btn = document.getElementById('reviewWrongWords');
+  if (!btn) return;
+  var set = {};
+  state.questionRecords.forEach(function(r) {
+    if (r.type === 'vocabulary' && r.word && !r.correct) set[r.word] = true;
+  });
+  var n = Object.keys(set).length;
+  btn.textContent = '🔄 背单词模式复习错词 (' + n + ')';
+  btn.disabled = n === 0;
 }
 
 function renderNotebookLocal() {
@@ -12206,11 +12264,96 @@ function renderDashboardSummary(summary) {
     '<div class="summary-card"><div class="value">' + studyDaysCount + '</div><div class="label">学习天数</div></div>';
 }
 
+/* 本地聚合：从 state.questionRecords 按北京日界聚合每日 {xp, questions, correct}
+ * （与后端 stats 的北京日界口径一致：UTC+8 定"今天"；XP 取记录 xp 字段之和） */
+function beijingDateOfTs(ts) {
+  var n = typeof ts === 'number' ? ts : (Date.parse(ts) || 0);
+  return new Date(n + 8 * 3600000).toISOString().split('T')[0];
+}
+
+function aggregateLocalDaily(days) {
+  var byDate = {};
+  var today = beijingDateOfTs(Date.now());
+  var i, d;
+  // 日期骨架（缺日补零，供图表连续展示）
+  var dates = [];
+  for (i = days - 1; i >= 0; i--) {
+    d = new Date(Date.parse(today + 'T00:00:00Z') - i * 86400000).toISOString().split('T')[0];
+    dates.push(d);
+    byDate[d] = { xp: 0, questions: 0, correct: 0 };
+  }
+  state.questionRecords.forEach(function(r) {
+    var date = r.timestamp ? beijingDateOfTs(r.timestamp) : today;
+    if (!byDate[date]) return; // 窗口外
+    byDate[date].questions++;
+    if (r.correct) byDate[date].correct++;
+    if (r.xp) byDate[date].xp += r.xp;
+  });
+  return dates.map(function(date) {
+    var v = byDate[date];
+    return {
+      date: date,
+      xp: v.xp,
+      questions: v.questions,
+      accuracy: v.questions > 0 ? Math.round(v.correct / v.questions * 100) : null
+    };
+  });
+}
+
+/* 本周 vs 上周对比卡（北京周界：以今天往前 7 天 vs 8-14 天） */
+function weeklyComparison() {
+  var cur = aggregateLocalDaily(7);
+  var prev = aggregateLocalDaily(14).slice(0, 7);
+  function sum(rows, key) {
+    var t = 0;
+    rows.forEach(function(r) { t += (r[key] || 0); });
+    return t;
+  }
+  var curQ = sum(cur, 'questions'), prevQ = sum(prev, 'questions');
+  var curXp = sum(cur, 'xp'), prevXp = sum(prev, 'xp');
+  var curAccRows = cur.filter(function(r) { return r.accuracy !== null; });
+  var curAcc = curAccRows.length ? Math.round(curAccRows.reduce(function(s, r) { return s + r.accuracy; }, 0) / curAccRows.length) : 0;
+  var pct = function(a, b) {
+    if (b === 0) return a > 0 ? '+100' : '0';
+    return (a >= b ? '+' : '') + Math.round((a - b) / b * 100);
+  };
+  return {
+    curQuestions: curQ, prevQuestions: prevQ, questionsDiff: pct(curQ, prevQ),
+    curXp: curXp, prevXp: prevXp, xpDiff: pct(curXp, prevXp),
+    curAccuracy: curAcc,
+    studyDays: cur.filter(function(r) { return r.questions > 0; }).length
+  };
+}
+
 function renderDashboardLocal() {
   renderDashboardSummary({});
-  drawLineChart('xpTrendChart', generateMockTrend(_dashboardDays, 20, 80), '#4f46e5', 'XP');
-  drawLineChart('accuracyTrendChart', generateMockTrend(_dashboardDays, 40, 95), '#10b981', '%');
+  // 真实数据图表（原 generateMockTrend 假数据替换）：本地聚合 state.questionRecords
+  var rows = aggregateLocalDaily(_dashboardDays);
+  var xpData = rows.map(function(r) { return r.xp; });
+  var accData = rows.map(function(r) { return r.accuracy === null ? 0 : r.accuracy; });
+  drawLineChart('xpTrendChart', xpData, '#4f46e5', 'XP');
+  drawLineChart('accuracyTrendChart', accData, '#10b981', '%');
+  renderWeeklyReport();
   renderHeatmap();
+}
+
+/* 本周学习报告卡（dashboard 摘要卡下方）：本周 vs 上周对比 */
+function renderWeeklyReport() {
+  var container = document.getElementById('weeklyReport');
+  if (!container) return;
+  var w = weeklyComparison();
+  var arrow = function(v) { return v.charAt(0) === '+' ? '📈' : (parseInt(v, 10) < 0 ? '📉' : '➖'); };
+  container.innerHTML =
+    '<div style="grid-column:1/-1;background:linear-gradient(135deg,#eff6ff,#f0fdfa);border:1px solid #bfdbfe;border-radius:12px;padding:16px 20px;">' +
+    '<div style="font-weight:700;margin-bottom:10px;color:#1e40af;">📋 本周学习报告 <span style="font-weight:400;font-size:12px;color:#64748b;">（对比上周）</span></div>' +
+    '<div style="display:flex;gap:24px;flex-wrap:wrap;font-size:14px;color:#334155;line-height:1.8;">' +
+    '<span>练习 <b>' + w.curQuestions + '</b> 次 ' + arrow(w.questionsDiff) + w.questionsDiff + '%</span>' +
+    '<span>XP <b>' + w.curXp + '</b> ' + arrow(w.xpDiff) + w.xpDiff + '%</span>' +
+    '<span>平均正确率 <b>' + w.curAccuracy + '%</b></span>' +
+    '<span>学习 <b>' + w.studyDays + '</b>/7 天</span>' +
+    '</div>' +
+    (w.curQuestions === 0 ? '<div style="font-size:13px;color:#64748b;margin-top:6px;">本周还没开始练习——从首页的今日推荐挑一个开始吧！</div>' : '') +
+    '</div>';
 }
 
 function renderDashboardCharts(dailyData) {
@@ -12219,6 +12362,7 @@ function renderDashboardCharts(dailyData) {
   var accData = dailyData.map(function(d) { return d.accuracy || 0; });
   drawLineChart('xpTrendChart', xpData, '#4f46e5', 'XP');
   drawLineChart('accuracyTrendChart', accData, '#10b981', '%');
+  renderWeeklyReport(); // 对比卡用本地 state 聚合即可，与服务器图表并行展示
   renderHeatmap();
 }
 
