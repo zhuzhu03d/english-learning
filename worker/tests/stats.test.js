@@ -59,7 +59,10 @@ function dataCalls(binding) {
 }
 
 function daysAgo(n) {
-  return new Date(Date.now() - n * 86400000).toISOString().split('T')[0];
+  // 与实现同源：北京日界（stats.js 用 todayBeijing/addDays 生成日期序列，
+  // mock 行日期必须同一口径，否则北京次日 0 点后错位一天）
+  var { todayBeijing, addDays } = require('../src/utils/sqlite-date');
+  return addDays(todayBeijing(), -n);
 }
 
 describe('GET /api/stats/daily', function() {
@@ -122,10 +125,16 @@ describe('GET /api/stats/summary', function() {
       totalXp: { total_xp: 300, study_days: 4 },
       totalQuestions: { total_questions: 50, total_correct: 40 },
       totalWords: { total_words: 25 },
-      // 11-01/02/03 连续 3 天 + 11-05 断档
-      streakDates: [
-        { date: '2026-11-01' }, { date: '2026-11-02' }, { date: '2026-11-03' }, { date: '2026-11-05' }
-      ]
+      // 动态生成（跨日稳定）：4/3/2 天前连续 3 天 + 今天断档（隔 2 天）→ bestStreak 3
+      streakDates: (function() {
+        var { todayBeijing, addDays } = require('../src/utils/sqlite-date');
+        return [
+          { date: addDays(todayBeijing(), -4) },
+          { date: addDays(todayBeijing(), -3) },
+          { date: addDays(todayBeijing(), -2) },
+          { date: todayBeijing() }
+        ];
+      })()
     }));
     var res = await env.app.request('/api/stats/summary', await authedRequest('GET', '/api/stats/summary'), env.env);
     expect(res.status).toBe(200);
