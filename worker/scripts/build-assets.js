@@ -14,7 +14,7 @@ var dist = path.resolve(__dirname, '..', 'dist');
 
 /* 顶层文件（vocabulary-data.js 确认为死文件未列入：index.html 不加载、
  * app.js:24 内嵌同名词库） */
-var FILES = ['index.html', 'app.js', 'api.js', 'style.css', 'manifest.json'];
+var FILES = ['index.html', 'app.js', 'api.js', 'style.css', 'manifest.json', 'sw.js', 'sw-register.js'];
 /* 整目录复制（前端脚本/样式/内容数据/模板/PWA 图标） */
 var DIRS = ['js', 'css', 'data', 'templates', 'assets'];
 
