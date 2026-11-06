@@ -28,7 +28,7 @@ function parseId(raw) {
 }
 
 // ============================================================
-// GET / - List study groups with filtering
+// GET / - 学习群组列表（支持筛选）
 // ============================================================
 router.get('/', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -61,7 +61,7 @@ router.get('/', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// POST / - Create a new study group
+// POST / - 创建新的学习群组
 // ============================================================
 router.post('/', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -107,7 +107,7 @@ router.post('/', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /:id - Group detail with announcements and activity
+// GET /:id - 群组详情（含公告与动态）
 // ============================================================
 router.get('/:id', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -132,7 +132,7 @@ router.get('/:id', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// POST /:id/join - Join a group (public=immediate, private=pending)
+// POST /:id/join - 加入群组（公开群立即生效，私有群待审核）
 // ============================================================
 router.post('/:id/join', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -161,7 +161,7 @@ router.post('/:id/join', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// POST /:id/leave - Leave a group
+// POST /:id/leave - 退出群组
 // ============================================================
 router.post('/:id/leave', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -187,7 +187,7 @@ router.post('/:id/leave', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /:id/members - Group members list with stats
+// GET /:id/members - 群组成员列表（含统计）
 // ============================================================
 router.get('/:id/members', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -204,7 +204,7 @@ router.get('/:id/members', authenticateToken, async function(c) {
     if (page < 1) page = 1;
     if (limit < 1 || limit > 50) limit = 20;
 
-    // Verify user is member
+    // 校验用户是否为群成员
     var [membershipCheck] = await db.execute(
       "SELECT id FROM group_members WHERE group_id = ? AND user_id = ? AND status = 'active'",
       [groupId, userId]
@@ -246,7 +246,7 @@ router.get('/:id/members', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /:id/leaderboard - Group leaderboard by activity/score
+// GET /:id/leaderboard - 群内排行榜（按活动/分数）
 // ============================================================
 router.get('/:id/leaderboard', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -261,7 +261,7 @@ router.get('/:id/leaderboard', authenticateToken, async function(c) {
     }
     if (limit < 1 || limit > 100) limit = 20;
 
-    // Verify membership
+    // 校验成员身份
     var [membershipCheck] = await db.execute(
       "SELECT id FROM group_members WHERE group_id = ? AND user_id = ? AND status = 'active'",
       [groupId, userId]
@@ -306,7 +306,7 @@ router.get('/:id/leaderboard', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// PUT /:id - Update group settings (admin/owner only)
+// PUT /:id - 更新群组设置（仅管理员/群主）
 // ============================================================
 router.put('/:id', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -317,7 +317,7 @@ router.put('/:id', authenticateToken, async function(c) {
       return c.json({ error: '无效的群组 ID' }, 400);
     }
 
-    // Check admin role
+    // 检查管理员角色
     var [memberCheck] = await db.execute(
       "SELECT role FROM group_members WHERE group_id = ? AND user_id = ? AND status = 'active'",
       [groupId, userId]

@@ -1,18 +1,18 @@
 /**
- * Pronunciation Scoring Algorithm
- * Local pronunciation assessment without external API dependency.
- * Provides basic scoring based on text comparison and phonetic rules.
+ * 发音评分算法
+ * 本地发音评估，无外部 API 依赖。
+ * 基于文本比对与语音规则给出基础评分。
  */
 
 var Pronunciation = {
 
   /**
-   * Analyze pronunciation accuracy by comparing expected vs recognized text.
+   * 通过比对预期文本与识别文本分析发音准确度。
    *
-   * @param {string} expectedText - Target/correct text
-   * @param {string} recognizedText - ASR-recognized speech text
-   * @param {Object} [options] - Scoring options
-   * @returns {Object} Detailed pronunciation analysis
+   * @param {string} expectedText - 目标/正确文本
+   * @param {string} recognizedText - ASR 识别出的语音文本
+   * @param {Object} [options] - 评分选项
+   * @returns {Object} 详细的发音分析结果
    */
   analyze: function(expectedText, recognizedText, options) {
     options = options || {};
@@ -33,22 +33,22 @@ var Pronunciation = {
     var expectedWords = expected.split(' ').filter(function(w) { return w.length > 0; });
     var recognizedWords = recognized.split(' ').filter(function(w) { return w.length > 0; });
 
-    // Word-level comparison
+    // 词级比对
     var result = this._compareWordSequences(expectedWords, recognizedWords);
 
-    // Calculate component scores
+    // 计算各分项得分
     var accuracy = result.accuracy;
     var completeness = result.completeness;
     var fluency = this._calculateFluency(recognizedWords, expectedWords);
 
-    // Weighted overall score
+    // 加权总分
     var overallScore = Math.round(
       (accuracy * 0.45) +
       (completeness * 0.30) +
       (fluency * 0.25)
     );
 
-    // Phoneme-level analysis (basic)
+    // 音素级分析（基础版）
     var phoneticAnalysis = this._phoneticAnalysis(expectedWords, recognizedWords, result.alignment);
 
     return {
@@ -70,7 +70,7 @@ var Pronunciation = {
   },
 
   /**
-   * Quick score (simplified version for real-time feedback).
+   * 快速评分（供实时反馈使用的简化版）。
    */
   quickScore: function(expected, spoken) {
     if (!expected || !spoken) return 0;
@@ -87,7 +87,7 @@ var Pronunciation = {
   },
 
   /**
-   * Score individual word pronunciation.
+   * 对单个单词的发音评分。
    */
   scoreWord: function(expectedWord, spokenWord) {
     if (!expectedWord || !spokenWord) return { score: 0, match: false };
@@ -99,7 +99,7 @@ var Pronunciation = {
       return { score: 100, match: true, exact: true };
     }
 
-    // Levenshtein distance-based similarity
+    // 基于 Levenshtein 距离的相似度
     var distance = this._levenshteinDistance(exp, spk);
     var maxLen = Math.max(exp.length, spk.length);
     var similarity = maxLen > 0 ? Math.round(((maxLen - distance) / maxLen) * 100) : 0;
@@ -112,12 +112,12 @@ var Pronunciation = {
     };
   },
 
-  // ---- Private methods ----
+  // ---- 私有方法 ----
 
   _normalize: function(text) {
     return String(text).toLowerCase().trim()
-      .replace(/[^\w\s']/g, '')  // Keep letters, numbers, spaces, apostrophes
-      .replace(/\s+/g, ' ')         // Normalize whitespace
+      .replace(/[^\w\s']/g, '')  // 保留字母、数字、空格、撇号
+      .replace(/\s+/g, ' ')         // 规范空白字符
       .trim();
   },
 

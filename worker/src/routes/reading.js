@@ -103,7 +103,7 @@ async function _searchReadingPassages(db, userId, term, limit) {
 }
 
 // ============================================================
-// GET /passages - Passage list with filters
+// GET /passages - 文章列表（支持筛选）
 // ============================================================
 router.get('/passages', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -116,7 +116,7 @@ router.get('/passages', authenticateToken, async function(c) {
   if (page < 1) page = 1;
   if (limit < 1 || limit > 30) limit = 10;
 
-  // Validate query parameters
+  // 校验查询参数
   var validation = validateReadingQuery({
     page: page,
     limit: limit,
@@ -138,7 +138,7 @@ router.get('/passages', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /passages/:id - Passage detail with questions & vocab highlights
+// GET /passages/:id - 文章详情（含题目与生词标注）
 // ============================================================
 router.get('/passages/:id', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -156,7 +156,7 @@ router.get('/passages/:id', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// POST /passages/:id/submit - Submit answers (with XP awarding)
+// POST /passages/:id/submit - 提交答案（含 XP 发放）
 // ============================================================
 router.post('/passages/:id/submit', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -166,7 +166,7 @@ router.post('/passages/:id/submit', authenticateToken, async function(c) {
   var answers = body.answers;
   var timeSpent = parseInt(body.timeSpent) || 0;
 
-  // Validate input
+  // 校验输入
   var validation = validateAnswerSubmission({ passageId: passageId, answers: answers });
   if (!validation.isValid) {
     return c.json({ error: validation.errors[0] }, 400);
@@ -186,7 +186,7 @@ router.post('/passages/:id/submit', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// POST /passages/:id/rate - Rate a passage
+// POST /passages/:id/rate - 给文章评分
 // ============================================================
 router.post('/passages/:id/rate', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -203,7 +203,7 @@ router.post('/passages/:id/rate', authenticateToken, async function(c) {
     return c.json({ error: '评分必须在 1-5 之间' }, 400);
   }
 
-  // Check existing rating
+  // 检查是否已有评分
   var existingRatingResult = await db.execute(
     'SELECT id FROM passage_ratings WHERE user_id = ? AND passage_id = ?',
     [userId, passageId]
@@ -222,7 +222,7 @@ router.post('/passages/:id/rate', authenticateToken, async function(c) {
     );
   }
 
-  // Recalculate average
+  // 重算平均分
   var ratingStatsResult = await db.execute(
     'SELECT AVG(rating) AS avg_rating, COUNT(*) AS total_ratings FROM passage_ratings WHERE passage_id = ?',
     [passageId]
@@ -243,7 +243,7 @@ router.post('/passages/:id/rate', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /stats - Reading statistics dashboard
+// GET /stats - 阅读统计面板
 // ============================================================
 router.get('/stats', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -255,7 +255,7 @@ router.get('/stats', authenticateToken, async function(c) {
 
   var enrichedStats = result.data || {};
 
-  // Weekly activity heatmap data (reading_completions is the source of truth)
+  // 每周活动热力图数据（reading_completions 为数据源头）
   var weeklyDataResult = await db.execute(
     'SELECT date(rc.completed_at) AS date, COUNT(*) AS passages_read, SUM(rc.score) AS total_score, SUM(p.word_count) AS words_read ' +
     'FROM reading_completions rc INNER JOIN reading_passages p ON p.id = rc.passage_id ' +
@@ -264,7 +264,7 @@ router.get('/stats', authenticateToken, async function(c) {
   );
   var weeklyData = weeklyDataResult[0];
 
-  // Map the service's snake_case overview onto the flat camelCase fields this API has always returned
+  // 将服务的 snake_case overview 映射到本 API 一直返回的扁平 camelCase 字段
   var overview = enrichedStats.overview || {};
   enrichedStats.totalTimeSpent = parseInt(overview.total_time_spent) || 0;
 
@@ -274,7 +274,7 @@ router.get('/stats', authenticateToken, async function(c) {
   }
   enrichedStats.totalWordsRead = totalWordsRead;
 
-  // Calculate average reading speed
+  // 计算平均阅读速度
   if (enrichedStats.totalTimeSpent > 0 && totalWordsRead > 0) {
     enrichedStats.averageReadingSpeedWPM = Math.round(totalWordsRead / (enrichedStats.totalTimeSpent / 60));
   } else {
@@ -287,7 +287,7 @@ router.get('/stats', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /recommended - Personalized passage recommendations
+// GET /recommended - 个性化文章推荐
 // ============================================================
 router.get('/recommended', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -299,7 +299,7 @@ router.get('/recommended', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /history - Reading history with pagination
+// GET /history - 阅读历史（分页）
 // ============================================================
 router.get('/history', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -312,8 +312,8 @@ router.get('/history', authenticateToken, async function(c) {
   if (limit < 1 || limit > 50) limit = 15;
   var offset = (page - 1) * limit;
 
-  // reading_completions only stores finished reads, so a non-"completed"
-  // status filter can never match anything.
+  // reading_completions 只存储已完成的阅读，因此非 "completed" 的
+  // status 过滤条件永远匹配不到任何记录。
   if (status && status !== 'completed') {
     return c.json({
       history: [],
@@ -325,7 +325,7 @@ router.get('/history', authenticateToken, async function(c) {
   var countResult = await db.execute(countSql, [userId]);
   var total = countResult[0][0].total;
 
-  // limit/offset are parseInt-sanitized integers above, safe to inline
+  // limit/offset 在上方已经 parseInt 清洗为整数，内联拼接安全
   // (旧栈为规避 mysql2 LIMIT 绑定缺陷而字符串拼接；此处沿用拼接，数值已钳制)
   var dataSql =
     'SELECT rc.passage_id, p.title, p.level, p.category, p.difficulty_score AS difficulty, p.word_count, ' +
@@ -343,7 +343,7 @@ router.get('/history', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /search - Search passages by title/content
+// GET /search - 按标题/内容搜索文章
 // ============================================================
 router.get('/search', authenticateToken, async function(c) {
   var db = c.get('db');

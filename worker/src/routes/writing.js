@@ -59,7 +59,7 @@ router.post('/submit', authenticateToken, async function(c) {
   var title = (body.title || '').trim();
   var timeSpent = parseInt(body.timeSpent) || 0;
   var type = body.type || '';
-  var autoEvaluate = body.autoEvaluate !== false; // Default to true
+  var autoEvaluate = body.autoEvaluate !== false; // 默认为 true
 
   if (!topicId || isNaN(topicId)) {
     return c.json({ error: '请提供有效的写作主题 ID' }, 400);
@@ -89,7 +89,7 @@ router.post('/submit', authenticateToken, async function(c) {
   return c.json(result.data, 201);
 });
 
-// POST /evaluate | POST /ai-correct - Standalone writing evaluation
+// POST /evaluate | POST /ai-correct - 独立写作评估
 // 本地规则评估（service evaluateText，无 AI 依赖）；/ai-correct 为前端契约别名，共用同一 handler。
 async function handleEvaluate(c) {
   var db = c.get('db');
@@ -124,7 +124,7 @@ async function handleEvaluate(c) {
 router.post('/evaluate', authenticateToken, handleEvaluate);
 router.post('/ai-correct', authenticateToken, handleEvaluate);
 
-// POST /analyze - Local text analysis (no AI needed)（契约零变更原样保留）
+// POST /analyze - 本地文本分析（无需 AI）（契约零变更原样保留）
 router.post('/analyze', authenticateToken, async function(c) {
   var body = await c.req.json().catch(function() { return {}; });
   var text = (body.text || '').trim();

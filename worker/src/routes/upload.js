@@ -213,21 +213,21 @@ async function handleUpload(c, kind) {
 }
 
 // ============================================================
-// POST /avatar - Upload avatar image
+// POST /avatar - 上传头像图片
 // ============================================================
 router.post('/avatar', authenticateToken, async function(c) {
   return handleUpload(c, 'avatar');
 });
 
 // ============================================================
-// POST /audio - Upload audio recording
+// POST /audio - 上传录音音频
 // ============================================================
 router.post('/audio', authenticateToken, async function(c) {
   return handleUpload(c, 'audio');
 });
 
 // ============================================================
-// GET /file/:kind/:filename - Serve stored file from R2 (public,
+// GET /file/:kind/:filename - 从 R2 直出已存储文件（公开，
 // 对齐旧栈 /uploads 静态直出不要求登录)
 // ============================================================
 router.get('/file/:kind/:filename', async function(c) {
@@ -252,7 +252,7 @@ router.get('/file/:kind/:filename', async function(c) {
 });
 
 // ============================================================
-// DELETE /:id - Delete uploaded file (owner only)
+// DELETE /:id - 删除已上传文件（仅属主）
 // ============================================================
 router.delete('/:id', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -263,7 +263,7 @@ router.delete('/:id', authenticateToken, async function(c) {
     return c.json({ error: '无效的文件 ID' }, 400);
   }
 
-  // Verify ownership
+  // 校验属主身份
   var fileCheck = await db.execute(
     'SELECT id, file_path, file_type, stored_name FROM file_uploads WHERE id = ? AND user_id = ?',
     [fileId, userId]
@@ -275,7 +275,7 @@ router.delete('/:id', authenticateToken, async function(c) {
 
   var fileInfo = fileCheck[0][0];
 
-  // If avatar, reset user's avatar URL
+  // 若为头像，则重置用户的头像 URL
   if (fileInfo.file_type === 'avatar') {
     var userAvatar = await db.execute(
       'SELECT user_id FROM user_profiles WHERE user_id = ? AND avatar_url = ?',
@@ -286,7 +286,7 @@ router.delete('/:id', authenticateToken, async function(c) {
     }
   }
 
-  // Delete R2 object.
+  // 删除 R2 对象。
   // 审计 🟡-13 等价物：物理删除前断言 file_path 只指向本服务的合法键形态
   // （写入口为服务端常量，此处是 DB 行被污染时的纵深防御）；
   // 不匹配则跳过物理删除，只走下方软删，防二阶任意对象删除。
@@ -295,7 +295,7 @@ router.delete('/:id', authenticateToken, async function(c) {
     await c.env.UPLOADS.delete(pathMatch[1] + '/' + pathMatch[2]).catch(function() {});
   }
 
-  // Soft delete in database
+  // 数据库软删除
   await db.execute(
     "UPDATE file_uploads SET is_deleted = 1, deleted_at = datetime('now') WHERE id = ?",
     [fileId]

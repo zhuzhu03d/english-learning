@@ -27,7 +27,7 @@ function parseId(raw) {
 }
 
 // ============================================================
-// GET /conversations - List conversations with unread counts
+// GET /conversations - 会话列表（含未读数）
 // ============================================================
 router.get('/conversations', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -48,7 +48,7 @@ router.get('/conversations', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /conversations/:userId - Get conversation with specific user
+// GET /conversations/:userId - 获取与指定用户的对话
 // ============================================================
 router.get('/conversations/:userId', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -69,7 +69,7 @@ router.get('/conversations/:userId', authenticateToken, async function(c) {
 
     var result = await SocialService.getConversation(db, userId, otherUserId, { page: page, limit: limit });
 
-    // Mark messages from other user as read
+    // 将对方发来的消息标记为已读
     await SocialService.markMessagesRead(db, userId, otherUserId);
 
     return c.json(result);
@@ -80,7 +80,7 @@ router.get('/conversations/:userId', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// POST /send - Send a private message
+// POST /send - 发送私信
 // ============================================================
 router.post('/send', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -114,7 +114,7 @@ router.post('/send', authenticateToken, async function(c) {
       return c.json({ error: result.message }, status);
     }
 
-    // Create notification for receiver
+    // 为接收者创建通知
     await NotificationService.create(db, receiverId, {
       type: 'message',
       title: '新消息',
@@ -138,7 +138,7 @@ router.post('/send', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// PUT /:id/read - Mark single message as read
+// PUT /:id/read - 标记单条消息为已读
 // ============================================================
 router.put('/:id/read', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -166,7 +166,7 @@ router.put('/:id/read', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// DELETE /:id - Soft delete a message (sender only)
+// DELETE /:id - 软删除一条消息（仅发送者）
 // ============================================================
 router.delete('/:id', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -194,7 +194,7 @@ router.delete('/:id', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /unread-summary - Quick summary of all unread messages
+// GET /unread-summary - 所有未读消息的快速摘要
 // ============================================================
 router.get('/unread-summary', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -206,7 +206,7 @@ router.get('/unread-summary', authenticateToken, async function(c) {
       [userId, userId, userId]
     );
 
-    // Unread per conversation（旧栈 users.display_name/avatar_url 幻影列 → user_profiles，键名不变）
+    // 每个会话的未读明细（旧栈 users.display_name/avatar_url 幻影列 → user_profiles，键名不变）
     var [perConv] = await db.execute(
       'SELECT c.id AS conversation_id, ' +
       'CASE WHEN c.user1_id = ? THEN c.user2_id ELSE c.user1_id END AS other_user_id, ' +

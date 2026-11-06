@@ -19,7 +19,7 @@ var { authenticateToken } = require('../middleware/auth');
 
 var router = new Hono();
 
-// GET /prompts - Speaking prompts by category/level/type
+// GET /prompts - 口语题目列表（按分类/等级/类型）
 router.get('/prompts', authenticateToken, async function(c) {
   var db = c.get('db');
   var q = c.req.query.bind(c.req);
@@ -62,8 +62,8 @@ router.post('/evaluate', authenticateToken, async function(c) {
   var body = await c.req.json().catch(function() { return {}; });
   var promptId = parseInt(body.promptId);
   var audioUrl = (body.audioUrl || '').trim();
-  var duration = parseInt(body.duration) || 0; // in seconds
-  var transcript = (body.transcript || '').trim(); // optional ASR transcript
+  var duration = parseInt(body.duration) || 0; // 单位为秒
+  var transcript = (body.transcript || '').trim(); // 可选的 ASR 识别文本
 
   if (!promptId || isNaN(promptId)) {
     return c.json({ error: '请提供有效的口语题目 ID' }, 400);
@@ -92,7 +92,7 @@ router.post('/evaluate', authenticateToken, async function(c) {
   return c.json(result.data, 201);
 });
 
-// POST /quick-score - Quick local pronunciation scoring (no recording saved)
+// POST /quick-score - 快速本地发音评分（不保存录音）
 router.post('/quick-score', authenticateToken, async function(c) {
   var body = await c.req.json().catch(function() { return {}; });
   var expectedText = (body.expectedText || '').trim();
@@ -111,7 +111,7 @@ router.post('/quick-score', authenticateToken, async function(c) {
   });
 });
 
-// POST /score-word - Score individual word pronunciation
+// POST /score-word - 单个单词发音评分
 router.post('/score-word', authenticateToken, async function(c) {
   var body = await c.req.json().catch(function() { return {}; });
   var expectedWord = (body.expectedWord || '').trim();
@@ -125,7 +125,7 @@ router.post('/score-word', authenticateToken, async function(c) {
   return c.json(result);
 });
 
-// GET /history - Speaking practice history
+// GET /history - 口语练习历史
 router.get('/history', authenticateToken, async function(c) {
   var db = c.get('db');
   var q = c.req.query.bind(c.req);
@@ -154,7 +154,7 @@ router.get('/stats', authenticateToken, async function(c) {
   return c.json(result.data || result);
 });
 
-// GET /history/:id - Single recording detail with full feedback
+// GET /history/:id - 单条录音详情（含完整反馈）
 router.get('/history/:id', authenticateToken, async function(c) {
   var db = c.get('db');
   var recordId = parseInt(c.req.param('id'));

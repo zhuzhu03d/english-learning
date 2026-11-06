@@ -2,8 +2,8 @@ var XpService = require('./xp.service');
 
 /**
  * SRSService — 自 server/services/srs.service.js + server/utils/srs.js 移植
- * （Wave1-泳道①）。SM-2 Spaced Repetition System algorithm service.
- * Manages review scheduling for vocabulary learning.
+ * （Wave1-泳道①）。SM-2 间隔重复（Spaced Repetition System）算法服务。
+ * 管理词汇学习的复习调度。
  *
  * 移植差异：
  *   - utils/srs.js（纯算法）按泳道文件白名单内联到本文件底部的 SRS 对象，
@@ -22,7 +22,7 @@ var XpService = require('./xp.service');
 var SRSService = {
 
   /**
-   * Calculate next review parameters using SM-2 algorithm
+   * 使用 SM-2 算法计算下次复习参数
    * 审计 Q1：原代码有第二套 SM-2（无 EF 上限），改为代理 utils/srs.js 的权威实现。
    */
   calculateNextReview(quality, currentParams) {
@@ -31,17 +31,17 @@ var SRSService = {
   },
 
   /**
-   * Submit a vocabulary review result and update SRS schedule
+   * 提交词汇复习结果并更新 SRS 调度
    * @param {Object} db - D1 shim
    * @param {number} userId
    * @param {number} wordId
-   * @param {number} quality - Response quality (0-5)
-   * @param {number} timeSpentSec - Time spent reviewing this word
-   * @returns {Object} Updated SRS state
+   * @param {number} quality - 回答质量（0-5）
+   * @param {number} timeSpentSec - 复习该词所花时间
+   * @returns {Object} 更新后的 SRS 状态
    */
   async submitReview(db, userId, wordId, quality, timeSpentSec) {
     try {
-      // Get current SRS state for this word
+      // 获取该词当前的 SRS 状态
       var srsSql =
         'SELECT srs.id, srs.interval, srs.repetition, srs.easiness_factor, ' +
         'srs.next_review_date, srs.total_reviews, srs.correct_reviews ' +
@@ -51,10 +51,10 @@ var SRSService = {
 
       var currentState = srsRows.length > 0 ? srsRows[0] : null;
 
-      // Calculate new parameters
+      // 计算新参数
       var newState = this.calculateNextReview(quality, currentState);
 
-      // Update or insert SRS record
+      // 更新或插入 SRS 记录
       if (currentState) {
         await db.execute(
           'UPDATE srs_schedule SET ' +
@@ -89,7 +89,7 @@ var SRSService = {
         );
       }
 
-      // Log the review（旧栈遗留：review_logs 表两栈迁移均未建，忠实保留）
+      // 记录复习日志（旧栈遗留：review_logs 表两栈迁移均未建，忠实保留）
       await db.execute(
         'INSERT INTO review_logs (' +
         'user_id, word_id, quality, interval_before, time_spent, created_at' +
@@ -97,7 +97,7 @@ var SRSService = {
         [userId, wordId, quality, currentState ? currentState.interval : 0, timeSpentSec || 0]
       );
 
-      // Update mastery level in vocabulary list
+      // 更新词汇表中的掌握等级
       //（旧栈遗留：列名 next_review_date 在 user_vocabulary_list 实为 next_review，忠实保留）
       var masteryLevel = this._calculateMasteryLevel(newState.repetition, newState.easinessFactor);
       await db.execute(
@@ -108,7 +108,7 @@ var SRSService = {
         [masteryLevel, newState.nextReviewDate, userId, wordId]
       );
 
-      // Award XP based on quality（移植：无事务约束，统一走 XpService）
+      // 按回答质量发放 XP（移植：无事务约束，统一走 XpService）
       var xpEarned = quality >= 4 ? 5 : (quality >= 3 ? 3 : 1);
       await XpService.award(db, userId, xpEarned);
 
@@ -127,11 +127,11 @@ var SRSService = {
   },
 
   /**
-   * Get words due for review today
+   * 获取今日到期待复习的单词
    * @param {Object} db - D1 shim
    * @param {number} userId
-   * @param {number} limit - Max number of words to return
-   * @returns {Array} Words due for review
+   * @param {number} limit - 返回单词数上限
+   * @returns {Array} 到期待复习的单词
    */
   async getDueWords(db, userId, limit) {
     try {
@@ -153,7 +153,7 @@ var SRSService = {
         'LIMIT ?';
       var rows = (await db.execute(sql, [userId, limit]))[0];
 
-      // Also include words never reviewed (new words)
+      // 另补充从未复习过的单词（新词）
       if (rows.length < limit) {
         var remaining = limit - rows.length;
         var newWordsSql =
@@ -187,10 +187,10 @@ var SRSService = {
   },
 
   /**
-   * Get SRS statistics for a user
+   * 获取用户的 SRS 统计
    * @param {Object} db - D1 shim
    * @param {number} userId
-   * @returns {Object} SRS statistics
+   * @returns {Object} SRS 统计数据
    */
   async getStats(db, userId) {
     try {
@@ -209,7 +209,7 @@ var SRSService = {
         'FROM srs_schedule WHERE user_id = ?';
       var rows = (await db.execute(sql, [userId, userId]))[0];
 
-      // Distribution by interval buckets
+      // 按间隔区间的分布
       var distSql =
         'SELECT ' +
         "CASE " +
@@ -237,11 +237,11 @@ var SRSService = {
   },
 
   /**
-   * Reset SRS progress for a word (start over)
+   * 重置某单词的 SRS 进度（从头开始）
    * @param {Object} db - D1 shim
    * @param {number} userId
    * @param {number} wordId
-   * @returns {Object} Result
+   * @returns {Object} 结果
    */
   async resetWordProgress(db, userId, wordId) {
     try {
@@ -267,7 +267,7 @@ var SRSService = {
   },
 
   /**
-   * Calculate mastery level from SRS repetition count and EF
+   * 根据 SRS 复习次数与 EF 计算掌握等级
    * @private
    */
   _calculateMasteryLevel: function(repetition, easinessFactor) {
@@ -284,22 +284,22 @@ var SRSService = {
  * 新建 utils/srs.js，故挂靠本服务文件；SRSService.SRS 暴露给路由层使用）。
  * ------------------------------------------------------------------- */
 var SRS = {
-  // Default parameters
+  // 默认参数
   DEFAULT_EASINESS: 2.5,
   MIN_EASINESS: 1.3,
   MAX_EASINESS: 3.0,
 
   /**
-   * Calculate the next review interval and repetition number.
-   * @param {number} quality - Response quality grade (0-5)
-   * @param {Object} state - Current SRS state {interval, repetition, easinessFactor}
-   * @returns {Object} New SRS state with calculated values
+   * 计算下次复习间隔与复习次数。
+   * @param {number} quality - 回答质量等级（0-5）
+   * @param {Object} state - 当前 SRS 状态 {interval, repetition, easinessFactor}
+   * @returns {Object} 含新计算值的 SRS 状态
    */
   calculateNextReview: function(quality, state) {
-    // Validate and clamp quality
+    // 校验并钳制 quality
     quality = Math.max(0, Math.min(5, parseInt(quality, 10)));
 
-    // Initialize default state if not provided
+    // 未提供 state 时初始化默认状态
     if (!state || typeof state !== 'object') {
       state = {
         interval: 0,
@@ -312,43 +312,43 @@ var SRS = {
     var n = state.repetition || 0;
     var I = state.interval || 0;
 
-    // Step 1: Update Easiness Factor (EF')
+    // 第 1 步：更新难易因子（EF'）
     // EF' = EF + (0.1 - (5-q)*(0.08+(5-q)*0.02))
     var qFactor = (5 - quality);
     var newEF = EF + (0.1 - qFactor * (0.08 + qFactor * 0.02));
 
-    // Clamp EF between MIN and MAX
+    // 将 EF 钳制在 MIN 与 MAX 之间
     newEF = Math.max(this.MIN_EASINESS, Math.min(this.MAX_EASINESS, newEF));
     newEF = Math.round(newEF * 100) / 100;
 
-    // Step 2: Determine next interval and repetition based on quality
+    // 第 2 步：根据 quality 决定下次间隔与复习次数
     var newI, newN;
 
     if (quality < 3) {
-      // Failure: reset repetition count, set short interval
+      // 答错：复习次数清零，设为短间隔
       newN = 0;
-      newI = 1; // Review again tomorrow
+      newI = 1; // 明天再次复习
     } else {
       switch (n) {
         case 0:
-          // First correct answer: review in 1 day
+          // 首次答对：1 天后复习
           newN = 1;
           newI = 1;
           break;
         case 1:
-          // Second correct answer: review in 6 days
+          // 第二次答对：6 天后复习
           newN = 2;
           newI = 6;
           break;
         default:
-          // Subsequent answers: I(n) = I(n-1) * EF
+          // 后续作答：I(n) = I(n-1) * EF
           newN = n + 1;
           newI = Math.round(I * newEF);
           break;
       }
     }
 
-    // Ensure minimum interval of 1 day
+    // 保证间隔至少 1 天
     if (newI < 1) newI = 1;
 
     return {
@@ -364,7 +364,7 @@ var SRS = {
   },
 
   /**
-   * Calculate when the next review should happen.
+   * 计算下次复习的时间点。
    * @private
    */
   _calculateNextReview: function(intervalDays) {
@@ -374,8 +374,8 @@ var SRS = {
   },
 
   /**
-   * Get initial state for a brand-new item.
-   * @returns {Object} Initial SRS state
+   * 获取全新条目的初始状态。
+   * @returns {Object} 初始 SRS 状态
    */
   getInitialState: function() {
     return {
@@ -391,10 +391,10 @@ var SRS = {
   },
 
   /**
-   * Determine mastery level from SRS state.
+   * 根据 SRS 状态判定掌握等级。
    * @param {number} repetitions
    * @param {number} easinessFactor
-   * @returns {number} Mastery level (1-5)
+   * @returns {number} 掌握等级（1-5）
    */
   getMasteryLevel: function(repetitions, easinessFactor) {
     if (repetitions >= 8 && easinessFactor >= 2.5) return 5;

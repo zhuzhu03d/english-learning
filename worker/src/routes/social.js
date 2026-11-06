@@ -30,7 +30,7 @@ function parseId(raw) {
 }
 
 // ============================================================
-// POST /follow/:userId - Follow a user
+// POST /follow/:userId - 关注用户
 // ============================================================
 router.post('/follow/:userId', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -41,13 +41,13 @@ router.post('/follow/:userId', authenticateToken, async function(c) {
       return c.json({ error: '不能关注自己' }, 400);
     }
 
-    // Check if target user exists
+    // 检查目标用户是否存在
     var [target] = await db.execute('SELECT id FROM users WHERE id = ?', [targetId]);
     if (target.length === 0) {
       return c.json({ error: '用户不存在' }, 404);
     }
 
-    // Check if already following
+    // 检查是否已关注
     var [existing] = await db.execute(
       'SELECT id FROM user_follows WHERE follower_id = ? AND following_id = ?',
       [userId, targetId]
@@ -69,7 +69,7 @@ router.post('/follow/:userId', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// DELETE /follow/:userId - Unfollow
+// DELETE /follow/:userId - 取消关注
 // ============================================================
 router.delete('/follow/:userId', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -91,7 +91,7 @@ router.delete('/follow/:userId', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /followers - List followers
+// GET /followers - 粉丝列表
 // ============================================================
 router.get('/followers', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -132,7 +132,7 @@ router.get('/followers', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /following - List following
+// GET /following - 关注列表
 // ============================================================
 router.get('/following', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -173,7 +173,7 @@ router.get('/following', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /profile/:userId - Public profile of another user
+// GET /profile/:userId - 其他用户的公开资料
 // ============================================================
 router.get('/profile/:userId', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -198,13 +198,13 @@ router.get('/profile/:userId', authenticateToken, async function(c) {
       return c.json({ error: '该用户的资料不公开' }, 403);
     }
 
-    // Get public stats
+    // 获取公开统计
     var [stats] = await db.execute(
       'SELECT COALESCE(SUM(xp_earned), 0) as total_xp, COUNT(*) as study_days FROM daily_xp_records WHERE user_id = ?',
       [targetId]
     );
 
-    // Check follow status
+    // 检查关注状态
     var [followStatus] = await db.execute(
       'SELECT id FROM user_follows WHERE follower_id = ? AND following_id = ?',
       [userId, targetId]
@@ -237,7 +237,7 @@ router.get('/profile/:userId', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /search?q=keyword - Search users
+// GET /search?q=keyword - 搜索用户
 // ============================================================
 router.get('/search', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -259,7 +259,7 @@ router.get('/search', authenticateToken, async function(c) {
       [userId, pattern, pattern]
     );
 
-    // Add follow status for each result
+    // 为每个结果附加关注状态
     var userIds = results.map(function(r) { return r.id; });
     var followMap = {};
     if (userIds.length > 0) {
@@ -292,7 +292,7 @@ router.get('/search', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /feed - Recent activity from followed users（学习动态，daily_xp_records）
+// GET /feed - 关注用户的最近动态（学习动态，daily_xp_records）
 // ============================================================
 router.get('/feed', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -300,7 +300,7 @@ router.get('/feed', authenticateToken, async function(c) {
   try {
     var limit = parseInt(c.req.query('limit')) || 20;
 
-    // Get IDs of followed users
+    // 获取关注用户的 ID 列表
     var [followed] = await db.execute(
       'SELECT following_id FROM user_follows WHERE follower_id = ?',
       [userId]
@@ -312,7 +312,7 @@ router.get('/feed', authenticateToken, async function(c) {
 
     var followedIds = followed.map(function(f) { return f.following_id; });
 
-    // Get recent activity from daily_xp_records
+    // 从 daily_xp_records 获取最近动态
     var placeholders = followedIds.map(function() { return '?'; }).join(',');
 
     var [activities] = await db.execute(
@@ -351,7 +351,7 @@ router.get('/feed', authenticateToken, async function(c) {
 // 帖子（本次补全新增端点；服务层自 server/services/social.service.js 移植）
 // ============================================================
 
-// GET /posts - Posts feed（自己 + 关注者的帖子）
+// GET /posts - 帖子流（自己 + 关注者的帖子）
 router.get('/posts', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -368,7 +368,7 @@ router.get('/posts', authenticateToken, async function(c) {
   return c.json(result);
 });
 
-// POST /posts - Create a post
+// POST /posts - 发布帖子
 router.post('/posts', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -387,7 +387,7 @@ router.post('/posts', authenticateToken, async function(c) {
   return c.json(result, 201);
 });
 
-// POST /posts/:id/like - Toggle like（幂等：再点一次取消）
+// POST /posts/:id/like - 点赞切换（幂等：再点一次取消）
 router.post('/posts/:id/like', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -407,7 +407,7 @@ router.post('/posts/:id/like', authenticateToken, async function(c) {
   return c.json(result);
 });
 
-// GET /posts/:id/comments - Comment list（评论流）
+// GET /posts/:id/comments - 评论列表（评论流）
 router.get('/posts/:id/comments', authenticateToken, async function(c) {
   var db = c.get('db');
 
@@ -430,7 +430,7 @@ router.get('/posts/:id/comments', authenticateToken, async function(c) {
   return c.json(result);
 });
 
-// POST /posts/:id/comments - Add a comment
+// POST /posts/:id/comments - 添加评论
 router.post('/posts/:id/comments', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');

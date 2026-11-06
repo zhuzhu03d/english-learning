@@ -62,7 +62,7 @@ async function _searchGrammarTopics(db, term, limit) {
   }
 }
 
-/* Compare user answer with correct answer based on question type. */
+/* 按题型比较用户答案与正确答案。 */
 function _compareGrammarAnswer(userAnswer, correctAnswer, questionType) {
   if (!userAnswer || !correctAnswer) return false;
 
@@ -71,7 +71,7 @@ function _compareGrammarAnswer(userAnswer, correctAnswer, questionType) {
       return String(userAnswer).trim().toLowerCase() === String(correctAnswer).trim().toLowerCase();
 
     case 'fill_blank':
-      // For fill-in-the-blank, allow minor variations
+      // 填空题允许轻微变体
       var userClean = String(userAnswer).trim().toLowerCase().replace(/[^a-z\s]/g, '');
       var correctClean = String(correctAnswer).trim().toLowerCase().replace(/[^a-z\s]/g, '');
       return userClean === correctClean ||
@@ -79,7 +79,7 @@ function _compareGrammarAnswer(userAnswer, correctAnswer, questionType) {
              userClean.indexOf(correctClean) !== -1;
 
     case 'error_correction':
-      // User should identify the error position/type
+      // 用户应指出错误的位置/类型
       return String(userAnswer).trim().toLowerCase() === String(correctAnswer).trim().toLowerCase();
 
     case 'sentence_ordering':
@@ -115,7 +115,7 @@ async function _restoreQuizSession(db, sessionId, userId) {
 }
 
 // ============================================================
-// GET /topics - Grammar topics list with filtering
+// GET /topics - 语法主题列表（支持筛选）
 // ============================================================
 router.get('/topics', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -126,7 +126,7 @@ router.get('/topics', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /topics/:id - Topic detail with exercises
+// GET /topics/:id - 主题详情（含练习）
 // ============================================================
 router.get('/topics/:id', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -140,7 +140,7 @@ router.get('/topics/:id', authenticateToken, async function(c) {
     return c.json({ error: result.error || 'Topic not found' }, 404);
   }
 
-  // Get user's exercise history for this topic（grammar_results 为 0014 真实表）
+  // 获取用户在该主题下的练习历史（grammar_results 为 0014 真实表）
   var userProgressResult = await db.execute(
     'SELECT COUNT(*) AS total_attempts, ' +
     'ROUND(AVG(CASE WHEN is_correct = 1 THEN 100 ELSE 0 END), 1) AS avg_score, ' +
@@ -156,7 +156,7 @@ router.get('/topics/:id', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /categories - Grammar categories with counts
+// GET /categories - 语法分类及数量
 // ============================================================
 router.get('/categories', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -171,7 +171,7 @@ router.get('/categories', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /exercises - Exercise listing (optionally filtered by topic)
+// GET /exercises - 练习列表（可按主题筛选）
 // ============================================================
 router.get('/exercises', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -232,7 +232,7 @@ router.get('/exercises', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// POST /quiz/start - Start a new quiz session
+// POST /quiz/start - 开始新的测验会话
 // ============================================================
 router.post('/quiz/start', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -241,13 +241,13 @@ router.post('/quiz/start', authenticateToken, async function(c) {
   var topicId = body.topicId ? parseInt(body.topicId) : null;
   var questionCount = parseInt(body.questionCount) || 10;
   var difficulty = body.difficulty || ''; // easy, medium, hard, mixed
-  var types = body.types; // Array of question types
+  var types = body.types; // 题目类型数组
 
   if (questionCount < 3 || questionCount > 50) {
     return c.json({ error: '题目数量必须在 3-50 之间' }, 400);
   }
 
-  // Build query for random exercises
+  // 构建随机抽题查询
   var conditions = ['ge.is_active = 1'];
   var params = [];
 
@@ -303,7 +303,7 @@ router.post('/quiz/start', authenticateToken, async function(c) {
   );
   var sessionId = sessionResult[0].insertId;
 
-  // Strip correct answers from response
+  // 从响应中剥离正确答案
   var safeQuestions = questions.map(function(q) {
     return {
       id: q.id,
@@ -319,13 +319,13 @@ router.post('/quiz/start', authenticateToken, async function(c) {
   return c.json({
     sessionId: sessionId,
     totalQuestions: questions.length,
-    timeLimit: questions.length * 60, // 1 minute per question
+    timeLimit: questions.length * 60, // 每题 1 分钟
     questions: safeQuestions
   }, 201);
 });
 
 // ============================================================
-// POST /quiz/:sessionId/submit - Submit quiz answers（事务重设计，见文件头）
+// POST /quiz/:sessionId/submit - 提交测验答案（事务重设计，见文件头）
 // ============================================================
 router.post('/quiz/:sessionId/submit', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -421,7 +421,7 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(c) {
       correctCount++;
     }
 
-    // Save individual answer（grammar_results.topic_id 为 NOT NULL）
+    // 保存单题作答（grammar_results.topic_id 为 NOT NULL）
     resultStmts.push(db.d1.prepare(
       'INSERT INTO grammar_results (user_id, exercise_id, topic_id, user_answer, is_correct, time_spent, created_at) ' +
       "VALUES (?, ?, ?, ?, ?, ?, datetime('now'))"
@@ -486,7 +486,7 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(c) {
     );
     batchStmts.push(accStmt.bind.apply(accStmt, [userId].concat(touchedTopicIds)));
   }
-  // Log activity（timeSpent 一并入 metadata：quiz_sessions 无 time_spent 列）
+  // 记录活动日志（timeSpent 一并入 metadata：quiz_sessions 无 time_spent 列）
   batchStmts.push(db.d1.prepare(
     "INSERT INTO learning_activities (user_id, activity_type, item_type, item_id, metadata, created_at) VALUES (?, ?, ?, ?, ?, datetime('now'))"
   ).bind(userId, 'complete_grammar_quiz', 'quiz_session', sessionId, JSON.stringify({ score: earnedXp, accuracy: accuracy, correctCount: correctCount, xpEarned: xpEarned, timeSpent: timeSpent })));
@@ -499,7 +499,7 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(c) {
     throw txErr;
   }
 
-  // Award XP（审计 Q2：统一走 XpService）
+  // 发放 XP（审计 Q2：统一走 XpService）
   await XpService.award(db, userId, xpEarned);
 
   return c.json({
@@ -515,7 +515,7 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /stats - Grammar learning statistics
+// GET /stats - 语法学习统计
 // ============================================================
 router.get('/stats', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -528,7 +528,7 @@ router.get('/stats', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /progress - Detailed progress tracking over time
+// GET /progress - 随时间推移的详细进度追踪
 // ============================================================
 router.get('/progress', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -543,7 +543,7 @@ router.get('/progress', authenticateToken, async function(c) {
     default: dateFilter = ''; break;
   }
 
-  // Daily accuracy trend
+  // 每日正确率趋势
   var dailyTrendResult = await db.execute(
     'SELECT date(gr.created_at) AS date, COUNT(*) AS attempts, SUM(gr.is_correct) AS correct, ' +
     'ROUND(AVG(gr.is_correct) * 100, 1) AS accuracy ' +
@@ -552,7 +552,7 @@ router.get('/progress', authenticateToken, async function(c) {
     [userId]
   );
 
-  // Topic mastery progression
+  // 主题掌握度进阶
   var topicMasteryResult = await db.execute(
     'SELECT gt.title, gt.category AS category, ' +
     'COUNT(*) AS total_attempts, ROUND(AVG(gr.is_correct) * 100, 1) AS overall_accuracy, ' +
@@ -565,7 +565,7 @@ router.get('/progress', authenticateToken, async function(c) {
     [userId]
   );
 
-  // First attempt vs retry improvement（MIN(id) = 最早一次作答记录）
+  // 首答与重试的正确率对比（MIN(id) = 最早一次作答记录）
   var improvementDataResult = await db.execute(
     'SELECT ge.question_type, ' +
     'ROUND(100 * AVG(CASE WHEN gr.id = fa.first_id THEN gr.is_correct END), 1) AS first_attempt_acc, ' +
@@ -586,7 +586,7 @@ router.get('/progress', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /recommendations - Personalized grammar recommendations
+// GET /recommendations - 个性化语法推荐
 // ============================================================
 router.get('/recommendations', authenticateToken, async function(c) {
   var db = c.get('db');
@@ -594,7 +594,7 @@ router.get('/recommendations', authenticateToken, async function(c) {
   var limit = parseInt(c.req.query('limit')) || 8;
   if (limit < 1 || limit > 20) limit = 8;
 
-  // Find weak areas (low accuracy topics)
+  // 找出薄弱领域（正确率低的主题）
   var weakTopicsResult = await db.execute(
     'SELECT gt.id AS topic_id, gt.title, gt.level, gt.category, ' +
     'COUNT(*) AS attempts, SUM(gr.is_correct) AS correct, ' +
@@ -611,7 +611,7 @@ router.get('/recommendations', authenticateToken, async function(c) {
   var recommendedExercises = [];
 
   if (weakTopics.length > 0) {
-    // Recommend exercises from weak topics that haven't been answered correctly yet
+    // 从薄弱主题中推荐尚未答对过的练习
     var weakTopicIds = weakTopics.map(function(t) { return t.topic_id; });
     var placeholders = weakTopicIds.map(function() { return '?'; }).join(',');
 
@@ -627,7 +627,7 @@ router.get('/recommendations', authenticateToken, async function(c) {
     recommendedExercises = newExercisesResult[0];
     recommendedTopics = weakTopics;
   } else {
-    // No weakness data yet - recommend beginner-friendly topics
+    // 暂无薄弱数据 - 推荐新手友好的主题
     var starterExercisesResult = await db.execute(
       "SELECT ge.id, ge.question_text, ge.question_type, ge.difficulty, ge.xp_reward, ge.topic_id, gt.title AS topic_title " +
       'FROM grammar_exercises ge INNER JOIN grammar_topics gt ON gt.id = ge.topic_id ' +
@@ -649,7 +649,7 @@ router.get('/recommendations', authenticateToken, async function(c) {
 });
 
 // ============================================================
-// GET /search - Search grammar content
+// GET /search - 搜索语法内容
 // ============================================================
 router.get('/search', authenticateToken, async function(c) {
   var db = c.get('db');

@@ -12,7 +12,7 @@ var { authenticateToken } = require('../middleware/auth');
 
 var router = new Hono();
 
-// GET /dialogues - Dialogue list with filters
+// GET /dialogues - 对话列表（支持筛选）
 router.get('/dialogues', authenticateToken, async function(c) {
   var db = c.get('db');
   var q = c.req.query.bind(c.req);
@@ -56,7 +56,7 @@ router.get('/dialogues/:id', authenticateToken, async function(c) {
   return c.json(result.data);
 });
 
-// GET /scripts - Listening scripts list
+// GET /scripts - 听力脚本列表
 router.get('/scripts', authenticateToken, async function(c) {
   var db = c.get('db');
   var q = c.req.query.bind(c.req);
@@ -78,7 +78,7 @@ router.get('/scripts', authenticateToken, async function(c) {
   return c.json(result);
 });
 
-// GET /scripts/:id - Script detail with paragraphs & questions
+// GET /scripts/:id - 脚本详情（含段落与题目）
 router.get('/scripts/:id', authenticateToken, async function(c) {
   var db = c.get('db');
   var scriptId = parseInt(c.req.param('id'));
@@ -94,7 +94,7 @@ router.get('/scripts/:id', authenticateToken, async function(c) {
   return c.json(result.data);
 });
 
-// POST /submit - Submit listening comprehension answers
+// POST /submit - 提交听力理解答案
 router.post('/submit', authenticateToken, async function(c) {
   var db = c.get('db');
   var body = await c.req.json().catch(function() { return {}; });
@@ -122,7 +122,7 @@ router.post('/submit', authenticateToken, async function(c) {
   return c.json(result.data, 201);
 });
 
-// POST /dictation - Submit dictation results (word-by-word comparison)
+// POST /dictation - 提交听写结果（逐词比对）
 router.post('/dictation', authenticateToken, async function(c) {
   var db = c.get('db');
   var body = await c.req.json().catch(function() { return {}; });

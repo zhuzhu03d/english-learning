@@ -24,7 +24,7 @@ var router = new Hono();
 /* 全路由：认证 + DB role 校验（响应文案逐字对齐 adminMiddleware/adminMiddleware 500 分支） */
 router.use('*', authenticateToken, requireAdmin);
 
-// GET /api/admin/users - List users with pagination and search
+// GET /api/admin/users - 用户列表（分页 + 搜索）
 router.get('/users', async function(c) {
   var db = c.get('db');
 
@@ -82,7 +82,7 @@ router.get('/users', async function(c) {
   });
 });
 
-// GET /api/admin/users/:id - User detail
+// GET /api/admin/users/:id - 用户详情
 router.get('/users/:id', async function(c) {
   var db = c.get('db');
 
@@ -120,7 +120,7 @@ router.get('/users/:id', async function(c) {
   });
 });
 
-// POST /api/admin/users/:id/ban - Ban user
+// POST /api/admin/users/:id/ban - 封禁用户
 router.post('/users/:id/ban', async function(c) {
   var db = c.get('db');
   var adminId = c.get('userId');
@@ -141,7 +141,7 @@ router.post('/users/:id/ban', async function(c) {
   // 复审 S1：封禁后撤销该用户全部 session（立即生效，不让旧 token 用到过期）
   await db.execute('DELETE FROM user_sessions WHERE user_id = ?', [userId]);
 
-  // Log admin action
+  // 记录管理员操作
   await db.execute(
     'INSERT INTO admin_actions (admin_id, target_user_id, action, detail) VALUES (?, ?, ?, ?)',
     [adminId, userId, 'ban_user', '封禁 ' + banDays + ' 天. 原因: ' + (reason || '未提供')]
@@ -150,7 +150,7 @@ router.post('/users/:id/ban', async function(c) {
   return c.json({ message: '用户已封禁' });
 });
 
-// POST /api/admin/users/:id/unban - Unban user
+// POST /api/admin/users/:id/unban - 解封用户
 router.post('/users/:id/unban', async function(c) {
   var db = c.get('db');
   var adminId = c.get('userId');
@@ -169,7 +169,7 @@ router.post('/users/:id/unban', async function(c) {
   return c.json({ message: '用户已解封' });
 });
 
-// DELETE /api/admin/users/:id - Force delete user
+// DELETE /api/admin/users/:id - 强制删除用户
 router.delete('/users/:id', async function(c) {
   var db = c.get('db');
   var adminId = c.get('userId');
@@ -179,8 +179,8 @@ router.delete('/users/:id', async function(c) {
     return c.json({ error: '不能删除自己的账号（请使用账户删除功能）' }, 400);
   }
 
-  // Delete will cascade due to foreign keys
-  // Log admin action BEFORE deleting user (to avoid FK issues)
+  // 删除会因外键约束级联清理关联数据
+  // 在删除用户之前先记录管理员操作（避免 FK 问题）
   await db.execute(
     'INSERT INTO admin_actions (admin_id, target_user_id, action, detail) VALUES (?, ?, ?, ?)',
     [adminId, null, 'delete_user', '强制删除用户 ID: ' + userId]
@@ -194,7 +194,7 @@ router.delete('/users/:id', async function(c) {
   return c.json({ message: '用户已删除' });
 });
 
-// GET /api/admin/stats - Platform stats
+// GET /api/admin/stats - 平台统计
 router.get('/stats', async function(c) {
   var db = c.get('db');
 
@@ -221,7 +221,7 @@ router.get('/stats', async function(c) {
   });
 });
 
-// GET /api/admin/logs - All operation logs with filters
+// GET /api/admin/logs - 全部操作日志（支持筛选）
 router.get('/logs', async function(c) {
   var db = c.get('db');
 

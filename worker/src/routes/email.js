@@ -59,7 +59,7 @@ async function deliver(c, to, subject, html) {
   return null;
 }
 
-// POST /api/email/bind - Bind email address (authenticated)
+// POST /api/email/bind - 绑定邮箱地址（需登录）
 router.post('/bind', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
@@ -70,19 +70,19 @@ router.post('/bind', authenticateToken, async function(c) {
     return c.json({ error: '请输入有效的邮箱地址' }, 400);
   }
 
-  // Check if email is already used by another user.
+  // 检查邮箱是否已被其他用户绑定。
   // 审计 🟡-17（防枚举）：冲突时不再回 409"已被其他用户绑定"，改为与成功一致的
   // 响应文案（不发邮件、不写库），避免借此探测某邮箱是否已被注册。
   var existing = await db.execute('SELECT id FROM users WHERE email = ? AND id != ?', [email, userId]);
   var emailTaken = existing[0].length > 0;
 
   if (!emailTaken) {
-    // Generate token
+    // 生成令牌
     var token = randomToken();
     var tokenHash = await sha256Hex(token);
     var expiresAt = msToSqlite(Date.now() + TOKEN_TTL_MS);
 
-    // Store token and update email
+    // 存储 token 并更新邮箱
     // （审计 🟡-17 遗留：email 仍在验证前写入 users，验证成功前不占用唯一性的
     // 完整方案需 pending_email 暂存列，改动大列遗留；此处至少保证冲突路径零写入。）
     await db.execute(
@@ -91,7 +91,7 @@ router.post('/bind', authenticateToken, async function(c) {
     );
     await db.execute('UPDATE users SET email = ?, email_verified = 0 WHERE id = ?', [email, userId]);
 
-    // Send verification email（未配置 Resend 时此处 503 桩文案，DB 写入不受影响）
+    // 发送验证邮件（未配置 Resend 时此处 503 桩文案，DB 写入不受影响）
     var verifyUrl = (c.env.APP_URL || 'http://localhost:3000') + '/verify-email?token=' + token;
     var stub = await deliver(c, email, '验证您的邮箱地址',
       '<p>您好！</p><p>请点击以下链接验证您的邮箱：</p>' +
@@ -106,7 +106,7 @@ router.post('/bind', authenticateToken, async function(c) {
   return c.json({ message: '验证邮件已发送，请查收' });
 });
 
-// POST /api/email/verify - Verify email token
+// POST /api/email/verify - 验证邮箱令牌
 router.post('/verify', async function(c) {
   var db = c.get('db');
   var body = await c.req.json().catch(function() { return {}; });
@@ -129,10 +129,10 @@ router.post('/verify', async function(c) {
 
   var t = tokens[0][0];
 
-  // Mark token as used
+  // 将令牌标记为已使用
   await db.execute("UPDATE email_verification_tokens SET used_at = datetime('now') WHERE id = ?", [t.id]);
 
-  // Verify email
+  // 验证邮箱
   await db.execute('UPDATE users SET email_verified = 1 WHERE id = ?', [t.user_id]);
 
   logOperation(db, t.user_id, 'verify_email', '邮箱验证成功', null);
@@ -140,7 +140,7 @@ router.post('/verify', async function(c) {
   return c.json({ message: '邮箱验证成功' });
 });
 
-// POST /api/email/forgot-password - Request password reset
+// POST /api/email/forgot-password - 请求密码重置
 router.post('/forgot-password', async function(c) {
   var db = c.get('db');
   var body = await c.req.json().catch(function() { return {}; });
@@ -152,13 +152,13 @@ router.post('/forgot-password', async function(c) {
 
   var users = await db.execute('SELECT id, username FROM users WHERE email = ?', [email]);
   if (users[0].length === 0) {
-    // Don't reveal whether email exists
+    // 不泄露邮箱是否存在
     return c.json({ message: '如果该邮箱已注册，重置邮件将发送到您的邮箱' });
   }
 
   var user = users[0][0];
 
-  // Generate token
+  // 生成令牌
   var token = randomToken();
   var tokenHash = await sha256Hex(token);
   var expiresAt = msToSqlite(Date.now() + TOKEN_TTL_MS);
@@ -168,7 +168,7 @@ router.post('/forgot-password', async function(c) {
     [user.id, tokenHash, 'reset_password', expiresAt]
   );
 
-  // Send simulated reset email（未配置 Resend 时此处 503 桩文案）
+  // 发送重置邮件（原旧栈为模拟发送）（未配置 Resend 时此处 503 桩文案）
   var resetUrl = (c.env.APP_URL || 'http://localhost:3000') + '/reset-password?token=' + token;
   var stub = await deliver(c, email, '重置您的密码',
     '<p>您好 ' + user.username + '！</p><p>请点击以下链接重置密码：</p>' +
@@ -184,7 +184,7 @@ router.post('/forgot-password', async function(c) {
   return c.json({ message: '重置邮件已发送，请查收' });
 });
 
-// POST /api/email/reset-password - Reset password with token
+// POST /api/email/reset-password - 使用令牌重置密码
 router.post('/reset-password', async function(c) {
   var db = c.get('db');
   var body = await c.req.json().catch(function() { return {}; });
@@ -214,10 +214,10 @@ router.post('/reset-password', async function(c) {
 
   var t = tokens[0][0];
 
-  // Hash new password
+  // 对新密码做哈希
   var newHash = await hashPassword(newPassword);
 
-  // Update password and mark token as used atomically.
+  // 更新密码并将令牌标记为已使用（原子性）。
   // 旧栈 MySQL 事务 + FOR UPDATE → D1 乐观并发：先条件抢占令牌（一次性使用的
   // 唯一写入口），affectedRows===0 说明并发方已消费，拒绝；随后补齐改密与撤会话。
   var claim = await db.execute(
@@ -240,7 +240,7 @@ router.post('/reset-password', async function(c) {
   return c.json({ message: '密码重置成功，请使用新密码登录' });
 });
 
-// GET /api/email/status - Get email status (authenticated)
+// GET /api/email/status - 获取邮箱状态（需登录）
 router.get('/status', authenticateToken, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
