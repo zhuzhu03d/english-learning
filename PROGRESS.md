@@ -153,3 +153,15 @@
 - 提交: 见 git log block3
 - 下一块入口: **地基收官，进入并发阶段**。Wave 1 四泳道并行（各泳道文件互不相交，迁移号段已预分配见 worker/migrations/README.md）：①词汇+游戏（012/013，源 server/{services/vocabulary,game}.service.js + routes + seed-*.js）②grammar+reading（014/015/016 + grammar.service 事务重设计——事务模式照抄 state-writer 的幂等分批 + batch）③listening+writing（018/019 + listening.service 事务重设计 + essay-evaluator 直接拷贝复用）④search+notifications+achievements+notebook（017 + 依赖表）。每泳道交付物：SQLite 迁移 + service 移植 + 路由移植 + seed + 移植测试全绿 + wrangler dev 冒烟
 - 阻塞/决策点: 无
+
+## Wave 1: 四泳道并发移植（词汇游戏/语法阅读/听力写作/搜索批次）✅ (~2.5h 墙钟 / 4 并行 agent)
+
+- 完成: 泳道①②③④并行执行（文件互不相交+迁移号段预分配+smoke 脚手架隔离+禁碰 app.js 四项护栏，零冲突零夹带）；泳道① vocabulary+games+srs（0012/0013、seed 1006 词-UNIQUE 去重 194、39+17 用例、27 端点冒烟零 500）；泳道② grammar+reading（0014-0016、quiz 事务重设计=乐观并发占位[条件 UPDATE+affectedRows 检查替代 FOR UPDATE]+batch 原子写明细+失败补偿回退、30+21 用例、重复提交 404/attempt_count 累加实测）；泳道③ listening+writing（0018/0019、双 service batch 化、essay-evaluator+连带 text-analysis 拷贝、25+29 用例、XP 账目 69 分毫不差、顺带修旧栈 params 顺序 bug 并钉防回归）；泳道④ search+notifications+achievements+notebook（0017/0020、reminders 死代码不移植、63 用例、审计 LIKE 转义真库验证、ESCAPE '\'→'\' 方言修正）
+- 协调者收口: 独立复核 jest 279/279（不信自报）；统一挂载 10 路由进 src/app.js；补 0021_leaderboard_deps.sql（泳道①暴露的跨泳道缺口：games/leaderboard 依赖 user_profiles.anonymous_leaderboard，源 009 属 Wave 2 段——先行补列解锁，真库复验 200 返回真实排行）；主应用冒烟 17 读端点全 200 + grammar quiz start 201 + games start/submit 契约复验
+- 事务重设计范式（Wave 2 沿用）: 读段散查 JS 判分 → 条件写占位（UNIQUE/状态守卫+affectedRows）→ 单 batch 原子写（spike S2 原子回滚）→ XpService 发放；无法单 batch 的（评估依赖 insertId）顺序执行+幂等覆盖语义
+- 已知偏差备案（均记录在各文件头注释）: XP 失败不再回滚主流程（XpService 吞错，旧栈会 500 回滚）；SQLite 整数除法需 *100.0 显式化；GREATEST→MAX(a,b)/LEAST→MIN/FIELD→CASE/RAND→RANDOM/LEFT→substr；streak 按 UTC（workerd 无本地时区）；sortOrder=asc 旧栈即失效（恒 DESC）逐字保留两处；writing 搜索分片依赖 019 补列（旧栈同此行为）
+- 产出: 12 迁移+10 服务+10 路由+6 seed+12 测试文件+4 smoke 入口（见 wave1-lane1..4 四提交）
+- 验证: jest 279/279（Wave1 净增 225 用例）；四泳道各自真库冒烟矩阵全过（报告在会话存档）；主应用集成冒烟 17 读+2 写+leaderboard 修复复验
+- 提交: 66ff2d3(脚手架)/abfdea4(lane1)/ccefe09(lane2)/a5327cf(lane3)/2a12f32(lane4)/集成提交见下
+- 下一块入口: Wave 2 四泳道——⑤leaderboard+plans+sessions+stats（006/008/009+0009 相关，注意 0021 已补 anonymous_leaderboard 列勿重复）、⑥social 补全（021 号段已占改用 0022 起；posts/likes/comments 建表+social 路由激活+messages/groups/reports 评估）、⑦speaking 新建（0023 起，schema+service+路由+前端 js/speaking-scenario-ui.js 联调——在途改动先确认归属）、⑧email 桩+upload R2+admin+logs（mailer 降级桩 5 端点、multer→R2、admin/logs 移植）。dev/smoke-lane5..8.js 需新建（照抄 smoke-lane1 形态）
+- 阻塞/决策点: speaking 前端在途改动归属未确认（动 js/speaking-scenario-ui.js 前需用户确认）；app.js 根目录 20 行 diff 仍在途（并行会话遗留，未夹带）
