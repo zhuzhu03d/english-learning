@@ -25,6 +25,12 @@ database_name = "english_learning"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
+# ===== R2 对象存储（头像/口语录音上传，Block 12/Wave2-⑧ 激活）=====
+# 本地 dev 为模拟桶；部署时 `wrangler r2 bucket create english-learning-uploads` 后同名即用。
+[[r2_buckets]]
+binding = "UPLOADS"
+bucket_name = "english-learning-uploads"
+
 # ===== 限流（Block 12 启用，替代 express-rate-limit）=====
 # Workers Rate Limiting binding 为最终方案；届时按 loginLimiter/authLimiter/
 # strictAuthLimiter/generalLimiter 的额度配置。Block 1 不启用以免 wrangler 版本兼容问题。
