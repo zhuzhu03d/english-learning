@@ -165,3 +165,13 @@
 - 提交: 66ff2d3(脚手架)/abfdea4(lane1)/ccefe09(lane2)/a5327cf(lane3)/2a12f32(lane4)/集成提交见下
 - 下一块入口: Wave 2 四泳道——⑤leaderboard+plans+sessions+stats（006/008/009+0009 相关，注意 0021 已补 anonymous_leaderboard 列勿重复）、⑥social 补全（021 号段已占改用 0022 起；posts/likes/comments 建表+social 路由激活+messages/groups/reports 评估）、⑦speaking 新建（0023 起，schema+service+路由+前端 js/speaking-scenario-ui.js 联调——在途改动先确认归属）、⑧email 桩+upload R2+admin+logs（mailer 降级桩 5 端点、multer→R2、admin/logs 移植）。dev/smoke-lane5..8.js 需新建（照抄 smoke-lane1 形态）
 - 阻塞/决策点: speaking 前端在途改动归属未确认（动 js/speaking-scenario-ui.js 前需用户确认）；app.js 根目录 20 行 diff 仍在途（并行会话遗留，未夹带）
+
+## Wave 2: 四泳道并发移植（排行计划会话统计/social补全/speaking新建/邮件桩R2admin）✅ (~2.3h 墙钟 / 4 并行 agent)
+
+- 完成: 泳道⑤ leaderboard+plans+sessions+stats（0022/0023、52 用例；**抓到并修复真差异**：重复放弃计划 SQLite changes() 按匹配行计≠MySQL affectedRows 同值不计，条件化 AND status!='abandoned' 复刻旧语义，单测+真库双验）；泳道⑥ social 补全+messages+groups（0024 补齐 posts/likes/comments/conversations/messages/study_groups/group_members 8 表，旧栈 500 端点**全数复活实测**（发帖/点赞toggle/评论/私信/群组全链路 56 项），**reports 决策砍除**留证：6 张幻影表+Node fs 依赖+从未挂载）；泳道⑦ **speaking 首次上线**（0026 schema 按 service 模型反推；前端调查结论：纯离线零 API 调用，契约以旧路由端点为准；本地评估降级+每日 10 条 XP 封顶；**修复 pronunciation.js Levenshtein 内层循环越界**——旧路由从未运行故从未暴露，冒烟实抓）；泳道⑧ 邮件降级桩+R2 上传+admin+logs（0027、Resend 桩 503 明确文案+激活步骤已备案、魔数判型保留（伪造扩展名 400 实测）、R2 字节级往返 cmp 全等）
+- 协调者收口: 独立复核 jest 452/452；统一挂载 12 路由；主应用集成冒烟：14 读端点全 200 + follow/plans/messages.send/social.posts 写链路真库 200/201 + speaking 校验链 + email 桩 503 精确文案 + admin 非 admin 403（冒烟中 5 处"异常"均为测试脚本字段名/路径误用，逐一按旧栈契约复验排除）
+- 产出: 5 迁移+4 服务+12 路由+1 中间件+2 工具+17 测试文件（见 wave2-lane5..8 四提交）
+- 验证: jest **452/452**（较 Wave 1 净增 173）；四泳道各自真库冒烟矩阵全过
+- 提交: 9fca5cb(脚手架)/a937ae2(⑤)/a783cc9(⑥)/3aaa259(⑦)/fe7c4af(⑧)/集成提交见下
+- 下一块入口: **Block 13 测试收尾+E2E**——①wrangler.toml 的 main 已是 src/index.js，直接复用 e2e/ 27 用例（改 playwright.config.js 的 webServer: `npm run dev` 于 worker/ 目录 + baseURL 端口对齐）②补迁移测试：全迁移在干净库（删 .wrangler/state 后 migrate:local）一遍过 ③api-reference.md 全量核对（旧计划 Block 15 遗留项，21+12 路由逐一对照）④shuffleArray/vocab-data.js 死文件确认后从 build-assets 白名单评估剔除
+- 阻塞/决策点: 无（reports 砍除已留证在 lane6 提交；app.js 根目录 diff 已收口为 content 提交，工作区干净）

@@ -23,6 +23,19 @@ var searchRoutes = require('./routes/search');
 var notificationsRoutes = require('./routes/notifications');
 var achievementsRoutes = require('./routes/achievements');
 var notebookRoutes = require('./routes/notebook');
+/* Wave 2 并发泳道产出 */
+var leaderboardRoutes = require('./routes/leaderboard');
+var plansRoutes = require('./routes/plans');
+var sessionsRoutes = require('./routes/sessions');
+var statsRoutes = require('./routes/stats');
+var socialRoutes = require('./routes/social');
+var messagesRoutes = require('./routes/messages');
+var groupsRoutes = require('./routes/groups');
+var speakingRoutes = require('./routes/speaking');
+var emailRoutes = require('./routes/email');
+var uploadRoutes = require('./routes/upload');
+var adminRoutes = require('./routes/admin');
+var logsRoutes = require('./routes/logs');
 
 var app = new Hono();
 
@@ -65,6 +78,24 @@ app.route('/api/search', searchRoutes);
 app.route('/api/notifications', notificationsRoutes);
 app.route('/api/achievements', achievementsRoutes);
 app.route('/api/notebook', notebookRoutes);
+
+/* ===== 周边系统路由（Wave 2 并发泳道）===== */
+app.route('/api/leaderboard', leaderboardRoutes);
+app.route('/api/plans', plansRoutes);
+app.route('/api/sessions', sessionsRoutes);
+app.route('/api/stats', statsRoutes);
+app.route('/api/social', socialRoutes);
+app.route('/api/messages', messagesRoutes);
+app.route('/api/groups', groupsRoutes);
+/* 口语模块首次上线（Wave 2-⑦；AI 语义评估待接入，本地评估降级） */
+app.route('/api/speaking', speakingRoutes);
+/* 邮件（Resend 降级桩：未配 RESEND_TOKEN 时 503 明确文案，DB 逻辑全量可用） */
+app.route('/api/email', emailRoutes);
+/* 上传（R2 直出 URL 形态 /api/upload/file/<kind>/<file>） */
+app.route('/api/upload', uploadRoutes);
+/* admin/logs 路由内部自带 authenticateToken（+requireAdmin） */
+app.route('/api/admin', adminRoutes);
+app.route('/api/logs', logsRoutes);
 
 /* API 404/500 返回 {error} 形态——前端 api.js 读 err.error（api.js:55） */
 app.notFound(function(c) {
