@@ -542,11 +542,11 @@ describe('SQL 方言与迁移 schema 断言', function() {
     expect(migrationDdl).not.toMatch(/AUTO_INCREMENT|ENGINE=|CHARSET|ENUM\(|ON DUPLICATE/i);
   });
 
-  it('迁移：6 类场景 × 2 档 = 12 条种子矩阵', function() {
+  it('迁移：6 类场景 × 5 条 = 30 条种子矩阵', function() {
     var seeds = migrationDdl.match(/INSERT INTO speaking_prompts/g) || [];
     expect(seeds.length).toBe(1); // 单条多 VALUES 语句
     var rows = (migrationDdl.match(/\n  \('/g) || []).length;
-    expect(rows).toBe(12);
+    expect(rows).toBe(30);
     ['daily', 'business', 'travel', 'academic', 'social', 'visa'].forEach(function(cat) {
       expect(migrationDdl).toContain("'" + cat + "'");
     });
