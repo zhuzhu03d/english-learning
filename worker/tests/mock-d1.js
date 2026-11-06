@@ -13,21 +13,26 @@ var { createDb } = require('../src/config/database');
  */
 function mockBinding(routes) {
   var calls = [];
+  var batchCalls = [];
   return {
     calls: calls,
+    batchCalls: batchCalls,
     prepare: function(sql) {
       var stmt = {
+        _sql: sql,
+        _params: [],
         bind: function() {
           stmt._params = Array.prototype.slice.call(arguments);
           return stmt;
         },
-        run: function() {
-          var params = stmt._params || [];
-          calls.push({ sql: sql, params: params });
+        run: function(record) {
+          if (record !== false) {
+            calls.push({ sql: sql, params: stmt._params || [] });
+          }
           for (var i = 0; i < routes.length; i++) {
             if (routes[i].match.test(sql)) {
               var res = typeof routes[i].result === 'function'
-                ? routes[i].result(sql, params)
+                ? routes[i].result(sql, stmt._params || [])
                 : routes[i].result;
               return Promise.resolve(res);
             }
@@ -36,6 +41,16 @@ function mockBinding(routes) {
         }
       };
       return stmt;
+    },
+    /* batch：原子语句组。单独记入 batchCalls（断言"走了原子 batch 而非散 execute"），
+     * 不重复记入 calls */
+    batch: async function(stmts) {
+      var results = [];
+      for (var i = 0; i < stmts.length; i++) {
+        batchCalls.push({ sql: stmts[i]._sql, params: stmts[i]._params || [] });
+        results.push(await stmts[i].run(false));
+      }
+      return results;
     }
   };
 }

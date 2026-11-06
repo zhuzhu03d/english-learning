@@ -142,3 +142,14 @@
 - 已知限制（如实记录）: ①弱口令黑名单为精确匹配，'password123' 类后缀变体可通过（旧栈同行为，忠实移植；加固候选记入 Block 15 缓冲）②login 响应 state 暂为 null（StateService.assembleState 归 Block 3，register 本就返回 null，前端兼容）③PBKDF2 100k 轮低于 OWASP 600k 建议（免费层 CPU 取舍，DEPLOY.md 待记）
 - 下一块入口: Block 3 状态与 AI——①移植 server/services/state.service.js（assembleState/全量保存，注意 study_days/learned_words 等 state 表需新建 0002_state.sql，事务点改 batch/乐观并发）②routes/state.js + routes/data.js（导出/导入/重置/migrate；data.js 有 beginTransaction→重设计）③utils/encryption.js 改 WebCrypto AES-GCM（**签名变异步**，调用方 routes/ai.js 同步改）④routes/ai.js（key 管理 + /chat 代理 glm-4-flash + aiLimiter 占位）
 - 阻塞/决策点: 无
+
+## Block 3: 状态同步 + data 导入导出 + AI 代理 ✅ (~115m / 预算 120m)
+
+- 完成: 0002_state_tables.sql（10 张 state 表 SQLite 方言，UNIQUE 约束保留支撑 INSERT OR IGNORE）；services/state.service.js（assembleState 十查询并发，db 依赖注入，created_at/taken_at 经 sqliteDateToMs 转 ms）；services/state-writer.js（旧栈三处重复写入逻辑收敛为 saveFullState[钳制+身份列+daily]/overwriteState[import]/migrateState[增量+key] 三入口，chunkedInserts 多行 VALUES 每语句 ≤90 绑定参数）；utils/encryption.js（WebCrypto AES-256-GCM 异步化：encrypt/decrypt(keyHex) 显式传参、线格式保持 iv:tag:ct、解密失败返 null 而密钥配置错误显式抛）；routes/state.js + routes/data.js + routes/ai.js（glm-4-flash 代理 + key 管理）；login 响应接入真实 state 组装（Block 2 遗留位）；reset 用单次 d1.batch 原子执行（9 DELETE + profile 归零）
+- 事务偏差记录: 旧栈 PUT /state 大事务 → 分批写入。依据：全量覆盖语义幂等，任一批失败即 500，客户端下次同步以同载荷覆盖自愈，无脏状态残留。batch 原子性已由 Block 1 spike S2 证明，reset 这类小语句集保留单 batch 原子
+- 踩坑记录: ①profileUpsert 丢了旧栈 `||0/||1` 兜底，稀疏载荷（仅 xp）绑 undefined → D1_TYPE_ERROR 500——E2E 抓住，修复并补测试认知（D1 比 mysql2 严格：undefined 不能绑定，移植时所有可选列必须有 fallback 或 null 化）②Windows Python 与 Git Bash /tmp 不互通，E2E 中转文件统一放 worker/.wrangler/（gitignored）③AI 代理假 key 实测打通真实智谱上游：data.error.message 正确映射回传
+- 产出文件: worker/migrations/0002_state_tables.sql、src/services/{state.service.js, state-writer.js}、src/utils/{encryption.js, sqlite-date.js}、src/routes/{state.js, data.js, ai.js}、src/routes/auth.js（login state）、src/app.js（挂载）、.dev.vars（+AES key）、tests/{mock-d1.js(+batch 支持), encryption.test.js(7), state-route.test.js(8), data-route.test.js(7), auth-route.test.js(+state 兜底)}
+- 验证: jest **54/54 绿**（+20）；真库 E2E：注册→登录（state 29 键）→PUT 全量（500 词/6 天/2 记录/8 统计类）→GET 回读逐键全等（含 UTC ms 时间戳往返）→AI key 保存→status→chat 代理真实转发智谱→export（附件头+29 键+key 永不下发）→migrate 409（xp>0）→新号 migrate 成功+key 加密入库 hasKey→reset 原子归零
+- 提交: 见 git log block3
+- 下一块入口: **地基收官，进入并发阶段**。Wave 1 四泳道并行（各泳道文件互不相交，迁移号段已预分配见 worker/migrations/README.md）：①词汇+游戏（012/013，源 server/{services/vocabulary,game}.service.js + routes + seed-*.js）②grammar+reading（014/015/016 + grammar.service 事务重设计——事务模式照抄 state-writer 的幂等分批 + batch）③listening+writing（018/019 + listening.service 事务重设计 + essay-evaluator 直接拷贝复用）④search+notifications+achievements+notebook（017 + 依赖表）。每泳道交付物：SQLite 迁移 + service 移植 + 路由移植 + seed + 移植测试全绿 + wrangler dev 冒烟
+- 阻塞/决策点: 无

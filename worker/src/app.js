@@ -9,6 +9,9 @@ var { createDb } = require('./config/database');
 var healthRoutes = require('./routes/health');
 var devSpikeRoutes = require('./routes/dev-spike');
 var authRoutes = require('./routes/auth');
+var stateRoutes = require('./routes/state');
+var dataRoutes = require('./routes/data');
+var aiRoutes = require('./routes/ai');
 
 var app = new Hono();
 
@@ -33,6 +36,11 @@ app.route('/api/dev', devSpikeRoutes);
  * TODO Block 12: /api/auth/login、/api/auth/register 挂 Workers Rate Limiting
  * （对齐旧 loginLimiter/authLimiter 额度） */
 app.route('/api/auth', authRoutes);
+/* Block 3：状态同步 / 数据管理 / AI 代理 */
+app.route('/api/state', stateRoutes);
+app.route('/api/data', dataRoutes);
+/* TODO Block 12: /api/ai/chat 挂 Workers Rate Limiting（对齐旧 aiLimiter 10 req/min） */
+app.route('/api/ai', aiRoutes);
 
 /* API 404/500 返回 {error} 形态——前端 api.js 读 err.error（api.js:55） */
 app.notFound(function(c) {

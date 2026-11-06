@@ -68,7 +68,10 @@ describe('POST /api/auth/login', function() {
       { match: /UPDATE users SET login_attempts = \? WHERE id/, result: ok.update(1) },
       { match: /UPDATE users SET login_attempts = 0/, result: ok.update(1) },
       { match: /INSERT INTO user_sessions/, result: ok.insert(1) },
-      { match: /INSERT INTO operation_logs/, result: ok.insert(1) }
+      { match: /INSERT INTO operation_logs/, result: ok.insert(1) },
+      // 登录成功后的 StateService.assembleState 10 个查询兜底（空态默认值形态）
+      { match: /SELECT \* FROM user_profiles/, result: ok.select([{ data_version: 2, xp: 0, level: 1 }]) },
+      { match: /SELECT/, result: ok.select([]) }
     ];
   }
 

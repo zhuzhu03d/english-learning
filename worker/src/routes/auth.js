@@ -14,6 +14,7 @@ var { hashPassword, verifyPassword } = require('../utils/password');
 var { sha256Hex } = require('../utils/jwt');
 var { logOperation } = require('../utils/logger');
 var { validatePasswordStrength } = require('../utils/password-policy');
+var StateService = require('../services/state.service');
 
 var router = new Hono();
 
@@ -128,10 +129,13 @@ router.post('/login', async function(c) {
   var token = await generateToken(c, db, user.id, user.username, user.role || 'user');
   logOperation(db, user.id, 'login', '用户登录', requestInfo(c));
 
+  // 全量状态组装（与旧栈一致；首次登录无数据时各查询返回空 → 默认值形态）
+  var state = await StateService.assembleState(db, user.id);
+
   return c.json({
     token: token,
     user: { id: user.id, username: user.username, role: user.role || 'user' },
-    state: null  // state 组装服务（StateService.assembleState）归 Block 3
+    state: state
   });
 });
 
