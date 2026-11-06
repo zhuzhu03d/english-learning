@@ -6465,6 +6465,8 @@ var vocabModule = {
   known: 0,
   unknown: 0,
   started: false,
+  reviewMode: false,
+  autoSpeak: false,
 
   init: function() {
     var self = this;
@@ -6476,6 +6478,8 @@ var vocabModule = {
     }
     var startBtn = document.getElementById('startVocab');
     if (startBtn) startBtn.addEventListener('click', function() { self.start(); });
+    var reviewBtn = document.getElementById('reviewVocab');
+    if (reviewBtn) reviewBtn.addEventListener('click', function() { self.startReview(); });
     var nextBtn = document.getElementById('nextVocab');
     if (nextBtn) nextBtn.addEventListener('click', function() { self.next(); });
     var speakBtn = document.getElementById('speakWord');
@@ -6484,6 +6488,53 @@ var vocabModule = {
     if (knowBtn) knowBtn.addEventListener('click', function() { self.markKnown(); });
     var dontKnowBtn = document.getElementById('btnDontKnow');
     if (dontKnowBtn) dontKnowBtn.addEventListener('click', function() { self.markDontKnow(); });
+    var autoSpeakEl = document.getElementById('autoSpeakToggle');
+    if (autoSpeakEl) {
+      try { this.autoSpeak = localStorage.getItem('leAutoSpeak') === '1'; } catch (e) {}
+      autoSpeakEl.checked = this.autoSpeak;
+      autoSpeakEl.addEventListener('change', function() {
+        self.autoSpeak = this.checked;
+        try { localStorage.setItem('leAutoSpeak', self.autoSpeak ? '1' : '0'); } catch (e) {}
+      });
+    }
+    this.updateReviewBadge();
+  },
+
+  /* 今日待复习徽标：接通本地记忆曲线引擎（此前引擎存在但无任何入口） */
+  updateReviewBadge: function() {
+    var btn = document.getElementById('reviewVocab');
+    if (!btn) return;
+    var due = 0;
+    try { due = SpacedRepetition.getWordsToReview().length; } catch (e) {}
+    btn.textContent = '今日复习 (' + due + ')';
+    btn.disabled = due === 0;
+    btn.title = due === 0 ? '暂无待复习单词——先学几个新词吧' : '根据记忆曲线，今天有 ' + due + ' 个单词到了最佳复习时点';
+  },
+
+  /* 复习模式：只出记忆曲线判定的待复习词（跨级别桶查找词条） */
+  startReview: function() {
+    var dueWords = SpacedRepetition.getWordsToReview();
+    var pool = [].concat(
+      vocabularyData.beginner || [],
+      vocabularyData.intermediate || [],
+      vocabularyData.advanced || []
+    );
+    var dueSet = {};
+    dueWords.forEach(function(d) { dueSet[d.word] = true; });
+    var found = pool.filter(function(w) { return dueSet[w.word]; });
+    if (found.length === 0) {
+      showToast('暂无待复习单词，先学几个新词吧', 'info');
+      return;
+    }
+    this.words = shuffleArray(found);
+    this.currentIndex = 0;
+    this.known = 0;
+    this.unknown = 0;
+    this.started = true;
+    this.flipped = false;
+    this.reviewMode = true;
+    this.renderCard();
+    this.updateProgress();
   },
 
   start: function() {
@@ -6499,6 +6550,7 @@ var vocabModule = {
     this.unknown = 0;
     this.started = true;
     this.flipped = false;
+    this.reviewMode = false;
     this.renderCard();
     this.updateProgress();
   },
@@ -6539,6 +6591,9 @@ var vocabModule = {
         }
       };
     }
+    if (this.autoSpeak && typeof speak === 'function') {
+      try { speak(word.word); } catch (e) {}
+    }
   },
 
   flipCard: function() {
@@ -6559,17 +6614,31 @@ var vocabModule = {
     }
   },
 
+  /* 词条实际所属级别桶（复习模式下词条可能来自任意桶，统计不能记错） */
+  bucketOfWord: function(wordText) {
+    var keys = ['beginner', 'intermediate', 'advanced'];
+    for (var i = 0; i < keys.length; i++) {
+      var arr = vocabularyData[keys[i]] || [];
+      for (var j = 0; j < arr.length; j++) {
+        if (arr[j].word === wordText) return keys[i];
+      }
+    }
+    return this.currentLevel;
+  },
+
   markKnown: function() {
     this.known++;
     var word = this.words[this.currentIndex];
     if (state.learnedWords.indexOf(word.word) === -1) {
       state.learnedWords.push(word.word);
       if (!state.vocabStats) state.vocabStats = { beginner: 0, intermediate: 0, advanced: 0 };
-      state.vocabStats[this.currentLevel] = (state.vocabStats[this.currentLevel] || 0) + 1;
+      var bucket = this.bucketOfWord(word.word);
+      state.vocabStats[bucket] = (state.vocabStats[bucket] || 0) + 1;
       state.categoryStats.vocabulary = (state.categoryStats.vocabulary || 0) + 1;
     }
-    state.questionRecords.push({ type: 'vocabulary', word: word.word, level: this.currentLevel, correct: true, timestamp: Date.now() });
-    addXP(10);
+    state.questionRecords.push({ type: 'vocabulary', word: word.word, level: this.bucketOfWord(word.word), correct: true, timestamp: Date.now() });
+    // 错词重现轮答对不再重复发 XP（首次学习时已发）
+    if (!word._requeue) addXP(10);
     recordStudyDay();
     saveState();
     checkAchievements();
@@ -6579,7 +6648,14 @@ var vocabModule = {
   markDontKnow: function() {
     this.unknown++;
     var word = this.words[this.currentIndex];
-    state.questionRecords.push({ type: 'vocabulary', word: word.word, level: this.currentLevel, correct: false, timestamp: Date.now() });
+    state.questionRecords.push({ type: 'vocabulary', word: word.word, level: this.bucketOfWord(word.word), correct: false, timestamp: Date.now() });
+    // 学习闭环：不认识的词排到本轮队尾再来一次（只重现一次，防死循环）
+    if (!word._requeue) {
+      var clone = {};
+      for (var k in word) clone[k] = word[k];
+      clone._requeue = true;
+      this.words.push(clone);
+    }
     recordStudyDay();
     saveState();
     this.next();
@@ -6596,11 +6672,11 @@ var vocabModule = {
     var fill = document.getElementById('vocabProgressFill');
     var text = document.getElementById('vocabProgressText');
     if (fill) {
-      var pct = (this.currentIndex / this.words.length) * 100;
+      var pct = this.words.length ? (this.currentIndex / this.words.length) * 100 : 0;
       fill.style.width = pct + '%';
     }
     if (text) {
-      text.textContent = this.currentIndex + ' / ' + this.words.length;
+      text.textContent = (this.reviewMode ? '🔄 复习 ' : '') + this.currentIndex + ' / ' + this.words.length;
     }
   },
 
@@ -6608,7 +6684,7 @@ var vocabModule = {
     var learnedGrid = document.getElementById('learnedWordsGrid');
     if (learnedGrid) {
       learnedGrid.innerHTML = '';
-      this.words.forEach(function(w) {
+      this.words.filter(function(w) { return !w._requeue; }).forEach(function(w) {
         var div = document.createElement('div');
         div.className = 'learned-word-card';
         div.textContent = w.word;
@@ -6618,8 +6694,27 @@ var vocabModule = {
     }
     var countEl = document.getElementById('learnedCount');
     if (countEl) countEl.textContent = state.learnedWords.length;
-    showToast('Vocabulary session complete! Known: ' + this.known + ', Review: ' + this.unknown, 'success');
+
+    // 学习小结卡（替换旧 toast）：本轮认得/待巩固/正确率，错词已排入记忆曲线
+    var gridParent = learnedGrid ? learnedGrid.parentNode : null;
+    if (gridParent) {
+      var old = document.getElementById('vocabSessionSummary');
+      if (old) old.parentNode.removeChild(old);
+      var total = this.known + this.unknown;
+      var acc = total ? Math.round(this.known / total * 100) : 0;
+      var box = document.createElement('div');
+      box.id = 'vocabSessionSummary';
+      box.style.cssText = 'background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:14px 18px;margin:14px 0;font-size:14px;color:#166534;line-height:1.9;';
+      var lines = (this.reviewMode ? '🔄 <b>复习轮完成！</b>' : '🎉 <b>本轮学习完成！</b>')
+        + '认得 <b>' + this.known + '</b> 个 · 待巩固 <b>' + this.unknown + '</b> 个 · 正确率 <b>' + acc + '%</b>';
+      if (this.unknown > 0) lines += '<br>📌 没认出的词刚才已经让你又过了一遍，并会按记忆曲线安排下次复习。';
+      box.innerHTML = lines;
+      gridParent.insertBefore(box, learnedGrid);
+    }
+    showToast(this.reviewMode ? '复习完成！认得 ' + this.known + ' 个' : '学习完成！新认得 ' + this.known + ' 个词', 'success');
     this.started = false;
+    this.reviewMode = false;
+    this.updateReviewBadge();
   }
 };
 

@@ -272,7 +272,11 @@
                 <option value="0">全部</option>
             </select>
             <button class="btn btn-primary" id="startVocab">开始学习</button>
+            <button class="btn btn-secondary" id="reviewVocab" title="根据记忆曲线安排的待复习词">今日复习 (0)</button>
             <button class="btn btn-secondary" id="nextVocab" disabled>下一个</button>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#6b7280;cursor:pointer;user-select:none;">
+                <input type="checkbox" id="autoSpeakToggle"> 自动发音
+            </label>
         </div>
         <div class="vocab-progress">
             <div class="progress-bar">
