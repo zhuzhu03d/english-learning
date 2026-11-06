@@ -10,7 +10,7 @@
  * 注意：保持 ES5 风格与仓库约定一致（root .eslintrc ecmaVersion 5）。
  */
 
-var CACHE_NAME = 'learnenglish-v1';
+var CACHE_NAME = 'learnenglish-v2'; // v2: app.js 压缩版上线（改 JS 产物形态时必须 bump）
 var PRECACHE = [
   '/',
   '/index.html',

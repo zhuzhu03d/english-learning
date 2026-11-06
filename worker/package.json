@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "jest": "^29.7.0",
+    "terser": "^5.51.2",
     "wrangler": "^4.0.0"
   },
   "jest": {
