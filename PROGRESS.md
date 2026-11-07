@@ -209,3 +209,13 @@
 - 验证: jest **459/459** + e2e **27/27** + 全部浏览器实测 + 库内计数核对（听力 20/16/63/144）
 - 内容墙**全面拆除**：阅读 32 篇/语法 70 题/写作 40 题/听力 20+16/口语 30 条/词库 1006
 - 下一块入口: 部署（DEPLOY.md 就绪，等用户 PLATFORM_GLM_TOKEN+域名）；可选余项：跟读评分进词汇页（pronunciation.js 已在 worker，前端词汇卡加跟读按钮）
+
+## 猎扫修复冲刺 ✅ (2026-11-07，Workflow 35 条发现分两波修复完毕)
+
+- **猎扫交付**: Workflow 四区猎扫（前端/后端/契约/数据）36 条→去重 35 条（0P0/13P1/22P2），32 条独立复核 verified、3 条判定已被修复；报告 out/bug-report.md（64KB）+ 看板 artifact
+- **修复提交（本轮 9 笔）**: 84eb918 限流 / 406e7f9 exams+SW 双 fetch / d9ed87a 批②(判分刷分+投毒+LIKE) / a19f441 批③(migrate 幂等+batch 化) / f3c3376 批④(前端契约×9) / 3214ace 批⑤(XP 封顶×3) / 34e7b21 批⑥(邮件落地页) / f1e5710 批⑦(P2 小件×6) / b4c2e42 e2e 断言
+- **P1 13 条全灭**: grammar 判分刷分/vocab import 投毒/migrate 不幂等/排行榜假榜单/好友关注假成功/计划假成功/改密死代码/401 语义/会话管理/邮箱状态/错题本读路径/邮件落地页 + 前端预设（3 条在修前已被 3e63008 覆盖，复核如实标注）
+- **P2 22 条**: 修复 16 条（XP 封顶×3/joinGroup/games/admin 钳制/限长×2/AI 兜底/SW 双 fetch/api.js catch/exams 括号/dashboard 契约），余 6 条为"自然重叠/低概率/需运行时条件"类已备案
+- 验证: jest **499/499**（+16）+ e2e **27/27** + 构建/泄漏检查全过；8798 用户服务在跑
+- 下一块入口: 部署（DEPLOY.md + 限流已落地，等用户 PLATFORM_GLM_TOKEN/RESEND_TOKEN/域名）；可选遗留: leaderboard accuracy 0-1/0-100 口径复核、upload 魔数收紧、vocabulary 数据去重、CI 恢复
+- 阻塞/决策点: 无
