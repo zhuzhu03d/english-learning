@@ -455,6 +455,20 @@ describe('/api/speaking/*（HTTP 契约，真实 authenticateToken）', function
     var wordBadRes = await wordBad.app.request('/api/speaking/score-word', wordBadInit, wordBad.env);
     expect(wordBadRes.status).toBe(400);
     expect((await wordBadRes.json()).error).toBe('请提供期望单词和发音单词');
+
+    // 输入钳制：超长输入 400 拒绝（Levenshtein O(n²) 防计算放大）
+    var huge = new Array(10001).join('a');
+    var hugeEnv = makeApp(sessionRoutes());
+    var hugeInit = await authedRequest('POST', '/api/speaking/score-word', { expectedWord: 'cat', spokenWord: huge });
+    var hugeRes = await hugeEnv.app.request('/api/speaking/score-word', hugeInit, hugeEnv.env);
+    expect(hugeRes.status).toBe(400);
+    expect((await hugeRes.json()).error).toBe('单词长度不能超过 200 个字符');
+
+    // 边界内 200 字符仍正常评分
+    var edgeEnv = makeApp(sessionRoutes());
+    var edgeInit = await authedRequest('POST', '/api/speaking/score-word', { expectedWord: 'cat', spokenWord: new Array(201).join('a') });
+    var edgeRes = await edgeEnv.app.request('/api/speaking/score-word', edgeInit, edgeEnv.env);
+    expect(edgeRes.status).toBe(200);
   });
 
   it('GET /history、GET /history/:id、GET /stats：契约形态', async function() {

@@ -437,21 +437,44 @@ var SocialService = {
         return { success: true, data: { status: 'pending' } };
       }
 
-      var [countRows] = await db.execute(
-        "SELECT COUNT(*) as cnt FROM group_members WHERE group_id = ? AND status = 'active'",
-        [groupId]
+      if (!group.is_public) {
+        // 私密群走原逻辑：先 COUNT 判满再插 pending 申请（pending 不占 active 名额，
+        // 转正时另行判满；无并发超员问题，不适用条件插入）
+        var [countRows] = await db.execute(
+          "SELECT COUNT(*) as cnt FROM group_members WHERE group_id = ? AND status = 'active'",
+          [groupId]
+        );
+        if (countRows[0].cnt >= group.max_members) {
+          return { success: false, code: 'FULL', message: '群组成员已满' };
+        }
+
+        await db.execute(
+          "INSERT INTO group_members (group_id, user_id, role, status, joined_at) VALUES (?, ?, 'member', ?, datetime('now'))",
+          [groupId, userId, 'pending']
+        );
+
+        return { success: true, data: { status: 'pending' } };
+      }
+
+      /* 公开群并发防超员：原先"SELECT COUNT 判满 → INSERT"两步之间存在
+       * 检查-插入竞态窗口，并发加入可越过 max_members 超员。现合并为单语句
+       * 条件插入——SQLite 单写锁下 INSERT...SELECT 的判满子查询与写入原子
+       * 生效（并发后到者的子查询读到已提交成员行 → 0 行受影响）；末尾
+       * NOT EXISTS 同时保住 UNIQUE(group_id,user_id) 语义（同一用户并发
+       * 重复提交不再撞唯一约束抛错，统一归入判满分支）。
+       * affectedRows !== 1 ⇔ 群已满或已是成员 → 返回既有"群组成员已满"文案。 */
+      var ins = await db.execute(
+        "INSERT INTO group_members (group_id, user_id, role, status, joined_at) " +
+        "SELECT ?, ?, 'member', 'active', datetime('now') " +
+        "WHERE (SELECT COUNT(*) FROM group_members WHERE group_id = ? AND status = 'active') < ? " +
+        "AND NOT EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?)",
+        [groupId, userId, groupId, group.max_members, groupId, userId]
       );
-      if (countRows[0].cnt >= group.max_members) {
+      if (!ins[0] || ins[0].affectedRows !== 1) {
         return { success: false, code: 'FULL', message: '群组成员已满' };
       }
 
-      var status = group.is_public ? 'active' : 'pending';
-      await db.execute(
-        "INSERT INTO group_members (group_id, user_id, role, status, joined_at) VALUES (?, ?, 'member', ?, datetime('now'))",
-        [groupId, userId, status]
-      );
-
-      return { success: true, data: { status: status } };
+      return { success: true, data: { status: 'active' } };
     } catch (err) {
       console.error('Join group error:', err);
       return { success: false, code: 'ERROR', message: '加入群组失败' };

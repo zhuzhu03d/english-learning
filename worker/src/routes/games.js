@@ -214,6 +214,18 @@ router.post('/submit', authenticateToken, async function(c) {
 
     session = sessionCheck[0];
 
+    // P2 修复：状态守卫前置——并发/重复提交时输者在写答题明细前即被 409 拦下
+    // （先判定后落明细，旧实现明细先写、守卫后判，输者会留下孤儿明细行）。
+    // 此步仅占位 status='completed'，分数待判分循环后回填。
+    // 审计 🟠-4：状态条件 UPDATE + affectedRows 校验（行锁外的二道防线）。
+    var sessionUpd = (await db.execute(
+      "UPDATE game_sessions SET status = 'completed', completed_at = datetime('now') WHERE id = ? AND status = 'in_progress'",
+      [sessionId]
+    ))[0];
+    if (!sessionUpd || sessionUpd.affectedRows !== 1) {
+      return c.json({ error: '游戏会话状态已变更，请勿重复提交' }, 409);
+    }
+
     // Get the actual questions for this session（判分来源：服务端落表的
     // game_session_questions.correct_answer，不依赖客户端回传答案）
     var sessionQuestions = (await db.execute(
@@ -252,21 +264,26 @@ router.post('/submit', authenticateToken, async function(c) {
     finalScore = Math.round(earnedPoints * (session.points_multiplier || 1));
     accuracy = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 0;
 
-    // Update session status
-    // 审计 🟠-4：UPDATE 加状态守卫 + affectedRows 校验（行锁外的二道防线）
-    var sessionUpd = (await db.execute(
-      "UPDATE game_sessions SET status = 'completed', score = ?, correct_answers = ?, total_questions = ?, accuracy = ?, time_spent = ?, completed_at = datetime('now') WHERE id = ? AND status = 'in_progress'",
+    // 回填判分结果（状态守卫已前置占位 completed，此处按会话回填分数，
+    // 不再带状态条件——守卫的并发语义已由前置步保证）
+    await db.execute(
+      'UPDATE game_sessions SET score = ?, correct_answers = ?, total_questions = ?, accuracy = ?, time_spent = ? WHERE id = ?',
       [finalScore, correctAnswers, session.question_count, accuracy, timeSpent, sessionId]
-    ))[0];
-    if (!sessionUpd || sessionUpd.affectedRows !== 1) {
-      return c.json({ error: '游戏会话状态已变更，请勿重复提交' }, 409);
-    }
+    );
 
     // Save to game history
-    await db.execute(
-      "INSERT INTO game_history (user_id, game_type_id, session_id, score, correct_answers, total_questions, accuracy, difficulty, mode, time_spent, played_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))",
-      [userId, session.game_type_id, sessionId, finalScore, correctAnswers, session.question_count, accuracy, session.difficulty, session.mode, timeSpent]
-    );
+    try {
+      await db.execute(
+        "INSERT INTO game_history (user_id, game_type_id, session_id, score, correct_answers, total_questions, accuracy, difficulty, mode, time_spent, played_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))",
+        [userId, session.game_type_id, sessionId, finalScore, correctAnswers, session.question_count, accuracy, session.difficulty, session.mode, timeSpent]
+      );
+    } catch (historyErr) {
+      // 补偿（参照 routes/grammar.js _restoreQuizSession 范式）：守卫占位成功但
+      // history 落库失败时回退 completed→in_progress——会话可重试、无 history 无 XP；
+      // 答题明细按 session 隔离且判分只读 game_session_questions，重试重写明细无副作用
+      await _restoreGameSession(db, sessionId);
+      throw historyErr;
+    }
 
     // Update game type play count
     await db.execute(
@@ -303,6 +320,19 @@ router.post('/submit', authenticateToken, async function(c) {
     return c.json({ error: '服务器内部错误' }, 500);
   }
 });
+
+/* 补偿：会话回退 completed→in_progress（参照 routes/grammar.js:111 _restoreQuizSession
+ * 范式，守卫占位成功但 game_history 落库失败时调用）。score/correct_answers/
+ * total_questions 为 NOT NULL 列，回退归 0；其余可空列归 NULL。 */
+async function _restoreGameSession(db, sessionId) {
+  try {
+    await db.execute(
+      "UPDATE game_sessions SET status = 'in_progress', score = 0, correct_answers = 0, total_questions = 0, accuracy = NULL, time_spent = NULL, completed_at = NULL " +
+      "WHERE id = ? AND status = 'completed'",
+      [sessionId]
+    );
+  } catch (rbErr) { /* 补偿失败时保留 completed 状态（保守：不重开放提交口子） */ }
+}
 
 async function checkGameAchievements(db, userId, score, accuracy) {
   try {

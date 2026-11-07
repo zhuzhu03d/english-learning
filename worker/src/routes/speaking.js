@@ -120,6 +120,11 @@ router.post('/score-word', authenticateToken, async function(c) {
   if (!expectedWord || !spokenWord) {
     return c.json({ error: '请提供期望单词和发音单词' }, 400);
   }
+  // 输入钳制：Levenshtein 为 O(n²)，超长输入直接 400 拒绝，
+  // 防构造巨型字符串放大计算（单词语义 200 字符已远超所需）
+  if (expectedWord.length > 200 || spokenWord.length > 200) {
+    return c.json({ error: '单词长度不能超过 200 个字符' }, 400);
+  }
 
   var result = Pronunciation.scoreWord(expectedWord, spokenWord);
   return c.json(result);

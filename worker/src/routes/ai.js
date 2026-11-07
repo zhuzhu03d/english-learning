@@ -37,7 +37,10 @@ function platformLimit(c) {
   return isNaN(n) || n <= 0 ? DEFAULT_DAILY_LIMIT : n;
 }
 
-/* glm-4-flash 转发（平台 key 或用户 key 共用） */
+/* glm-4-flash 转发（平台 key 或用户 key 共用）。
+ * 上游非 JSON 兜底：网关 HTML 错误页/截断响应会让 response.json() 抛 TypeError，
+ * 包 catch 归一为 {error:{message:'上游服务响应异常'}} 形态的失败抛出，
+ * 交由 handler 的转发段 try/catch 统一 502（不让解析错误冒泡成 500）。 */
 async function forwardToGlm(apiKey, messages) {
   var response = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
     method: 'POST',
@@ -47,7 +50,13 @@ async function forwardToGlm(apiKey, messages) {
     },
     body: JSON.stringify({ model: 'glm-4-flash', messages: messages })
   });
-  return response.json();
+  try {
+    return await response.json();
+  } catch (parseErr) {
+    var err = new Error('上游服务响应异常');
+    err.normalized = { error: { message: '上游服务响应异常' } };
+    throw err;
+  }
 }
 
 function mapGlmError(data) {
@@ -104,7 +113,22 @@ router.post('/chat', authenticateToken, aiChatLimiter, async function(c) {
     usingPlatform = true;
   }
 
-  var data = await forwardToGlm(apiKey, messages);
+  // 转发段整体 try/catch：fetch 网络失败、上游非 JSON（forwardToGlm 已归一化的
+  // {error:{message:'上游服务响应异常'}}）统一 502，不冒泡成 500。
+  // 平台额度不因上游失败被占用：回退计数（尽力而为，失败不影响 502 语义）
+  var data;
+  try {
+    data = await forwardToGlm(apiKey, messages);
+  } catch (fwdErr) {
+    console.error('[ai] GLM 转发失败:', fwdErr && fwdErr.message);
+    if (usingPlatform) {
+      await db.execute(
+        'UPDATE ai_usage SET used = MAX(used - 1, 0) WHERE user_id = ? AND date = ?',
+        [userId, todayUtc()]
+      ).catch(function() {});
+    }
+    return c.json({ error: 'AI 服务暂时不可用，请稍后再试' }, 502);
+  }
 
   // 平台 key 调用失败不消耗额度：回退计数（尽力而为，失败不影响主流程语义）
   if (data.error && usingPlatform) {

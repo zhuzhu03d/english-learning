@@ -59,6 +59,10 @@ function gamesEnv(extra) {
       { id: 102, question_order: 2, question_data: '{}', correct_answer: 'bee', points: 10 }
     ]) },
     { match: /UPDATE game_sessions SET status = 'completed'/, result: function(sql, params) { return ok.update(submitUpdChanges); } },
+    // 守卫前置后的判分回填 UPDATE（无条件、按会话 id）
+    { match: /UPDATE game_sessions SET score = /, result: ok.update(1) },
+    // 补偿：history 落库失败后的会话回退（completed→in_progress）
+    { match: /UPDATE game_sessions SET status = 'in_progress'/, result: ok.update(1) },
     { match: /INSERT INTO game_history/, result: ok.insert(900) },
     { match: /UPDATE game_types SET play_count/, result: ok.update(1) },
     { match: /UPDATE user_profiles SET xp = COALESCE/, result: ok.update(1) },
@@ -209,10 +213,19 @@ describe('POST /api/games/submit', function() {
     expect(ansIns[0].params).toEqual([31, 101, ' 苹果 ', 1]);
     expect(ansIns[0].sql).toContain("datetime('now')");
 
-    // 状态守卫 UPDATE（审计 🟠-4 二道防线）
+    // 状态守卫 UPDATE（审计 🟠-4 二道防线；P2 修复后前置到明细写入之前，仅占位状态）
     var upd = env.binding.calls.filter(function(x) { return /UPDATE game_sessions SET status = 'completed'/.test(x.sql); })[0];
+    expect(upd.sql).toContain("SET status = 'completed', completed_at = datetime('now')");
     expect(upd.sql).toContain("AND status = 'in_progress'");
-    expect(upd.params).toEqual([30, 2, 2, 100, 120, 31]);
+    expect(upd.params).toEqual([31]);
+    // 守卫在答题明细之前（并发语义：输者不写明细）
+    var firstGuard = env.binding.calls.findIndex(function(x) { return /UPDATE game_sessions SET status = 'completed'/.test(x.sql); });
+    var firstAnswer = env.binding.calls.findIndex(function(x) { return /INSERT INTO game_session_answers/.test(x.sql); });
+    expect(firstGuard).toBeGreaterThanOrEqual(0);
+    expect(firstAnswer).toBeGreaterThan(firstGuard);
+    // 判分结果回填（无条件、按会话 id）
+    var backfill = env.binding.calls.filter(function(x) { return /UPDATE game_sessions SET score = /.test(x.sql); })[0];
+    expect(backfill.params).toEqual([30, 2, 2, 100, 120, 31]);
 
     // XP 统一走 XpService：COALESCE 形态 + [21, 21, userId]
     var xp = env.binding.calls.filter(function(x) { return /UPDATE user_profiles SET xp = COALESCE\(xp, 0\) \+ \?/.test(x.sql); })[0];
@@ -239,10 +252,33 @@ describe('POST /api/games/submit', function() {
     var res = await buildApp().request('/api/games/submit', await authedRequest('POST', '/api/games/submit', submitBody()), env.env);
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe('游戏会话状态已变更，请勿重复提交');
-    // 行数守卫后不再写 history / 发 XP
+    // 并发语义（P2 修复）：守卫前置，输者在答题明细前即被拦下，也不写 history / 发 XP
+    expect(env.binding.calls.filter(function(x) { return /INSERT INTO game_session_answers/.test(x.sql); })).toHaveLength(0);
     expect(env.binding.calls.filter(function(x) { return /INSERT INTO game_history/.test(x.sql); })).toHaveLength(0);
     expect(env.binding.calls.filter(function(x) { return /UPDATE user_profiles SET xp = COALESCE/.test(x.sql); })).toHaveLength(0);
     submitUpdChanges = 1;
+  });
+
+  test('守卫成功但 game_history 落库失败 → 500 + 会话回退（completed→in_progress 补偿）', async function() {
+    var env = gamesEnv();
+    // 拦截 history INSERT 让其 reject（mockBinding 路由恒 resolve，这里包一层 prepare）
+    var origPrepare = env.binding.prepare.bind(env.binding);
+    env.binding.prepare = function(sql) {
+      var stmt = origPrepare(sql);
+      if (/INSERT INTO game_history/.test(sql)) {
+        return { bind: function() { return { run: function() { return Promise.reject(new Error('history down')); } }; } };
+      }
+      return stmt;
+    };
+
+    var res = await buildApp().request('/api/games/submit', await authedRequest('POST', '/api/games/submit', submitBody()), env.env);
+    expect(res.status).toBe(500);
+
+    // 补偿 UPDATE：completed→in_progress（保留会话重试口子），且不发 XP
+    var restore = env.binding.calls.filter(function(x) { return /UPDATE game_sessions SET status = 'in_progress'/.test(x.sql); });
+    expect(restore).toHaveLength(1);
+    expect(restore[0].sql).toContain("WHERE id = ? AND status = 'completed'");
+    expect(env.binding.calls.filter(function(x) { return /UPDATE user_profiles SET xp = COALESCE/.test(x.sql); })).toHaveLength(0);
   });
 
   test('参数校验：sessionId/answers/上限 400 逐字文案', async function() {

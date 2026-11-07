@@ -112,6 +112,10 @@ router.post('/submit', authenticateToken, async function(c) {
   if (!Array.isArray(answers) || answers.length === 0) {
     return c.json({ error: '请提供答案' }, 400);
   }
+  // 硬上限（对齐 games/grammar 口径）：拒超长数组，防构造巨型 body 拖垮判分循环
+  if (answers.length > 50) {
+    return c.json({ error: '答案数量超过上限（50 条）' }, 400);
+  }
 
   var result = await ListeningService.submitAnswers(db, c.get('userId'), itemType, itemId, answers, timeSpent);
 

@@ -398,6 +398,20 @@ describe('POST /api/listening/*（HTTP 契约，真实 authenticateToken）', fu
     expect((await badRes.json()).error).toBe('itemType 必须为 dialogue 或 script');
   });
 
+  it('POST /submit：answers 超过 50 条 → 400 答案数量超过上限（不进入判分）', async function() {
+    var made = makeApp(submitRoutes());
+    var answers = [];
+    for (var i = 0; i < 51; i++) { answers.push({ questionId: i + 1, answer: 0 }); }
+    var init = await authedRequest('POST', '/api/listening/submit', { itemType: 'dialogue', itemId: 5, answers: answers });
+    var res = await made.app.request('/api/listening/submit', init, made.env);
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('答案数量超过上限（50 条）');
+    // 硬上限拦截在判分/落库之前：无 batch、无 XP
+    expect(made.binding.batchCalls.length).toBe(0);
+    expect(XpService.award).not.toHaveBeenCalled();
+  });
+
   it('POST /submit：item 不存在 → 404 {error: 听力对话不存在}', async function() {
     var made = makeApp([
       { match: /SELECT id FROM user_sessions/, result: ok.select([{ id: 9 }]) },

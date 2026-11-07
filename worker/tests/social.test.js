@@ -9,7 +9,7 @@
 var { Hono } = require('hono');
 var fs = require('fs');
 var path = require('path');
-var { makeEnv, ok } = require('./mock-d1');
+var { makeEnv, mockBinding, ok } = require('./mock-d1');
 var { signToken } = require('../src/utils/jwt');
 var SocialService = require('../src/services/social.service');
 var socialRoutes = require('../src/routes/social');
@@ -405,5 +405,69 @@ describe('评论流', function() {
     var res3 = await app3.request('/api/social/posts/999/comments', req3, env3.env);
     expect(res3.status).toBe(404);
     expect((await res3.json()).error).toBe('Post not found');
+  });
+});
+
+/* ===== joinGroup 并发防超员（P2 修复配套）：公开群单语句条件插入 =====
+ * 旧"SELECT COUNT 判满 → INSERT"两步在并发下有检查-插入竞态窗口可超员；
+ * 修复后判满并入 INSERT...SELECT 的 WHERE 子查询（SQLite 单写锁下原子生效）。 */
+describe('SocialService.joinGroup 并发防超员', function() {
+  var { createDb } = require('../src/config/database');
+
+  function joinBinding(overrides) {
+    return mockBinding([].concat(overrides || [], [
+      { match: /SELECT id, max_members, is_public FROM study_groups/, result: ok.select([{ id: 31, max_members: 4, is_public: 1 }]) },
+      { match: /SELECT id, status FROM group_members/, result: ok.select([]) },
+      { match: /INSERT INTO group_members/, result: ok.insert(12) }
+    ]));
+  }
+
+  test('公开群：判满并入条件插入（断言条件 SQL 形态与 6 参绑定）', async function() {
+    var binding = joinBinding();
+    var result = await SocialService.joinGroup(createDb(binding), 1, 31);
+
+    expect(result).toEqual({ success: true, data: { status: 'active' } });
+    var ins = binding.calls.filter(function(x) { return /INSERT INTO group_members/.test(x.sql); })[0];
+    // 条件 SQL 形态：INSERT...SELECT + WHERE 判满子查询 + NOT EXISTS（保 UNIQUE(group_id,user_id)）
+    expect(ins.sql).toMatch(
+      /INSERT INTO group_members \(group_id, user_id, role, status, joined_at\) SELECT \?, \?, 'member', 'active', datetime\('now'\) WHERE \(SELECT COUNT\(\*\) FROM group_members WHERE group_id = \? AND status = 'active'\) < \? AND NOT EXISTS \(SELECT 1 FROM group_members WHERE group_id = \? AND user_id = \?\)/
+    );
+    expect(ins.params).toEqual([31, 1, 31, 4, 31, 1]);
+    // 旧的两步式 COUNT 预查不应再出现在公开群路径
+    expect(binding.calls.filter(function(x) { return /^SELECT COUNT\(\*\) as cnt FROM group_members/.test(x.sql); }).length).toBe(0);
+  });
+
+  test('公开群：条件插入 0 行受影响（并发判满）→ FULL 群组成员已满', async function() {
+    var binding = joinBinding([
+      { match: /INSERT INTO group_members/, result: ok.update(0) }
+    ]);
+    var result = await SocialService.joinGroup(createDb(binding), 1, 31);
+
+    expect(result).toEqual({ success: false, code: 'FULL', message: '群组成员已满' });
+  });
+
+  test('私密群走原逻辑：COUNT 判满 + pending 插入（无条件 SELECT 形态）', async function() {
+    var binding = joinBinding([
+      { match: /SELECT id, max_members, is_public FROM study_groups/, result: ok.select([{ id: 31, max_members: 4, is_public: 0 }]) },
+      { match: /SELECT COUNT\(\*\) as cnt FROM group_members/, result: ok.select([{ cnt: 3 }]) }
+    ]);
+    var result = await SocialService.joinGroup(createDb(binding), 1, 31);
+
+    expect(result).toEqual({ success: true, data: { status: 'pending' } });
+    var ins = binding.calls.filter(function(x) { return /INSERT INTO group_members/.test(x.sql); })[0];
+    expect(ins.sql).toContain("VALUES (?, ?, 'member', ?, datetime('now'))");
+    expect(ins.params).toEqual([31, 1, 'pending']);
+    expect(binding.calls.filter(function(x) { return /SELECT COUNT\(\*\) as cnt FROM group_members/.test(x.sql); }).length).toBe(1);
+  });
+
+  test('私密群满员：COUNT 判满先拒（FULL），不发起插入', async function() {
+    var binding = joinBinding([
+      { match: /SELECT id, max_members, is_public FROM study_groups/, result: ok.select([{ id: 31, max_members: 4, is_public: 0 }]) },
+      { match: /SELECT COUNT\(\*\) as cnt FROM group_members/, result: ok.select([{ cnt: 4 }]) }
+    ]);
+    var result = await SocialService.joinGroup(createDb(binding), 1, 31);
+
+    expect(result).toEqual({ success: false, code: 'FULL', message: '群组成员已满' });
+    expect(binding.calls.filter(function(x) { return /INSERT INTO group_members/.test(x.sql); }).length).toBe(0);
   });
 });

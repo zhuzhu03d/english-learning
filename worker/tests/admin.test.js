@@ -155,6 +155,26 @@ describe('POST /api/admin/users/:id/ban · unban', function() {
     expect(env2.binding.calls.filter(function(x) { return /UPDATE users SET locked_until = \?/.test(x.sql); }).length).toBe(0);
   });
 
+  test('封禁钳制：days=-5 归 1 天（locked_until 仍未来）；days=99999999 归 3650 不 500', async function() {
+    var env = makeEnv(mockAdminRoutes('admin'));
+    var init = await authedInit('POST', { days: -5 }, { userId: 1 });
+    var res = await buildApp(env.env.DB).request('/api/admin/users/7/ban', init, env.env);
+    expect(res.status).toBe(200);
+    var ban = env.binding.calls.filter(function(x) { return /UPDATE users SET locked_until = \?/.test(x.sql); })[0];
+    expect(Date.parse(String(ban.params[0]).replace(' ', 'T') + 'Z')).toBeGreaterThan(Date.now());
+    var audit = env.binding.calls.filter(function(x) { return /INSERT INTO admin_actions/.test(x.sql); })[0];
+    expect(audit.params[3]).toBe('封禁 1 天. 原因: 未提供');
+
+    var env2 = makeEnv(mockAdminRoutes('admin'));
+    var init2 = await authedInit('POST', { days: 99999999 }, { userId: 1 });
+    var res2 = await buildApp(env2.env.DB).request('/api/admin/users/7/ban', init2, env2.env);
+    expect(res2.status).toBe(200);
+    var ban2 = env2.binding.calls.filter(function(x) { return /UPDATE users SET locked_until = \?/.test(x.sql); })[0];
+    expect(Date.parse(String(ban2.params[0]).replace(' ', 'T') + 'Z')).toBeLessThan(Date.now() + 3651 * 24 * 60 * 60 * 1000);
+    var audit2 = env2.binding.calls.filter(function(x) { return /INSERT INTO admin_actions/.test(x.sql); })[0];
+    expect(audit2.params[3]).toBe('封禁 3650 天. 原因: 未提供');
+  });
+
   test('解封：locked_until NULL + attempts 0 + 审计行', async function() {
     var env = makeEnv(mockAdminRoutes('admin'));
     var init = await authedInit('POST', undefined, { userId: 1 });

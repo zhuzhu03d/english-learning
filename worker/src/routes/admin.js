@@ -132,7 +132,9 @@ router.post('/users/:id/ban', async function(c) {
 
   var body = await c.req.json().catch(function() { return {}; });
   var reason = (body.reason || '').trim();
-  var banDays = parseInt(body.days) || 30;
+  // 钳制到 [1, 3650] 天：负数/0 归 1（不再产生过去时间的 locked_until），
+  // 超大值归 3650（防 banDays*86400000 溢出/RangeError 与 10 年起步的失控封禁）
+  var banDays = Math.min(3650, Math.max(1, parseInt(body.days) || 30));
 
   // 目标存在性校验（ban/unban 与 delete 行为对齐；此前零命中也返回 200）
   var target = (await db.execute('SELECT id FROM users WHERE id = ?', [userId]))[0];
