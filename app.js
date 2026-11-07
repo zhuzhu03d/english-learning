@@ -6508,10 +6508,11 @@ var vocabModule = {
     var self = this;
     var levelEl = document.getElementById('vocabLevel');
     if (levelEl) {
-      // 级别记忆：优先消费测评页带来的预设（leVocabLevelPreset），否则恢复用户上次手动选择
+      // 级别记忆：优先消费测评页带来的预设（leVocabLevelPreset，命中即用——
+      // 否则会被旧的 currentLevel 默认值 beginner 反转覆盖），否则恢复用户上次手动选择
       var preset = null;
       try { preset = localStorage.getItem('leVocabLevelPreset'); } catch (e) {}
-      if (preset && preset !== this.currentLevel) {
+      if (preset) {
         this.currentLevel = preset;
         levelEl.value = preset;
       } else {
@@ -6651,11 +6652,8 @@ var vocabModule = {
     if (vocabMeaning) vocabMeaning.textContent = word.meaning;
     var vocabExample = document.getElementById('vocabExample');
     if (vocabExample) vocabExample.textContent = word.example;
-    // 跟读区复位：按钮文案恢复 + 上一张卡的评分清掉
-    var shadowBtn = document.getElementById('btnShadow');
-    if (shadowBtn) { shadowBtn.disabled = false; shadowBtn.textContent = '🎤 跟读这个词'; }
-    var shadowResult = document.getElementById('shadowResult');
-    if (shadowResult) { shadowResult.style.display = 'none'; shadowResult.innerHTML = ''; }
+    // 跟读区复位 + 中止在途识别（防上张卡的识别结果记到这张卡）
+    this.abortShadow();
     var actions = document.getElementById('vocabActions');
     if (actions) actions.style.display = 'none';
     var fc = document.getElementById('flashcard');
@@ -6667,6 +6665,7 @@ var vocabModule = {
       fc.onkeydown = function(e) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
+          e.stopPropagation(); // 冒泡到 document 的全局键盘分支会再翻一次（双触发互相抵消）
           self.flipCard();
         }
       };
@@ -6694,23 +6693,30 @@ var vocabModule = {
     }
   },
 
-  /* 跟读评分：语音识别 → Levenshtein 相似度 → 分档反馈（背面结果区） */
+  /* 跟读评分：语音识别 → Levenshtein 相似度 → 分档反馈（背面结果区）。
+   * 捕获词快照传入回调：识别 pending 期间翻卡时 abort 在途识别，
+   * 防止分数记到下一张卡（或最后一张卡后越界崩溃）。 */
+  _shadowRecog: null,
+
   startShadow: function() {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR || this.currentIndex >= this.words.length) return;
     var self = this;
+    var word = this.words[this.currentIndex].word; // 快照：回调闭包持有，不随 currentIndex 漂移
     var btn = document.getElementById('btnShadow');
     var resultEl = document.getElementById('shadowResult');
     if (btn) { btn.disabled = true; btn.textContent = '🎤 请跟读…'; }
     if (resultEl) resultEl.style.display = 'none';
+    if (this._shadowRecog) { try { this._shadowRecog.abort(); } catch (e) {} }
 
     var recog = new SR();
+    this._shadowRecog = recog;
     recog.lang = 'en-US';
     recog.interimResults = false;
     recog.maxAlternatives = 3;
     recog.onresult = function(event) {
       var spoken = event.results[0][0].transcript;
-      self.showShadowScore(spoken);
+      self.showShadowScore(word, spoken);
     };
     recog.onerror = function(event) {
       if (btn) { btn.disabled = false; btn.textContent = '🎤 跟读这个词'; }
@@ -6720,22 +6726,35 @@ var vocabModule = {
       }
     };
     recog.onend = function() {
-      if (btn) { btn.disabled = false; btn.textContent = '🎤 再读一次'; }
+      if (btn && !self._shadowDone) { btn.disabled = false; btn.textContent = '🎤 跟读这个词'; }
     };
+    this._shadowDone = false;
     try { recog.start(); } catch (e) {
       if (btn) { btn.disabled = false; btn.textContent = '🎤 跟读这个词'; }
     }
   },
 
-  showShadowScore: function(spoken) {
-    var word = this.words[this.currentIndex].word;
+  showShadowScore: function(word, spoken) {
+    this._shadowDone = true;
     var score = vocabScoreWord(word, spoken);
     var resultEl = document.getElementById('shadowResult');
     if (!resultEl) return;
     resultEl.style.display = '';
     var tier = score >= 85 ? ['🎯', '#bbf7d0', '发音很棒！'] : score >= 60 ? ['👍', '#fde68a', '不错！更接近 "' + word + '" 试试'] : ['💪', '#fecaca', '再听一遍发音，跟读试试'];
-    resultEl.innerHTML = tier[0] + ' <b>' + score + ' 分</b> <span style="opacity:.85;">（你说: "' + spoken + '"）</span>' +
+    resultEl.innerHTML = tier[0] + ' <b>' + score + ' 分</b> <span style="opacity:.85;">（你说: "' + escapeHtml(spoken) + '"）</span>' +
       '<div style="font-size:13px;color:' + tier[1] + ';">' + tier[2] + '</div>';
+  },
+
+  /* 翻卡/推进时中止在途跟读识别（防竞态） */
+  abortShadow: function() {
+    if (this._shadowRecog) {
+      try { this._shadowRecog.abort(); } catch (e) {}
+      this._shadowRecog = null;
+    }
+    var btn = document.getElementById('btnShadow');
+    if (btn) { btn.disabled = false; btn.textContent = '🎤 跟读这个词'; }
+    var resultEl = document.getElementById('shadowResult');
+    if (resultEl) { resultEl.style.display = 'none'; resultEl.innerHTML = ''; }
   },
 
   /* 词条实际所属级别桶（复习模式下词条可能来自任意桶，统计不能记错） */
@@ -6832,7 +6851,11 @@ var vocabModule = {
       box.style.cssText = 'background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:14px 18px;margin:14px 0;font-size:14px;color:#166534;line-height:1.9;';
       var lines = (this.reviewMode ? '🔄 <b>复习轮完成！</b>' : '🎉 <b>本轮学习完成！</b>')
         + '认得 <b>' + this.known + '</b> 个 · 待巩固 <b>' + this.unknown + '</b> 个 · 正确率 <b>' + acc + '%</b>';
-      if (this.unknown > 0) lines += '<br>📌 没认出的词刚才已经让你又过了一遍，并会按记忆曲线安排下次复习。';
+      if (this.unknown > 0) {
+        lines += this._noRequeue
+          ? '<br>📌 没认出的词已记入记忆曲线，会安排下次复习。'
+          : '<br>📌 没认出的词刚才已经让你又过了一遍，并会按记忆曲线安排下次复习。';
+      }
       box.innerHTML = lines;
       gridParent.insertBefore(box, learnedGrid);
     }
@@ -8873,6 +8896,10 @@ function renderTestActions(level) {
 
   box.appendChild(makeBtn('📚 按 ' + levelCn + '水平背单词', true, function() {
     try { localStorage.setItem('leVocabLevelPreset', bucket); } catch (e) {}
+    // 同会话即时生效：init 只在登录/刷新时跑，navigateTo 不触发——这里直接同步
+    var levelEl = document.getElementById('vocabLevel');
+    if (levelEl) levelEl.value = bucket;
+    vocabModule.currentLevel = bucket;
     navigateTo('page-vocabulary');
   }));
 
@@ -9165,16 +9192,20 @@ var apiRateLimiter = {
 };
 
 function callGLM(messages) {
-  // Use server proxy if available, fall back to direct call
-  if (typeof apiAdapter !== 'undefined' && apiAdapter.isOnline()) {
+  // 游客（无 token）走不了服务端代理（401）——有本地 key 时直接连智谱；
+  // 登录且在线走服务端代理（平台免费额度或服务端托管的 key）；离线回退直连
+  var loggedIn = typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn();
+  if (loggedIn && typeof apiAdapter !== 'undefined' && apiAdapter.isOnline()) {
     return apiAdapter.callGLM(messages).then(function(data) {
       if (data.error) throw new Error(data.error);
       return data.content || '';
     });
   }
-  // Offline fallback - direct call with local key
+  // Guest or offline - direct call with local key
   var apiKey = _getApiKey();
-  if (!apiKey) return Promise.reject(new Error('请先在 AI 助手页面保存 API Key'));
+  if (!apiKey) {
+    return Promise.reject(new Error(loggedIn ? '请先在 AI 助手页面保存 API Key' : '游客模式下使用 AI 需要先保存 API Key（AI 助手页可获取）'));
+  }
   if (!apiRateLimiter.check()) return Promise.reject(new Error('速率限制'));
   return fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
     method: 'POST',
@@ -12200,62 +12231,72 @@ function renderNotebook() {
     renderNotebookLocal();
   }
 
-  // Setup filter buttons
-  document.querySelectorAll('.notebook-filter').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-      document.querySelectorAll('.notebook-filter').forEach(function(b) { b.classList.remove('active'); b.classList.remove('btn-primary'); b.classList.add('btn-secondary'); });
-      this.classList.add('active'); this.classList.remove('btn-secondary'); this.classList.add('btn-primary');
-      _notebookCurrentFilter = this.getAttribute('data-filter');
-      renderNotebook();
-    });
-  });
-
-  // 错题本↔背单词联动：vocabulary 类型错词收集 → 背单词闪卡重练
-  var rwBtn = document.getElementById('reviewWrongWords');
-  if (rwBtn) {
-    rwBtn.addEventListener('click', function() {
-      var wrongWords = {};
-      state.questionRecords.forEach(function(r) {
-        if (r.type === 'vocabulary' && r.word && !r.correct) wrongWords[r.word] = true;
+  // Setup filter buttons + 错题本↔背单词联动（一次性绑定；此前每次渲染追加监听 → N 次访问 N 次触发）
+  if (!renderNotebook._bound) {
+    renderNotebook._bound = true;
+    document.querySelectorAll('.notebook-filter').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        document.querySelectorAll('.notebook-filter').forEach(function(b) { b.classList.remove('active'); b.classList.remove('btn-primary'); b.classList.add('btn-secondary'); });
+        btn.classList.add('active'); btn.classList.remove('btn-secondary'); btn.classList.add('btn-primary');
+        _notebookCurrentFilter = btn.getAttribute('data-filter');
+        renderNotebook();
       });
-      var texts = Object.keys(wrongWords);
-      if (texts.length === 0) {
-        showToast('暂无单词类错题', 'info');
-        return;
-      }
-      var pool = [].concat(
-        vocabularyData.beginner || [],
-        vocabularyData.intermediate || [],
-        vocabularyData.advanced || []
-      );
-      var set = {};
-      texts.forEach(function(t) { set[t] = true; });
-      var entries = pool.filter(function(w) { return set[w.word]; });
-      if (entries.length === 0) {
-        showToast('错词不在当前词库中，暂无法闪卡复习', 'warning');
-        return;
-      }
-      vocabModule.startWithWords(entries, false);
-      navigateTo('page-vocabulary');
     });
+
+    // 错题本↔背单词联动：vocabulary 类型错词收集 → 背单词闪卡重练
+    var rwBtn = document.getElementById('reviewWrongWords');
+    if (rwBtn) {
+      rwBtn.addEventListener('click', function() {
+        var wrongWords = {};
+        state.questionRecords.forEach(function(r) {
+          if (r.type === 'vocabulary' && r.word && !r.correct) wrongWords[r.word] = true;
+        });
+        var texts = Object.keys(wrongWords);
+        if (texts.length === 0) {
+          showToast('暂无单词类错题', 'info');
+          return;
+        }
+        var pool = [].concat(
+          vocabularyData.beginner || [],
+          vocabularyData.intermediate || [],
+          vocabularyData.advanced || []
+        );
+        var set = {};
+        texts.forEach(function(t) { set[t] = true; });
+        var entries = pool.filter(function(w) { return set[w.word]; });
+        if (entries.length === 0) {
+          showToast('错词不在当前词库中，暂无法闪卡复习', 'warning');
+          return;
+        }
+        vocabModule.startWithWords(entries, false);
+        navigateTo('page-vocabulary');
+      });
+    }
+
+    var showMasteredCb = document.getElementById('showMastered');
+    if (showMasteredCb) {
+      showMasteredCb.addEventListener('change', function() { renderNotebook(); });
+    }
   }
   updateWrongWordsBadge();
-
-  var showMasteredCb = document.getElementById('showMastered');
-  if (showMasteredCb) {
-    showMasteredCb.addEventListener('change', function() { renderNotebook(); });
-  }
 }
 
 /* 错词复习按钮计数（去重 vocabulary 错词数；0 禁用） */
 function updateWrongWordsBadge() {
   var btn = document.getElementById('reviewWrongWords');
   if (!btn) return;
-  var set = {};
+  // 只数"仍待巩固"的词：其后已有答对记录的不再计入（重练答对后徽标回落）
+  var lastCorrect = {};
+  var wrong = {};
   state.questionRecords.forEach(function(r) {
-    if (r.type === 'vocabulary' && r.word && !r.correct) set[r.word] = true;
+    if (r.type !== 'vocabulary' || !r.word) return;
+    if (r.correct) lastCorrect[r.word] = r.timestamp;
+    else wrong[r.word] = r.timestamp;
   });
-  var n = Object.keys(set).length;
+  var n = 0;
+  Object.keys(wrong).forEach(function(w) {
+    if (!lastCorrect[w] || lastCorrect[w] < wrong[w]) n++;
+  });
   btn.textContent = '🔄 背单词模式复习错词 (' + n + ')';
   btn.disabled = n === 0;
 }
@@ -12277,9 +12318,9 @@ function renderNotebookLocal() {
     var card = document.createElement('div');
     card.className = 'notebook-card';
     card.innerHTML =
-      '<div class="question-text">' + (rec.question || '题目 ' + (idx + 1)) + '</div>' +
-      '<div class="wrong-answer">你的答案: ' + (rec.userAnswer || '-') + '</div>' +
-      '<div class="correct-answer">正确答案: ' + (rec.correctAnswer || '-') + '</div>' +
+      '<div class="question-text">' + escapeHtml(rec.question || '题目 ' + (idx + 1)) + '</div>' +
+      '<div class="wrong-answer">你的答案: ' + escapeHtml(rec.userAnswer || '-') + '</div>' +
+      '<div class="correct-answer">正确答案: ' + escapeHtml(rec.correctAnswer || '-') + '</div>' +
       '<div class="card-actions"><button class="btn btn-sm btn-primary nb-review" data-idx="' + idx + '">复习</button><button class="btn btn-sm btn-success nb-master" data-idx="' + idx + '">已掌握</button></div>';
     grid.appendChild(card);
   });
@@ -12308,9 +12349,9 @@ function renderNotebookData(items) {
     var card = document.createElement('div');
     card.className = 'notebook-card';
     card.innerHTML =
-      '<div class="question-text">' + (item.question || item.text || '错题') + '</div>' +
-      (item.wrongAnswer ? '<div class="wrong-answer">你的答案: ' + item.wrongAnswer + '</div>' : '') +
-      (item.correctAnswer ? '<div class="correct-answer">正确答案: ' + item.correctAnswer + '</div>' : '') +
+      '<div class="question-text">' + escapeHtml(item.question || item.text || '错题') + '</div>' +
+      (item.wrongAnswer ? '<div class="wrong-answer">你的答案: ' + escapeHtml(item.wrongAnswer) + '</div>' : '') +
+      (item.correctAnswer ? '<div class="correct-answer">正确答案: ' + escapeHtml(item.correctAnswer) + '</div>' : '') +
       '<div class="card-actions"><button class="btn btn-sm btn-primary nb-review" data-id="' + (item.id || '') + '">复习</button><button class="btn btn-sm btn-success nb-master" data-id="' + (item.id || '') + '">已掌握</button></div>';
     grid.appendChild(card);
   });
@@ -12334,14 +12375,18 @@ function renderDashboard() {
     renderDashboardLocal();
   }
 
-  document.querySelectorAll('.dashboard-range').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-      document.querySelectorAll('.dashboard-range').forEach(function(b) { b.classList.remove('active'); b.classList.remove('btn-primary'); b.classList.add('btn-secondary'); });
-      this.classList.add('active'); this.classList.remove('btn-secondary'); this.classList.add('btn-primary');
-      _dashboardDays = parseInt(this.getAttribute('data-days')) || 7;
-      renderDashboard();
+  // 一次性绑定（此前每次渲染追加监听 → 点一次 tab 发 N 次请求）
+  if (!renderDashboard._bound) {
+    renderDashboard._bound = true;
+    document.querySelectorAll('.dashboard-range').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        document.querySelectorAll('.dashboard-range').forEach(function(b) { b.classList.remove('active'); b.classList.remove('btn-primary'); b.classList.add('btn-secondary'); });
+        btn.classList.add('active'); btn.classList.remove('btn-secondary'); btn.classList.add('btn-primary');
+        _dashboardDays = parseInt(btn.getAttribute('data-days')) || 7;
+        renderDashboard();
+      });
     });
-  });
+  }
 }
 
 function renderDashboardSummary(summary) {
@@ -12360,7 +12405,7 @@ function renderDashboardSummary(summary) {
 }
 
 /* 本地聚合：从 state.questionRecords 按北京日界聚合每日 {xp, questions, correct}
- * （与后端 stats 的北京日界口径一致：UTC+8 定"今天"；XP 取记录 xp 字段之和） */
+ * （与后端 stats 的北京日界口径一致：UTC+8 定"今天"；XP 为按模块奖励规则的估算值） */
 function beijingDateOfTs(ts) {
   var n = typeof ts === 'number' ? ts : (Date.parse(ts) || 0);
   return new Date(n + 8 * 3600000).toISOString().split('T')[0];
@@ -12382,7 +12427,14 @@ function aggregateLocalDaily(days) {
     if (!byDate[date]) return; // 窗口外
     byDate[date].questions++;
     if (r.correct) byDate[date].correct++;
-    if (r.xp) byDate[date].xp += r.xp;
+    // XP 估算：记录本身不带 xp 字段，按各模块的已知奖励规则回推
+    // （vocabulary 10/题，listening/reading/grammar 按 score 估算；估算值供趋势参考）
+    if (r.correct && !r.xp) {
+      if (r.type === 'vocabulary') byDate[date].xp += 10;
+      else if (r.type === 'listening' || r.type === 'grammar') byDate[date].xp += 8;
+      else if (r.type === 'reading') byDate[date].xp += 12;
+      else byDate[date].xp += 5;
+    }
   });
   return dates.map(function(date) {
     var v = byDate[date];
@@ -12443,7 +12495,7 @@ function renderWeeklyReport() {
     '<div style="font-weight:700;margin-bottom:10px;color:#1e40af;">📋 本周学习报告 <span style="font-weight:400;font-size:12px;color:#64748b;">（对比上周）</span></div>' +
     '<div style="display:flex;gap:24px;flex-wrap:wrap;font-size:14px;color:#334155;line-height:1.8;">' +
     '<span>练习 <b>' + w.curQuestions + '</b> 次 ' + arrow(w.questionsDiff) + w.questionsDiff + '%</span>' +
-    '<span>XP <b>' + w.curXp + '</b> ' + arrow(w.xpDiff) + w.xpDiff + '%</span>' +
+    '<span>XP（估）<b>' + w.curXp + '</b> ' + arrow(w.xpDiff) + w.xpDiff + '%</span>' +
     '<span>平均正确率 <b>' + w.curAccuracy + '%</b></span>' +
     '<span>学习 <b>' + w.studyDays + '</b>/7 天</span>' +
     '</div>' +
@@ -12547,53 +12599,57 @@ function renderStudyPlan() {
   var customForm = document.getElementById('planCustomForm');
   var activePlanDiv = document.getElementById('activePlan');
 
-  // Template cards
-  document.querySelectorAll('.plan-template-card').forEach(function(card) {
-    card.addEventListener('click', function() {
-      var type = this.getAttribute('data-type');
-      if (type === 'custom') {
-        if (customForm) customForm.style.display = '';
-        if (templatesContainer) templatesContainer.style.display = 'none';
-        if (activePlanDiv) activePlanDiv.style.display = 'none';
-      } else {
-        createPlanFromTemplate(type);
-      }
-    });
-  });
-
-  // Custom plan form
-  var createBtn = document.getElementById('createCustomPlan');
-  if (createBtn) {
-    createBtn.addEventListener('click', function() {
-      var name = document.getElementById('planName').value.trim() || '我的学习计划';
-      var target = parseInt(document.getElementById('planTarget').value) || 100;
-      var days = parseInt(document.getElementById('planDays').value) || 30;
-      if (typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn()) {
-        apiAdapter.createPlan({ name: name, target: target, days: days, type: 'custom' }).then(function(data) {
-          showToast('计划创建成功！', 'success');
-          showActivePlan(name, target, days, data.id);
-        }).catch(function() {
-          showActivePlan(name, target, days, null);
-        });
-      } else {
-        showActivePlan(name, target, days, null);
-      }
-    });
-  }
-
-  // Abandon plan
-  var abandonBtn = document.getElementById('abandonPlan');
-  if (abandonBtn) {
-    abandonBtn.addEventListener('click', function() {
-      showModal('放弃计划', '<p>确定要放弃当前学习计划吗？</p>', true).then(function(ok) {
-        if (ok) {
+  // 绑定段一次性执行（按钮为静态 DOM；此前每次渲染追加监听 → 点一次建 N 条重复计划）
+  if (!renderStudyPlan._bound) {
+    renderStudyPlan._bound = true;
+    // Template cards
+    document.querySelectorAll('.plan-template-card').forEach(function(card) {
+      card.addEventListener('click', function() {
+        var type = this.getAttribute('data-type');
+        if (type === 'custom') {
+          if (customForm) customForm.style.display = '';
+          if (templatesContainer) templatesContainer.style.display = 'none';
           if (activePlanDiv) activePlanDiv.style.display = 'none';
-          if (templatesContainer) templatesContainer.style.display = '';
-          if (customForm) customForm.style.display = 'none';
-          showToast('已放弃计划', 'info');
+        } else {
+          createPlanFromTemplate(type);
         }
       });
     });
+
+    // Custom plan form
+    var createBtn = document.getElementById('createCustomPlan');
+    if (createBtn) {
+      createBtn.addEventListener('click', function() {
+        var name = document.getElementById('planName').value.trim() || '我的学习计划';
+        var target = parseInt(document.getElementById('planTarget').value) || 100;
+        var days = parseInt(document.getElementById('planDays').value) || 30;
+        if (typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn()) {
+          apiAdapter.createPlan({ name: name, target: target, days: days, type: 'custom' }).then(function(data) {
+            showToast('计划创建成功！', 'success');
+            showActivePlan(name, target, days, data.id);
+          }).catch(function() {
+            showActivePlan(name, target, days, null);
+          });
+        } else {
+          showActivePlan(name, target, days, null);
+        }
+      });
+    }
+
+    // Abandon plan
+    var abandonBtn = document.getElementById('abandonPlan');
+    if (abandonBtn) {
+      abandonBtn.addEventListener('click', function() {
+        showModal('放弃计划', '<p>确定要放弃当前学习计划吗？</p>', true).then(function(ok) {
+          if (ok) {
+            if (activePlanDiv) activePlanDiv.style.display = 'none';
+            if (templatesContainer) templatesContainer.style.display = '';
+            if (customForm) customForm.style.display = 'none';
+            showToast('已放弃计划', 'info');
+          }
+        });
+      });
+    }
   }
 
   // Check for existing active plan
@@ -12663,14 +12719,18 @@ function renderLeaderboard() {
     renderLeaderboardMock();
   }
 
-  document.querySelectorAll('.lb-tab').forEach(function(tab) {
-    tab.addEventListener('click', function() {
-      document.querySelectorAll('.lb-tab').forEach(function(t) { t.classList.remove('active'); t.classList.remove('btn-primary'); t.classList.add('btn-secondary'); });
-      this.classList.add('active'); this.classList.remove('btn-secondary'); this.classList.add('btn-primary');
-      _leaderboardPeriod = this.getAttribute('data-period');
-      renderLeaderboard();
+  // 一次性绑定（同 renderDashboard 累积修复）
+  if (!renderLeaderboard._bound) {
+    renderLeaderboard._bound = true;
+    document.querySelectorAll('.lb-tab').forEach(function(tab) {
+      tab.addEventListener('click', function() {
+        document.querySelectorAll('.lb-tab').forEach(function(t) { t.classList.remove('active'); t.classList.remove('btn-primary'); t.classList.add('btn-secondary'); });
+        tab.classList.add('active'); tab.classList.remove('btn-secondary'); tab.classList.add('btn-primary');
+        _leaderboardPeriod = tab.getAttribute('data-period');
+        renderLeaderboard();
+      });
     });
-  });
+  }
 
   var anonCb = document.getElementById('anonymousLB');
   if (anonCb) {

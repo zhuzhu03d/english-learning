@@ -23,7 +23,8 @@ var apiAdapter = {
   setToken: function(token) {
     this._token = token;
     if (token) {
-      localStorage.setItem(JWT_KEY, token);
+      // 隐私模式/存储已满时 setItem 抛错会打断登录链路（服务器已成功）——降级为仅内存 token
+      try { localStorage.setItem(JWT_KEY, token); } catch (e) {}
     } else {
       localStorage.removeItem(JWT_KEY);
     }
