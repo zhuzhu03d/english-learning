@@ -24,6 +24,7 @@
 var XpService = require('./xp.service');
 var TextAnalysis = require('../utils/text-analysis');
 var EssayEvaluator = require('../utils/essay-evaluator');
+var { beijingTodayUtcStart } = require('../utils/sqlite-date');
 
 var TOPIC_TYPES = ['essay', 'email', 'story', 'summary', 'opinion'];
 var ESSAY_STATUSES = ['submitted', 'evaluated'];
@@ -192,8 +193,8 @@ var WritingService = {
       'SELECT COUNT(*) AS cnt, ' +
       'COALESCE(SUM(MIN(20, word_count / 20)), 0) AS base_xp, ' +
       "COALESCE(SUM(CASE WHEN status = 'evaluated' AND score IS NOT NULL THEN score / 10 ELSE 0 END), 0) AS bonus_xp " +
-      "FROM writing_essays WHERE user_id = ? AND submitted_at >= date('now')",
-      [userId]
+      'FROM writing_essays WHERE user_id = ? AND submitted_at >= ?',
+      [userId, beijingTodayUtcStart()]
     );
     var xpAwardedToday = Number(todayRows[0][0] && todayRows[0][0].base_xp || 0) +
       Number(todayRows[0][0] && todayRows[0][0].bonus_xp || 0);

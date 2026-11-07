@@ -71,6 +71,14 @@ function dateOnly(d) {
   return String(d);
 }
 
+/* "北京今天零点"对应的 UTC 时刻（SQLite 字符串形态），供每日上限/计数判定作 cutoff。
+ * 用法：`WHERE created_at >= ?` 绑定本值——北京 00:00 = UTC 前一日 16:00，
+ * 使每日上限与前端打卡/统计的北京日界一致（原 date('now') 是 UTC 零点，差 8 小时）。 */
+function beijingTodayUtcStart() {
+  var ms = Date.parse(todayBeijing() + 'T00:00:00Z') - BEIJING_OFFSET_MS;
+  return msToSqlite(ms);
+}
+
 module.exports = {
   sqliteDateToMs: sqliteDateToMs,
   msToSqlite: msToSqlite,
@@ -79,5 +87,6 @@ module.exports = {
   beijingDateFromMs: beijingDateFromMs,
   addDays: addDays,
   countStreakDays: countStreakDays,
-  dateOnly: dateOnly
+  dateOnly: dateOnly,
+  beijingTodayUtcStart: beijingTodayUtcStart
 };

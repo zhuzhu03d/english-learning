@@ -29,6 +29,7 @@
 
 var XpService = require('./xp.service');
 var Pronunciation = require('../utils/pronunciation');
+var { beijingTodayUtcStart } = require('../utils/sqlite-date');
 
 var LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 var DIFFICULTIES = ['easy', 'medium', 'hard'];
@@ -152,10 +153,10 @@ var SpeakingService = {
     var prompt = promptRows[0][0];
 
     // 每日提交计数（审计 🟡-2，XP 防刷）：当日第 11 条起不发 XP，仍落库仍评分。
-    // 方言：CURDATE() → date('now')（与 listening 同款字符串比较语义）。
+    // 日界：北京（UTC+8），cutoff = 北京今天零点的 UTC 时刻。
     var countRows = await db.execute(
-      'SELECT COUNT(*) AS cnt FROM speaking_recordings WHERE user_id = ? AND created_at >= date(\'now\')',
-      [userId]
+      'SELECT COUNT(*) AS cnt FROM speaking_recordings WHERE user_id = ? AND created_at >= ?',
+      [userId, beijingTodayUtcStart()]
     );
     var xpCapped = !!(countRows[0][0] && Number(countRows[0][0].cnt) >= DAILY_XP_RECORD_LIMIT);
 

@@ -299,7 +299,9 @@ describe('WritingService（D1 shim）', function() {
         topicId: 1, title: 'T', content: contentWithWords(80), timeSpent: 60, type: 'essay', autoEvaluate: false
       });
       var quotaSql = made.binding.calls.filter(function(x) { return /SELECT COUNT\(\*\) AS cnt/.test(x.sql); })[0].sql;
-      expect(quotaSql).toContain("submitted_at >= date('now')");
+      // 北京日界 cutoff 绑定
+      expect(quotaSql).toContain("submitted_at >= ?");
+      expect(quotaSql).not.toMatch(/date(.now.)/);
       expect(quotaSql).toContain('SUM(MIN(20, word_count / 20))');
       expect(quotaSql).not.toMatch(/FLOOR\s*\(|LEAST\s*\(|CURDATE|NOW\(\)/);
     });

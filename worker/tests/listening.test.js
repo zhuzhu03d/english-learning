@@ -183,8 +183,11 @@ describe('ListeningService（D1 shim）', function() {
       var made = makeEnv(submitRoutes());
       await ListeningService.submitAnswers(made.db, 7, 'dialogue', 5, [{ questionId: 11, answer: 1 }], 60);
       var countCall = made.binding.calls.filter(function(x) { return /FROM learning_activities/.test(x.sql); })[0];
-      expect(countCall.sql).toContain("created_at >= date('now')");
-      expect(countCall.sql).not.toMatch(/CURDATE|NOW\(\)/);
+      // 北京日界（UTC+8）：每日计数 cutoff 为绑定参数（北京今天零点的 UTC 时刻）
+      expect(countCall.sql).toContain("created_at >= ?");
+      expect(countCall.sql).not.toMatch(/CURDATE|NOW\(\)|date\('now'\)/);
+      var cutoff = countCall.params[countCall.params.length - 1];
+      expect(cutoff).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
     });
   });
 

@@ -21,6 +21,7 @@
  */
 
 var XpService = require('./xp.service');
+var { beijingTodayUtcStart } = require('../utils/sqlite-date');
 
 var LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 var SORT_COLUMNS = { created_at: 'd.created_at', title: 'd.title', duration: 'd.duration', difficulty: 'd.difficulty' };
@@ -276,12 +277,12 @@ var ListeningService = {
 
     // 每日提交计数（审计 🟡-2，XP 防刷）：同一 (userId, itemId) 当日已提交次数，
     // 超过 20 次后（第 21 次起）仍判分仍落库但不发 XP。一条 COUNT 查询实现。
-    // 方言：CURDATE() → date('now')（'YYYY-MM-DD' 与 'YYYY-MM-DD HH:MM:SS' 字符串比较语义等价）。
+    // 日界：北京（UTC+8），cutoff = 北京今天零点的 UTC 时刻（对齐 games/stats 先例）。
     var attemptRows = await db.execute(
       "SELECT COUNT(*) AS cnt FROM learning_activities " +
       "WHERE user_id = ? AND activity_type = 'comprehension' AND item_type = ? AND item_id = ? " +
-      "AND created_at >= date('now')",
-      [userId, activityItemType, itemId]
+      "AND created_at >= ?",
+      [userId, activityItemType, itemId, beijingTodayUtcStart()]
     );
     var xpCapped = !!(attemptRows[0][0] && Number(attemptRows[0][0].cnt) >= DAILY_SUBMIT_XP_LIMIT);
 

@@ -251,7 +251,9 @@ describe('SpeakingService（D1 shim）', function() {
       expect(XpService.award).not.toHaveBeenCalled();
       expect(made.binding.batchCalls.length).toBe(2); // 评估照写
       var countCall = made.binding.calls.filter(function(x) { return /SELECT COUNT\(\*\) AS cnt FROM speaking_recordings/.test(x.sql); })[0];
-      expect(countCall.sql).toContain("created_at >= date('now')");
+      // 北京日界 cutoff 绑定（北京今天零点的 UTC 时刻字符串）
+      expect(countCall.sql).toContain("created_at >= ?");
+      expect(countCall.params[1]).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
     });
 
     it('重复提交：append-only 两次独立 INSERT（无 upsert），当日额度内各发各的 XP', async function() {
@@ -564,7 +566,9 @@ describe('SQL 方言与迁移 schema 断言', function() {
     await SpeakingService.getUserStats(made.db, 7);
     var allSql = made.binding.batchCalls.concat(made.binding.calls).map(function(x) { return x.sql; }).join('\n');
     expect(allSql).not.toMatch(/NOW\(\)|DATE_SUB|ON DUPLICATE KEY|RAND\(\)|CURDATE|GREATEST/);
-    expect(allSql).toContain("date('now')");
+    // 北京日界后每日判定走绑定 cutoff；datetime('now') 仍在插入语句中
+    expect(allSql).toContain("datetime('now')");
+    expect(allSql).toContain("created_at >= ?");
     expect(allSql).toContain("datetime('now')");
   });
 });
