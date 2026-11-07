@@ -6790,6 +6790,8 @@ var vocabModule = {
     this.unknown++;
     var word = this.words[this.currentIndex];
     state.questionRecords.push({ type: 'vocabulary', word: word.word, level: this.bucketOfWord(word.word), correct: false, timestamp: Date.now() });
+    // 错题云备份（节流上报，游客/离线自动跳过）
+    collectWrongNote({ type: 'vocabulary', word: word.word, question: '「' + word.word + '」的中文意思是？', userAnswer: '不认识', correctAnswer: word.meaning || '' });
     // 学习闭环：不认识的词排到本轮队尾再来一次（只重现一次，防死循环；
     // 错题本复习场景 _noRequeue=true 不重复——重练本身即是复习）
     if (!word._requeue && !this._noRequeue) {
@@ -7129,6 +7131,10 @@ var domainVocabModule = {
       state.categoryStats.vocabulary = (state.categoryStats.vocabulary || 0) + 1;
     }
     state.questionRecords.push({ type: 'vocabulary', word: w.w, level: bucket, correct: correct, timestamp: Date.now() });
+    if (!correct) {
+      // 错题云备份（子类域闪卡"不认识"）
+      collectWrongNote({ type: 'vocabulary', word: w.w, question: '「' + w.w + '」的中文意思是？', userAnswer: '不认识', correctAnswer: w.z || '' });
+    }
   },
 
   markKnown: function() {
@@ -7227,6 +7233,16 @@ var domainVocabModule = {
           addXP(5);
         }
         state.questionRecords.push({ type: 'vocabulary', word: q.target.w, level: self.bucketOf(q.target.lv), correct: correct, timestamp: Date.now() });
+        if (!correct) {
+          // 错题云备份（子类域测验答错）
+          collectWrongNote({
+            type: 'vocabulary',
+            word: q.target.w,
+            question: q.enToZh ? ('「' + q.target.w + '」的中文意思是？') : ('「' + q.target.z + '」对应的英文是？'),
+            userAnswer: q.enToZh ? opt.z : opt.w,
+            correctAnswer: q.enToZh ? q.target.z : (q.target.w + ' ' + q.target.p)
+          });
+        }
         recordStudyDay();
         saveState();
         checkAchievements();
@@ -7481,6 +7497,8 @@ var grammarModule = {
       addXP(15);
     } else {
       state.questionRecords.push({ type: 'grammar', topic: this.currentTopic, correct: false, timestamp: Date.now() });
+      // 错题云备份（本地语法题答错）
+      collectWrongNote({ type: 'grammar', question: q.question, userAnswer: q.options[idx], correctAnswer: q.options[q.answer] });
     }
     state.categoryStats.grammar = (state.categoryStats.grammar || 0) + 1;
     if (!state.grammarStats) state.grammarStats = {};
@@ -7591,6 +7609,15 @@ var grammarModule = {
       self.questions.forEach(function(q) {
         var r = resultMap[q.serverId];
         state.questionRecords.push({ type: 'grammar', topic: self.currentTopic, correct: !!(r && r.isCorrect), timestamp: Date.now() });
+        if (r && !r.isCorrect) {
+          // 错题云备份（服务器语法题判错；正确答案以判分接口返回为准）
+          collectWrongNote({
+            type: 'grammar',
+            question: q.question,
+            userAnswer: q.selected >= 0 ? q.options[q.selected] : '',
+            correctAnswer: r.correctAnswer != null ? String(r.correctAnswer) : ''
+          });
+        }
       });
       state.categoryStats.grammar = (state.categoryStats.grammar || 0) + total;
       if (!state.grammarStats) state.grammarStats = {};
@@ -7849,6 +7876,10 @@ var listeningModule = {
     var checkBtn = document.getElementById('checkListening');
     if (checkBtn) checkBtn.style.display = 'none';
     state.questionRecords.push({ type: 'listening', correct: correct, similarity: similarity, timestamp: Date.now() });
+    if (!correct) {
+      // 错题云备份（听力听写错误）
+      collectWrongNote({ type: 'listening', question: this.sentence.sentence, userAnswer: userInput, correctAnswer: this.sentence.sentence });
+    }
     state.categoryStats.listening = (state.categoryStats.listening || 0) + 1;
     if (correct) addXP(15);
     recordStudyDay();
@@ -10620,6 +10651,43 @@ function initAuthUI() {
     savePwdBtn.addEventListener('click', function() {
       var oldPwd = document.getElementById('oldPassword').value;
       var newPwd = document.getElementById('newPassword').value;
+      if (!oldPwd) { showToast('请输入原密码', 'error'); return; }
+      if (!newPwd || newPwd.length < 6) { showToast('新密码至少6个字符', 'error'); return; }
+
+      var isGuest = false;
+      try { isGuest = localStorage.getItem('englishLearnGuestMode') === '1'; } catch (e) {}
+
+      // 登录态（服务器账号）：走服务端改密（旧密码错误为 401 凭证错误，err.message 透传后端文案）；
+      // 成功后同步本地 authModule（saveUsers），保证离线兜底逻辑一致。
+      if (typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn() && !isGuest) {
+        apiAdapter.changePassword(oldPwd, newPwd).then(function(result) {
+          if (!result.ok) {
+            showToast(result.msg || '密码修改失败', 'error');
+            return;
+          }
+          var username = authModule.getCurrentUser();
+          if (username) {
+            var users = authModule.getUsers();
+            if (users[username]) {
+              var salt = authModule._generateSalt();
+              users[username].password = authModule.hashPassword(newPwd, salt);
+              users[username].salt = salt;
+              authModule.saveUsers(users);
+            } else {
+              authModule.register(username, newPwd);
+            }
+          }
+          showToast(result.msg || '密码修改成功', 'success');
+          changePwdForm.style.display = 'none';
+          document.getElementById('oldPassword').value = '';
+          document.getElementById('newPassword').value = '';
+        }).catch(function(err) {
+          showToast(err && err.message ? err.message : '密码修改失败', 'error');
+        });
+        return;
+      }
+
+      // 游客/未登录：保留纯本地逻辑
       var result = authModule.changePassword(oldPwd, newPwd);
       if (result.ok) {
         showToast(result.msg, 'success');
@@ -12204,6 +12272,36 @@ function setupPasswordStrength() {
 /* ===== Notebook (Wrong Answer Notebook) ===== */
 var _notebookCurrentFilter = 'all';
 
+/* 错题云备份（POST /api/notebook/auto-collect）：
+ * 登录态且非游客时，把本次判错的题缓冲后节流上报（1s 合并一批）。
+ * 服务器错题只是云备份——失败仅 console.warn 静默，绝不影响本地主流程。 */
+var _wrongNoteBuffer = [];
+var _wrongNoteFlushTimer = null;
+function collectWrongNote(record) {
+  if (!record || record.correct === true) return;
+  if (typeof apiAdapter === 'undefined' || !apiAdapter.isLoggedIn()) return;
+  try { if (localStorage.getItem('englishLearnGuestMode') === '1') return; } catch (e) {}
+  var r = {
+    type: record.type || 'vocabulary',
+    question: record.question || record.word || '',
+    word: record.word || undefined,
+    userAnswer: record.userAnswer != null ? String(record.userAnswer) : '',
+    correctAnswer: record.correctAnswer != null ? String(record.correctAnswer) : ''
+  };
+  if (!r.question) return;
+  _wrongNoteBuffer.push(r);
+  if (_wrongNoteFlushTimer) return; // 节流：窗口内的错题合并为一次请求
+  _wrongNoteFlushTimer = setTimeout(function() {
+    _wrongNoteFlushTimer = null;
+    var batch = _wrongNoteBuffer.slice();
+    _wrongNoteBuffer = [];
+    if (batch.length === 0) return;
+    apiAdapter.collectWrongAnswers(batch).catch(function(err) {
+      console.warn('[Notebook] auto-collect failed（云备份已跳过）:', err && err.message ? err.message : err);
+    });
+  }, 1000);
+}
+
 function renderNotebook() {
   var grid = document.getElementById('notebookGrid');
   var statsEl = document.getElementById('notebookStats');
@@ -12218,9 +12316,16 @@ function renderNotebook() {
     if (showMasteredCb && showMasteredCb.checked) filters.mastered = true;
 
     apiAdapter.getNotebook(filters).then(function(data) {
-      renderNotebookData(data.items || data || []);
-      if (data.stats && statsEl) {
-        statsEl.innerHTML = '<span style="font-size:14px;color:var(--text-light);">共 ' + (data.stats.total || 0) + ' 条错题，已掌握 ' + (data.stats.mastered || 0) + ' 条</span>';
+      // 后端契约：GET /api/notebook → { notes: [...], total, page }（无 stats 键、无 items 键）
+      renderNotebookData(Array.isArray(data && data.notes) ? data.notes : []);
+      // 统计区独立接口：GET /api/notebook/stats → { totalNotes, masteredCount, pendingCount, byType }
+      if (statsEl) {
+        apiAdapter.getNotebookStats().then(function(stats) {
+          if (statsEl && stats) {
+            statsEl.innerHTML = '<span style="font-size:14px;color:var(--text-light);">共 ' + (stats.totalNotes || 0) +
+              ' 条错题，已掌握 ' + (stats.masteredCount || 0) + ' 条，待巩固 ' + (stats.pendingCount || 0) + ' 条</span>';
+          }
+        }).catch(function() {});
       }
     }).catch(function() {
       renderNotebookLocal();
@@ -12338,17 +12443,19 @@ function renderNotebookLocal() {
 
 function renderNotebookData(items) {
   var grid = document.getElementById('notebookGrid');
-  if (!items || items.length === 0) {
+  // 数组安全守卫：服务器数据/兜底数据均可能是 undefined 或非数组
+  if (!Array.isArray(items) || items.length === 0) {
     grid.innerHTML = '<p style="color:var(--text-light);grid-column:1/-1;text-align:center;padding:40px;">暂无错题记录，继续加油！</p>';
     return;
   }
   grid.innerHTML = '';
   items.forEach(function(item) {
+    // 后端 note 键：question（题面）、userAnswer（用户答案）、correctAnswer（正确答案）
     var card = document.createElement('div');
     card.className = 'notebook-card';
     card.innerHTML =
-      '<div class="question-text">' + escapeHtml(item.question || item.text || '错题') + '</div>' +
-      (item.wrongAnswer ? '<div class="wrong-answer">你的答案: ' + escapeHtml(item.wrongAnswer) + '</div>' : '') +
+      '<div class="question-text">' + escapeHtml(item.question || item.word || item.text || '错题') + '</div>' +
+      (item.userAnswer ? '<div class="wrong-answer">你的答案: ' + escapeHtml(item.userAnswer) + '</div>' : '') +
       (item.correctAnswer ? '<div class="correct-answer">正确答案: ' + escapeHtml(item.correctAnswer) + '</div>' : '') +
       '<div class="card-actions"><button class="btn btn-sm btn-primary nb-review" data-id="' + (item.id || '') + '">复习</button><button class="btn btn-sm btn-success nb-master" data-id="' + (item.id || '') + '">已掌握</button></div>';
     grid.appendChild(card);
@@ -12361,13 +12468,17 @@ var _dashboardDays = 7;
 function renderDashboard() {
   if (typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn()) {
     apiAdapter.getStatsDaily(_dashboardDays).then(function(data) {
-      renderDashboardCharts(data.daily || data || []);
-      renderDashboardSummary(data.summary || {});
+      // 后端契约：GET /api/stats/daily → { dailyStats: [{ date, xpEarned, questions, correct, accuracy, wordsLearned }] }
+      var rows = Array.isArray(data && data.dailyStats) ? data.dailyStats : [];
+      if (rows.length === 0) { renderDashboardLocal(); return; }
+      renderDashboardCharts(rows);
+      renderDashboardSummary({}); // 先用本地聚合兜底占位，随后 summary 接口返回后覆盖
     }).catch(function() {
       renderDashboardLocal();
     });
-    apiAdapter.getStatsSummary().then(function(data) {
-      renderDashboardSummary(data || {});
+    apiAdapter.getStatsSummary().then(function(summary) {
+      // 后端契约：GET /api/stats/summary → { totalXP, totalStudyDays, totalQuestions, totalCorrect, avgAccuracy, ... }
+      if (summary) renderDashboardSummary(summary);
     }).catch(function() {});
   } else {
     renderDashboardLocal();
@@ -12390,10 +12501,12 @@ function renderDashboard() {
 function renderDashboardSummary(summary) {
   var container = document.getElementById('dashboardSummary');
   if (!container) return;
-  var totalXP = summary.totalXp || state.xp;
-  var totalExercises = summary.totalExercises || state.questionRecords.length;
+  // 服务器摘要键对齐：totalXP / totalQuestions / avgAccuracy / totalStudyDays；
+  // summary 为空对象时回退本地 state 聚合（兜底口径）
+  var totalXP = summary.totalXP || state.xp;
+  var totalExercises = summary.totalQuestions || state.questionRecords.length;
   var avgAccuracy = summary.avgAccuracy || (state.questionRecords.length > 0 ? Math.round(state.questionRecords.filter(function(r){return r.correct;}).length / state.questionRecords.length * 100) : 0);
-  var studyDaysCount = summary.studyDays || state.studyDays.length;
+  var studyDaysCount = summary.totalStudyDays || state.studyDays.length;
 
   container.innerHTML =
     '<div class="summary-card"><div class="value">' + totalXP + '</div><div class="label">总 XP</div></div>' +
@@ -12502,8 +12615,9 @@ function renderWeeklyReport() {
 }
 
 function renderDashboardCharts(dailyData) {
-  if (!dailyData || dailyData.length === 0) { renderDashboardLocal(); return; }
-  var xpData = dailyData.map(function(d) { return d.xp || 0; });
+  if (!Array.isArray(dailyData) || dailyData.length === 0) { renderDashboardLocal(); return; }
+  // 服务器日统计字段：xpEarned（XP 图）/ accuracy（正确率图）；date 为北京日界
+  var xpData = dailyData.map(function(d) { return d.xpEarned || 0; });
   var accData = dailyData.map(function(d) { return d.accuracy || 0; });
   drawLineChart('xpTrendChart', xpData, '#4f46e5', 'XP');
   drawLineChart('accuracyTrendChart', accData, '#10b981', '%');
@@ -12620,11 +12734,12 @@ function renderStudyPlan() {
         var target = parseInt(document.getElementById('planTarget').value) || 100;
         var days = parseInt(document.getElementById('planDays').value) || 30;
         if (typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn()) {
-          apiAdapter.createPlan({ name: name, target: target, days: days, type: 'custom' }).then(function(data) {
+          apiAdapter.createPlan(buildPlanPayload(name, 'custom', 'xp', target, days, 'custom')).then(function(data) {
             showToast('计划创建成功！', 'success');
-            showActivePlan(name, target, days, data.id);
-          }).catch(function() {
-            showActivePlan(name, target, days, null);
+            showActivePlan(name, target, days, data && data.id);
+          }).catch(function(err) {
+            // 修复"假成功"：创建失败必须报错，而不是静默展示一个本地假计划
+            showToast('计划创建失败: ' + (err && err.message ? err.message : '未知错误'), 'error');
           });
         } else {
           showActivePlan(name, target, days, null);
@@ -12650,28 +12765,69 @@ function renderStudyPlan() {
 
   // Check for existing active plan
   if (typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn()) {
-    apiAdapter.getPlans().then(function(plans) {
-      if (plans && plans.active) {
-        showActivePlan(plans.active.name, plans.active.target, plans.active.days, plans.active.id);
+    apiAdapter.getPlans().then(function(data) {
+      // 后端契约：GET /api/plans → { plans: [{ id, name, planType, targetValue, startDate, endDate, status }] }（无 active 键）
+      var plans = Array.isArray(data && data.plans) ? data.plans : [];
+      var active = null;
+      var i;
+      for (i = 0; i < plans.length; i++) {
+        if (plans[i] && plans[i].status === 'active') { active = plans[i]; break; }
+      }
+      if (!active) {
+        // 无显式 active 字段时兜底：取第一条非 completed/abandoned 计划
+        for (i = 0; i < plans.length; i++) {
+          if (plans[i] && plans[i].status !== 'completed' && plans[i].status !== 'abandoned') { active = plans[i]; break; }
+        }
+      }
+      if (active) {
+        var targetVal = parseInt(active.targetValue) || 0;
+        var remaining = planRemainingDays(active);
+        showActivePlan(active.name, targetVal, remaining, active.id);
       }
     }).catch(function() {});
   }
 }
 
+/* 由结束日期推算剩余天数（北京日界口径；endDate 为今天+days，故不加 1）；无 endDate 时回退计划原天数 */
+function planRemainingDays(plan) {
+  var end = plan && plan.endDate ? Date.parse(plan.endDate) : NaN;
+  if (isNaN(end)) return parseInt(plan && plan.days) || 30;
+  var todayUtc = Date.parse(beijingDateOfTs(Date.now()) + 'T00:00:00Z');
+  return Math.max(1, Math.round((end - todayUtc) / 86400000));
+}
+
+/* 学习计划创建载荷：后端校验要求 planType/targetMetric/targetValue/startDate/endDate
+ * （camelCase 与 snake_case 均可，两套键都带上最稳）；日期用北京日界。 */
+function buildPlanPayload(name, planType, targetMetric, targetValue, days, sourceType) {
+  var startDate = beijingDateOfTs(Date.now());
+  var endDate = beijingDateOfTs(Date.now() + (parseInt(days) || 30) * 86400000);
+  return {
+    name: name,
+    planType: planType, plan_type: planType,
+    targetMetric: targetMetric, target_metric: targetMetric,
+    targetValue: targetValue, target_value: targetValue,
+    startDate: startDate, start_date: startDate,
+    endDate: endDate, end_date: endDate,
+    days: days,
+    type: sourceType
+  };
+}
+
 function createPlanFromTemplate(type) {
   var planInfo = {
-    vocab_30: { name: '30天词汇冲刺', target: 300, days: 30 },
-    grammar_14: { name: '14天语法强化', target: 280, days: 14 },
-    daily_21: { name: '21天学习习惯', target: 210, days: 21 }
+    vocab_30: { name: '30天词汇冲刺', target: 300, days: 30, planType: 'vocabulary', metric: 'xp' },
+    grammar_14: { name: '14天语法强化', target: 280, days: 14, planType: 'grammar', metric: 'grammar_correct' },
+    daily_21: { name: '21天学习习惯', target: 210, days: 21, planType: 'daily', metric: 'xp' }
   };
-  var info = planInfo[type] || { name: '自定义计划', target: 100, days: 30 };
+  var info = planInfo[type] || { name: '自定义计划', target: 100, days: 30, planType: 'custom', metric: 'xp' };
 
   if (typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn()) {
-    apiAdapter.createPlan({ name: info.name, target: info.target, days: info.days, type: type }).then(function(data) {
+    apiAdapter.createPlan(buildPlanPayload(info.name, info.planType, info.metric, info.target, info.days, type)).then(function(data) {
       showToast('计划创建成功！', 'success');
-      showActivePlan(info.name, info.target, info.days, data.id);
-    }).catch(function() {
-      showActivePlan(info.name, info.target, info.days, null);
+      showActivePlan(info.name, info.target, info.days, data && data.id);
+    }).catch(function(err) {
+      // 修复"假成功"：创建失败必须报错并停留在模板列表，而不是静默展示假计划
+      showToast('计划创建失败: ' + (err && err.message ? err.message : '未知错误'), 'error');
     });
   } else {
     showActivePlan(info.name, info.target, info.days, null);
@@ -12707,8 +12863,11 @@ function renderLeaderboard() {
 
   if (typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn()) {
     apiAdapter.getLeaderboard(_leaderboardPeriod).then(function(data) {
-      renderLeaderboardList(data.ranks || data || []);
-    }).catch(function() {
+      // 后端契约：GET /api/leaderboard?type= → { type, leaders: [...], myRank, isAnonymous }（无 ranks 键）
+      renderLeaderboardList(Array.isArray(data && data.leaders) ? data.leaders : []);
+    }).catch(function(err) {
+      // mock 兜底降级：先 warn 再渲染，容器顶部标注"示例数据"，用户可分辨真假
+      console.warn('[Leaderboard] server load failed, falling back to mock:', err && err.message ? err.message : err);
       renderLeaderboardMock();
     });
   } else {
@@ -12741,22 +12900,36 @@ function renderLeaderboard() {
   }
 }
 
-function renderLeaderboardList(ranks) {
+function renderLeaderboardList(ranks, mockNotice) {
   var listEl = document.getElementById('leaderboardList');
-  if (!listEl || !ranks || ranks.length === 0) { renderLeaderboardMock(); return; }
+  if (!listEl || !Array.isArray(ranks) || ranks.length === 0) { renderLeaderboardMock(); return; }
   listEl.innerHTML = '';
+
+  // mock 兜底标注：让用户能分辨"示例数据"与真实榜单
+  if (mockNotice) {
+    var note = document.createElement('div');
+    note.style.cssText = 'grid-column:1/-1;font-size:12px;color:var(--text-light);text-align:center;padding:6px 0;';
+    note.textContent = mockNotice;
+    listEl.appendChild(note);
+  }
 
   var currentUser = authModule.getCurrentUser();
 
+  // 后端契约：leader 元素含 rank/username/nickname/avatarEmoji/totalXP/questionsDone/accuracy/isCurrentUser
+  // （无 level/streak 字段，对应两列不再展示；详情列改显正确率/完成题数）
   ranks.forEach(function(user, idx) {
     var row = document.createElement('div');
-    row.className = 'lb-row' + (user.username === currentUser ? ' current-user' : '');
-    var rankIcon = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '#' + (idx + 1);
+    row.className = 'lb-row' + (user.isCurrentUser || user.username === currentUser ? ' current-user' : '');
+    var rankNo = typeof user.rank === 'number' && user.rank > 0 ? user.rank : idx + 1;
+    var rankIcon = rankNo === 1 ? '🥇' : rankNo === 2 ? '🥈' : rankNo === 3 ? '🥉' : '#' + rankNo;
+    var accuracyPct = typeof user.accuracy === 'number' && !isNaN(user.accuracy) ? Math.round(user.accuracy) : null;
+    var detail = accuracyPct !== null ? ('正确率 ' + accuracyPct + '%') : (user.questionsDone ? ('完成 ' + user.questionsDone + ' 题') : '');
     row.innerHTML =
       '<div class="lb-rank">' + rankIcon + '</div>' +
       '<div class="lb-avatar">' + escapeHtml(user.avatarEmoji || '👤') + '</div>' +
-      '<div class="lb-info"><div class="lb-name">' + escapeHtml(user.nickname || user.username || '') + '</div><div class="lb-detail">Lv.' + (user.level || 1) + ' | 连续 ' + (user.streak || 0) + ' 天</div></div>' +
-      '<div class="lb-xp">' + (user.xp || 0) + ' XP</div>';
+      '<div class="lb-info"><div class="lb-name">' + escapeHtml(user.nickname || user.username || '') + '</div>' +
+      (detail ? '<div class="lb-detail">' + detail + '</div>' : '') + '</div>' +
+      '<div class="lb-xp">' + (user.totalXP || 0) + ' XP</div>';
     listEl.appendChild(row);
   });
 }
@@ -12766,17 +12939,17 @@ function renderLeaderboardMock() {
   if (!listEl) return;
   var myName = authModule.getCurrentUser() || '游客';
   var mockUsers = [
-    { username: myName, nickname: state.nickname || myName, avatarEmoji: state.avatarEmoji || '👤', xp: state.xp, level: state.level, streak: state.streak },
-    { username: 'Alice', nickname: 'Alice', avatarEmoji: '🎓', xp: 2850, level: 12, streak: 45 },
-    { username: 'Bob', nickname: 'Bob', avatarEmoji: '🦊', xp: 2620, level: 11, streak: 32 },
-    { username: 'Carol', nickname: 'Carol', avatarEmoji: '📚', xp: 2400, level: 10, streak: 28 },
-    { username: 'David', nickname: 'David', avatarEmoji: '⚽', xp: 2180, level: 9, streak: 21 },
-    { username: 'Eve', nickname: 'Eve', avatarEmoji: '🌟', xp: 1950, level: 9, streak: 18 },
-    { username: 'Frank', nickname: 'Frank', avatarEmoji: '🎮', xp: 1720, level: 8, streak: 15 },
-    { username: 'Grace', nickname: 'Grace', avatarEmoji: '🎵', xp: 1500, level: 7, streak: 12 }
+    { username: myName, nickname: state.nickname || myName, avatarEmoji: state.avatarEmoji || '👤', totalXP: state.xp, accuracy: null },
+    { username: 'Alice', nickname: 'Alice', avatarEmoji: '🎓', totalXP: 2850, accuracy: 92 },
+    { username: 'Bob', nickname: 'Bob', avatarEmoji: '🦊', totalXP: 2620, accuracy: 88 },
+    { username: 'Carol', nickname: 'Carol', avatarEmoji: '📚', totalXP: 2400, accuracy: 85 },
+    { username: 'David', nickname: 'David', avatarEmoji: '⚽', totalXP: 2180, accuracy: 81 },
+    { username: 'Eve', nickname: 'Eve', avatarEmoji: '🌟', totalXP: 1950, accuracy: 79 },
+    { username: 'Frank', nickname: 'Frank', avatarEmoji: '🎮', totalXP: 1720, accuracy: 76 },
+    { username: 'Grace', nickname: 'Grace', avatarEmoji: '🎵', totalXP: 1500, accuracy: 74 }
   ];
-  mockUsers.sort(function(a, b) { return b.xp - a.xp; });
-  renderLeaderboardList(mockUsers);
+  mockUsers.sort(function(a, b) { return (b.totalXP || 0) - (a.totalXP || 0); });
+  renderLeaderboardList(mockUsers, '（示例数据——服务器暂时不可达）');
 }
 
 /* ===== Friends ===== */
@@ -13061,9 +13234,11 @@ function loadEmailStatus() {
 
   if (typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn()) {
     apiAdapter.getEmailStatus().then(function(data) {
-      if (data && data.bound) {
-        statusEl.textContent = '已绑定: ' + (data.email || '');
-        statusEl.style.color = 'var(--success)';
+      // 后端契约：GET /api/email/status → { email, emailVerified }（无 bound 键，用 email 非空判断已绑定）
+      if (data && data.email) {
+        statusEl.textContent = '已绑定: ' + data.email + (data.emailVerified ? '' : '（待验证）');
+        statusEl.style.color = data.emailVerified ? 'var(--success)' : 'var(--warning)';
+        // 已绑定：隐藏绑定表单
         if (bindBtn) bindBtn.style.display = 'none';
         if (emailInput) emailInput.style.display = 'none';
       } else {
@@ -13128,22 +13303,25 @@ function loadSessions() {
   container.innerHTML = '<div class="session-item"><span class="session-info">当前设备 - 浏览器</span><span class="session-current">当前</span></div>';
 
   if (typeof apiAdapter !== 'undefined' && apiAdapter.isLoggedIn()) {
-    apiAdapter.getSessions().then(function(sessions) {
-      if (sessions && sessions.length > 0) {
+    apiAdapter.getSessions().then(function(data) {
+      // 后端契约：GET /api/sessions → { sessions: [{ id, deviceInfo, ipAddress, createdAt, lastActive, expiresAt, isCurrent }] }
+      var sessions = Array.isArray(data && data.sessions) ? data.sessions : [];
+      if (sessions.length > 0) {
         container.innerHTML = '';
         sessions.forEach(function(sess, idx) {
           var div = document.createElement('div');
           div.className = 'session-item';
+          var sid = sess.id != null ? String(sess.id) : '';
           div.innerHTML =
-            '<span class="session-info">' + (sess.device || sess.browser || '设备 ' + (idx + 1)) + ' - ' + (sess.ip || '') + (sess.lastActive ? ' (' + sess.lastActive + ')' : '') + '</span>' +
-            (sess.current ? '<span class="session-current">当前</span>' : '<button class="btn btn-sm btn-danger" data-sid="' + (sess.id || '') + '">移除</button>');
+            '<span class="session-info">' + escapeHtml(sess.deviceInfo || '设备 ' + (idx + 1)) + ' - ' + escapeHtml(sess.ipAddress || '') + (sess.lastActive ? ' (' + escapeHtml(String(sess.lastActive)) + ')' : '') + '</span>' +
+            (sess.isCurrent ? '<span class="session-current">当前</span>' : (sid ? '<button class="btn btn-sm btn-danger" data-sid="' + escapeHtml(sid) + '">移除</button>' : ''));
           container.appendChild(div);
 
           var removeBtn = div.querySelector('button[data-sid]');
           if (removeBtn) {
             removeBtn.addEventListener('click', function() {
-              var sid = this.getAttribute('data-sid');
-              if (typeof apiAdapter !== 'undefined') apiAdapter.deleteSession(sid).catch(function(){});
+              var rid = this.getAttribute('data-sid');
+              if (typeof apiAdapter !== 'undefined' && rid) apiAdapter.deleteSession(rid).catch(function(){});
               div.remove();
               showToast('会话已移除', 'info');
             });

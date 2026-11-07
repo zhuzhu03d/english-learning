@@ -43,21 +43,29 @@ var apiAdapter = {
       body: body ? JSON.stringify(body) : undefined
     }).then(function(res) {
       if (res.status === 401) {
-        self.setToken(null);
-        var guestMode = localStorage.getItem('englishLearnGuestMode') === '1';
-        if (typeof showToast === 'function') {
-          showToast(guestMode ? '游客模式下无法使用该功能，注册登录后解锁' : '登录已过期，请重新登录', 'warning');
-        }
-        var overlay = document.getElementById('authOverlay');
-        if (overlay && !guestMode) overlay.style.display = 'flex';
-        throw new Error('认证已过期');
+        /* 401 语义甄别：auth 凭证域（login/change-password/account）的 401 是
+         * 凭证错误而非会话过期——透传 body.error（如"用户名或密码错误"），不清 token 不弹登录框。
+         * 仅当 error 文案含"失效/过期"（authenticateToken 中间件的"会话已失效，请重新登录"）
+         * 或非 auth 凭证路径（token 校验失败）才走清 token + 登录框流程。 */
+        var isCredentialPath = /^\/api\/auth\/(login|change-password|account)$/.test(path);
+        return res.json().catch(function() { return {}; }).then(function(body) {
+          var msg = (body && body.error) ? String(body.error) : '';
+          if (isCredentialPath && !/失效|过期/.test(msg)) {
+            throw new Error(msg || '用户名或密码错误');
+          }
+          self.setToken(null);
+          var guestMode = localStorage.getItem('englishLearnGuestMode') === '1';
+          if (typeof showToast === 'function') {
+            showToast(guestMode ? '游客模式下无法使用该功能，注册登录后解锁' : (/失效|过期/.test(msg) ? msg : '登录已过期，请重新登录'), 'warning');
+          }
+          var overlay = document.getElementById('authOverlay');
+          if (overlay && !guestMode) overlay.style.display = 'flex';
+          throw new Error(msg || '认证已过期');
+        });
       }
       if (!res.ok) {
-        return res.json().then(function(err) {
-          throw new Error(err.error || '服务器错误');
-        }).catch(function(e) {
-          if (e.message !== '认证已过期') throw e;
-          throw e;
+        return res.json().catch(function() { return {}; }).then(function(err) {
+          throw new Error((err && err.error) || ('服务器错误 (' + res.status + ')'));
         });
       }
       self._online = true;
