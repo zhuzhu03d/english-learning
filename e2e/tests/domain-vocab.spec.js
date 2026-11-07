@@ -9,10 +9,10 @@ test.describe('领域词汇', () => {
     await page.getByRole('tab', { name: '领域词汇' }).click();
   });
 
-  test('五个领域加载，词表渲染 15 词带音标/中文/例句', async ({ page }) => {
+  test('七个领域加载（含考试·雅思/托福），词表渲染 15 词带音标/中文/例句', async ({ page }) => {
     await expect(page.locator('#domainSelect')).toHaveValue('0');
     const options = page.locator('#domainSelect option');
-    await expect(options).toHaveCount(5);
+    await expect(options).toHaveCount(7);
     // 默认第一个子类词表渲染
     await expect(page.locator('#domainWordList .domain-word-row')).toHaveCount(15);
     await expect(page.locator('.dw-word').first()).toBeVisible();
