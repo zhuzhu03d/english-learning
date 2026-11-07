@@ -18,6 +18,7 @@ var { Hono } = require('hono');
 var { authenticateToken } = require('../middleware/auth');
 var { requireAdmin } = require('../middleware/admin');
 var { msToSqlite } = require('../utils/sqlite-date');
+var { escapeLike } = require('../utils/escape-like'); // 审计 🟡-3 同款：LIKE 通配符转义成对出现
 
 var router = new Hono();
 
@@ -38,8 +39,9 @@ router.get('/users', async function(c) {
   var params = [];
 
   if (search) {
-    whereClause += ' AND (u.username LIKE ? OR u.email LIKE ?)';
-    params.push('%' + search + '%', '%' + search + '%');
+    whereClause += " AND (u.username LIKE ? ESCAPE '\\' OR u.email LIKE ? ESCAPE '\\')";
+    var safeSearch = escapeLike(search);
+    params.push('%' + safeSearch + '%', '%' + safeSearch + '%');
   }
   if (roleFilter && ['user', 'admin'].indexOf(roleFilter) !== -1) {
     whereClause += ' AND u.role = ?';
@@ -250,8 +252,8 @@ router.get('/logs', async function(c) {
   var params = [];
 
   if (actionFilter) {
-    whereClause += ' AND action LIKE ?';
-    params.push('%' + actionFilter + '%');
+    whereClause += " AND action LIKE ? ESCAPE '\\'";
+    params.push('%' + escapeLike(actionFilter) + '%');
   }
   if (userIdFilter) {
     whereClause += ' AND user_id = ?';
