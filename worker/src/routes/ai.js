@@ -2,8 +2,7 @@
 
 /* ===== /api/ai 路由 =====
  * 自 server/routes/ai.js 移植：chat 代理（glm-4-flash）/ api-key 保存 / 状态查询。
- * 差异：encrypt/decrypt 异步 + keyHex 显式传参；aiLimiter（10 req/min）
- * 归 Block 12 Workers Rate Limiting binding。
+ * 差异：encrypt/decrypt 异步 + keyHex 显式传参。
  *
  * 平台托管模式（用户价值加固 2026-11）：
  *   站长配置 secret PLATFORM_GLM_TOKEN（glm-4-flash 免费模型）后，
@@ -14,10 +13,22 @@
 
 var { Hono } = require('hono');
 var { authenticateToken } = require('../middleware/auth');
+var { createRateLimiter } = require('../middleware/ratelimit');
 var { encrypt, decrypt } = require('../utils/encryption');
 var { todayUtc } = require('../utils/sqlite-date');
 
 var router = new Hono();
+
+/* ===== chat 限流（Block 12 落地）：10 次/分钟/用户（旧 aiLimiter 口径）=====
+ * 挂在 authenticateToken 之后：键为 userId（未登录请求被 401 挡下、不占限流桶，
+ * 也无法伪造 userId 挤占他人配额）。实现为内存固定窗口（每 isolate 一份），
+ * Block 14 切官方 Rate Limiting binding（详见 middleware/ratelimit.js 选型注释）。 */
+var aiChatLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 10,
+  key: function(c) { return 'ai:user:' + c.get('userId'); },
+  message: 'AI 请求过于频繁，请稍后再试'
+});
 
 var DEFAULT_DAILY_LIMIT = 20;
 
@@ -47,8 +58,8 @@ function mapGlmError(data) {
   return errMsg;
 }
 
-/* POST /api/ai/chat - GLM 代理（自有 key 优先，平台 key 兜底 + 日限额） */
-router.post('/chat', authenticateToken, async function(c) {
+/* POST /api/ai/chat - GLM 代理（自有 key 优先，平台 key 兜底 + 日限额 + 分钟级限流） */
+router.post('/chat', authenticateToken, aiChatLimiter, async function(c) {
   var db = c.get('db');
   var userId = c.get('userId');
   var body = await c.req.json().catch(function() { return {}; });

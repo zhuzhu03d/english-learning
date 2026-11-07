@@ -31,6 +31,23 @@ migrations_dir = "migrations"
 binding = "UPLOADS"
 bucket_name = "english-learning-uploads"
 
-# ===== 限流（Block 12 启用，替代 express-rate-limit）=====
-# Workers Rate Limiting binding 为最终方案；届时按 loginLimiter/authLimiter/
-# strictAuthLimiter/generalLimiter 的额度配置。Block 1 不启用以免 wrangler 版本兼容问题。
+# ===== 限流（Block 12 已落地：内存固定窗口中间件）=====
+# 已挂载：/api/auth/login 5/min/IP、/api/auth/register 15/min/IP、/api/ai/chat 10/min/user
+# （额度对齐旧栈 server/middleware/rateLimiter.js；实现在 src/middleware/ratelimit.js）。
+#
+# TODO Block 14：切官方 Rate Limiting binding（跨 isolate 全局精确计数）。
+# 本机 wrangler 4.158.0 只支持【已废弃的 beta 形态】——[[ratelimits]] /
+# [[unsafe.bindings]] type="ratelimit" 均要求 namespace_id + simple.{limit, period∈{10,60}}，
+# 且 period 只有 10/60 秒两档（5/5min 的 forgot-password 严格档无法表达）；
+# 现代 GA 形态（裸 binding + 代码侧 limit({key, rate, period})）在该版本的配置转换层
+# （cli.js convertConfigToBindings case "ratelimit" 无条件读 binding.simple.limit）直接 TypeError。
+# 故 Block 12 未启用 binding，内存限流为免费层可接受的近似：计数每 isolate 一份，
+# 多实例时公网实际额度 ≈ 配置值 × N（实例数）。
+# 切换步骤（middleware/ratelimit.js 已预留升级缝，代码零改动）：
+#   1. 升级/确认 wrangler 支持 GA 形态后，在本文件加：
+#        [[unsafe.bindings]]
+#        name = "RATE_LIMITER"
+#        type = "ratelimit"
+#   2. 部署后 env.RATE_LIMITER 存在，middleware/ratelimit.js 自动改走
+#      binding.limit({ key, rate, period })，额度表不变（binding fail-open）。
+#   3. 顺带评估 generalLimiter（旧 300/min，Block 12 未做，见限流落地报告）。

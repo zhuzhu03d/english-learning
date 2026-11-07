@@ -5,11 +5,11 @@
  * register / login / change-password / me / profile / account / logout。
  * 方言差异：DATE_ADD(NOW(), INTERVAL ? SECOND) → datetime('now', ?)；
  * locked_until 为 UTC 字符串，比较经 sqliteDateToMs。
- * 限流挂载（loginLimiter/authLimiter）归 Block 12（Workers Rate Limiting binding）。
  */
 
 var { Hono } = require('hono');
 var { authenticateToken, generateToken } = require('../middleware/auth');
+var { createRateLimiter, clientIp } = require('../middleware/ratelimit');
 var { hashPassword, verifyPassword } = require('../utils/password');
 var { sha256Hex } = require('../utils/jwt');
 var { logOperation } = require('../utils/logger');
@@ -17,6 +17,24 @@ var { validatePasswordStrength } = require('../utils/password-policy');
 var StateService = require('../services/state.service');
 
 var router = new Hono();
+
+/* ===== 限流（Block 12 落地，额度对齐旧栈 rateLimiter.js）=====
+ * login：5 次/分钟/IP（旧 loginLimiter）；register：15 次/分钟/IP（旧 authLimiter 同量级）。
+ * 实现为内存固定窗口（每 isolate 一份，多实例放大 N 倍），Block 14 切官方
+ * Rate Limiting binding（详见 src/middleware/ratelimit.js 选型注释 / wrangler.toml TODO）。
+ * 限流器排在 handler 之前、不读请求体，超限请求在业务逻辑前即被 429 短路。 */
+var loginLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 5,
+  key: function(c) { return 'login:' + clientIp(c); },
+  message: '登录尝试过多，请稍后再试'
+});
+var registerLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 15,
+  key: function(c) { return 'register:' + clientIp(c); },
+  message: '注册请求过于频繁，请稍后再试'
+});
 
 /* SQLite datetime('now') 为 UTC 'YYYY-MM-DD HH:MM:SS' 字符串；
  * 锁定比较统一走 UTC 毫秒，避免依赖引擎对非 ISO 格式的解析行为 */
@@ -30,7 +48,7 @@ function requestInfo(c) {
 }
 
 /* POST /api/auth/register */
-router.post('/register', async function(c) {
+router.post('/register', registerLimiter, async function(c) {
   var db = c.get('db');
   var body = await c.req.json().catch(function() { return {}; });
   var username = (body.username || '').trim();
@@ -70,7 +88,7 @@ router.post('/register', async function(c) {
 });
 
 /* POST /api/auth/login */
-router.post('/login', async function(c) {
+router.post('/login', loginLimiter, async function(c) {
   var db = c.get('db');
   var body = await c.req.json().catch(function() { return {}; });
   var username = (body.username || '').trim();
