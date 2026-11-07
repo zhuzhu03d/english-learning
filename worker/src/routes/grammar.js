@@ -71,9 +71,13 @@ function _compareGrammarAnswer(userAnswer, correctAnswer, questionType) {
       return String(userAnswer).trim().toLowerCase() === String(correctAnswer).trim().toLowerCase();
 
     case 'fill_blank':
-      // 填空题允许轻微变体
+      // 填空题允许轻微变体；清洗后任一侧为空串（或 userClean 长度<2）直接判错
+      // （防 '???'/'123' 清洗成空串借 `'' === ''` 蹭分、防单字符答案借包含匹配蹭分）
       var userClean = String(userAnswer).trim().toLowerCase().replace(/[^a-z\s]/g, '');
       var correctClean = String(correctAnswer).trim().toLowerCase().replace(/[^a-z\s]/g, '');
+      if (userClean.length === 0 || correctClean.length === 0 || userClean.length < 2) {
+        return false;
+      }
       return userClean === correctClean ||
              correctClean.indexOf(userClean) !== -1 ||
              userClean.indexOf(correctClean) !== -1;
@@ -379,11 +383,13 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(c) {
   }
 
   // ---- 读段 2：一次 WHERE id IN (...) 批量查题目（审计 P3c）----
-  var questionMap = {}; // id -> { topic_id, correct_answer, xp_reward }
+  var questionMap = {}; // id -> { topic_id, correct_answer, xp_reward, question_type }
   if (uniqueQuestionIds.length > 0) {
     var ph = uniqueQuestionIds.map(function() { return '?'; }).join(',');
+    // 补取 question_type（0014 schema NOT NULL DEFAULT 'multiple_choice'）：
+    // 判分以服务端题型为准，客户端声明的 questionType/exerciseType 不可信
     var qResult = await db.execute(
-      'SELECT id, topic_id, correct_answer, xp_reward FROM grammar_exercises WHERE id IN (' + ph + ')',
+      'SELECT id, topic_id, correct_answer, xp_reward, question_type FROM grammar_exercises WHERE id IN (' + ph + ')',
       uniqueQuestionIds
     );
     for (var qr = 0; qr < qResult[0].length; qr++) {
@@ -413,7 +419,9 @@ router.post('/quiz/:sessionId/submit', authenticateToken, async function(c) {
     var xpReward = question.xp_reward || 5;
     totalXpPool += xpReward;
 
-    var isCorrect = _compareGrammarAnswer(answer.selectedAnswer, question.correct_answer, answer.questionType || answer.exerciseType);
+    // 判分只用服务端 question.question_type（客户端可借声明 fill_blank 走宽松
+    // 匹配对 multiple_choice 题刷分）；NULL 防御回退 schema 默认 multiple_choice
+    var isCorrect = _compareGrammarAnswer(answer.selectedAnswer, question.correct_answer, question.question_type || 'multiple_choice');
     var isCorrectInt = isCorrect ? 1 : 0;
 
     if (isCorrect) {

@@ -89,7 +89,7 @@ function vocabEnv(extra) {
     { match: /INSERT INTO vocabulary /, result: ok.insert(50) },
     { match: /FROM user_vocabulary_list ul INNER JOIN vocabulary v ON v\.id = ul\.word_id WHERE ul\.user_id = \? ORDER BY ul\.added_at ASC/, result: ok.select([{ word: 'apple', phonetic: '/w/', part_of_speech: 'n.', definition: 'd', translation: '中', level: 'A1', category: 'food', example_sentence: 'ex' }]) },
     { match: /FROM vocabulary v LEFT JOIN user_vocabulary_list ul/, result: ok.select([{ id: 1, word: 'apple', user_mastery: 2, is_favorite: 0 }]) },
-    { match: /WHERE word LIKE \? ORDER BY CASE WHEN word = \?/, result: ok.select([{ id: 1, word: 'apple', translation: '中', phonetic: '/w/', level: 'A1' }]) }
+    { match: /WHERE word LIKE \? ESCAPE '\\' ORDER BY CASE WHEN word = \?/, result: ok.select([{ id: 1, word: 'apple', translation: '中', phonetic: '/w/', level: 'A1' }]) }
   ];
   if (extra) { routes = extra.concat(routes); }
   return makeEnv(routes);
@@ -407,6 +407,35 @@ describe('POST /api/vocabulary/import', function() {
     expect(ins).toBeDefined();
     expect(ins.params).toEqual(['freshword', 'd', '新词', 'noun', 'A2', 'general']);
   });
+
+  test('投毒防护：XSS/超长/非法 level 词条 → skipped + 原因收集，不炸整批；正常词条入库', async function() {
+    var env = vocabEnv();
+    var res = await buildApp().request('/api/vocabulary/import', await authedRequest('POST', '/api/vocabulary/import', {
+      words: [
+        { word: '<script>alert(1)</script>', definition: 'xss' },   // word 非法字符
+        { word: 'a'.repeat(101), definition: 'too long' },          // word 超 100
+        { word: 'longdef', definition: 'x'.repeat(501) },           // definition 超 500
+        { word: 'badlevel', level: 'Z9' },                          // 非法 level
+        { word: '' },                                               // word 必填
+        { word: 'goodword', definition: 'd', translation: '好词', level: 'B1' } // 合法
+      ]
+    }), env.env);
+    expect(res.status).toBe(201);
+    var body = await res.json();
+    expect(body.imported).toBe(1);
+    expect(body.skipped).toBe(5);
+    expect(body.errors).toEqual([
+      { word: '<script>alert(1)</script>', reason: 'word 含非法字符' },
+      { word: 'a'.repeat(100), reason: 'word 超过 100 字符' }, // 回显截断至 100
+      { word: 'longdef', reason: 'definition 超过 500 字符' },
+      { word: 'badlevel', reason: 'level 非法（可选 A1/A2/B1/B2/C1/C2）' },
+      { word: '', reason: 'word 必填' }
+    ]);
+    // 仅合法词条入库（复用 CSV 路径同款白名单与 trim 口径）
+    var ins = env.binding.calls.filter(function(x) { return /INSERT INTO vocabulary /.test(x.sql); });
+    expect(ins).toHaveLength(1);
+    expect(ins[0].params).toEqual(['goodword', 'd', '好词', 'noun', 'B1', 'general']);
+  });
 });
 
 describe('POST /api/vocabulary/import/csv', function() {
@@ -479,13 +508,28 @@ describe('GET /api/vocabulary/search & /autocomplete', function() {
     expect((await res.json()).error).toBe('请输入搜索内容');
   });
 
-  test('autocomplete：前缀绑定', async function() {
+  test('autocomplete：前缀绑定 + ESCAPE 方言（两个 LIKE 成对转义）', async function() {
     var env = vocabEnv();
     var res = await buildApp().request('/api/vocabulary/autocomplete?q=ap', await authedRequest('GET', '/api/vocabulary/autocomplete'), env.env);
     expect(res.status).toBe(200);
     expect((await res.json()).suggestions).toHaveLength(1);
-    var call = env.binding.calls.filter(function(x) { return /WHERE word LIKE \? ORDER BY CASE/.test(x.sql); })[0];
+    var call = env.binding.calls.filter(function(x) { return /WHERE word LIKE \? ESCAPE/.test(x.sql); })[0];
     expect(call.params).toEqual(['ap%', 'ap', 'ap%']);
+    // WHERE 前缀 LIKE 与 ORDER BY CASE 内前缀排序 LIKE 均带 ESCAPE '\'
+    expect(call.sql.split("ESCAPE '\\'").length - 1).toBe(2);
+  });
+
+  test('autocomplete：q 含通配符按字面查找（escapeLike 转义，不命中正常词）', async function() {
+    var env = vocabEnv();
+    var r1 = await buildApp().request('/api/vocabulary/autocomplete?q=' + encodeURIComponent('%'), await authedRequest('GET', '/api/vocabulary/autocomplete'), env.env);
+    expect(r1.status).toBe(200);
+    var call1 = env.binding.calls.filter(function(x) { return /WHERE word LIKE \? ESCAPE/.test(x.sql); })[0];
+    expect(call1.params[0]).toBe('\\%%'); // \%% → 字面 % 前缀匹配，非全表通配
+    expect(call1.params[1]).toBe('%');
+    var r2 = await buildApp().request('/api/vocabulary/autocomplete?q=' + encodeURIComponent('_'), await authedRequest('GET', '/api/vocabulary/autocomplete'), env.env);
+    expect(r2.status).toBe(200);
+    var call2 = env.binding.calls.filter(function(x) { return /WHERE word LIKE \? ESCAPE/.test(x.sql); })[1];
+    expect(call2.params[0]).toBe('\\_%'); // \_% → 字面 _ 前缀，非单字任意
   });
 
   test('autocomplete：空 q → { suggestions: [] } 不查库', async function() {

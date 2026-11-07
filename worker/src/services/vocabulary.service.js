@@ -1,5 +1,26 @@
 var { escapeLike } = require('../utils/escape-like');
 
+/* batchImport 对象词条校验（复用 routes/vocabulary.js CSV 路径 parseVocabularyImport
+ * 的 word 口径 + 长度上限）：word 必填/字符白名单/≤100；definition/translation/
+ * category ≤500；partOfSpeech ≤50；level ∈ A1-C2。非法返回原因文案，合法返回 null。
+ * （审计 P1：对象路径原样 INSERT 任意 word/level，可向词库投毒 XSS/超长载荷） */
+var IMPORT_WORD_REGEX = /^[a-zA-Z\s\-']+$/;
+var IMPORT_VALID_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+function _validateImportWord(item) {
+  var word = typeof item.word === 'string' ? item.word.trim() : '';
+  if (!word) return 'word 必填';
+  if (word.length > 100) return 'word 超过 100 字符';
+  if (!IMPORT_WORD_REGEX.test(word)) return 'word 含非法字符';
+  if (String(item.definition || '').trim().length > 500) return 'definition 超过 500 字符';
+  if (String(item.translation || '').trim().length > 500) return 'translation 超过 500 字符';
+  if (String(item.category || '').trim().length > 500) return 'category 超过 500 字符';
+  if (String(item.partOfSpeech || '').trim().length > 50) return 'partOfSpeech 超过 50 字符';
+  var level = String(item.level || 'A2').trim().toUpperCase();
+  if (IMPORT_VALID_LEVELS.indexOf(level) === -1) return 'level 非法（可选 ' + IMPORT_VALID_LEVELS.join('/') + '）';
+  return null;
+}
+
 /**
  * VocabularyService — 自 server/services/vocabulary.service.js 移植（Wave1-泳道①）。
  *
@@ -333,29 +354,43 @@ var VocabularyService = {
           if (item.id) {
             wordId = item.id;
           } else if (item.word) {
-            // 先查批量 Map，不存在则单独 INSERT 创建
+            // 投毒防护：与 CSV 路径同款校验，非法词条跳过该条并记录原因（不炸整批）
+            var invalidReason = _validateImportWord(item);
+            if (invalidReason) {
+              skipped++;
+              errors.push({ word: String(item.word).substring(0, 100), reason: invalidReason });
+              continue;
+            }
+            // 先查批量 Map，不存在则单独 INSERT 创建（写入值与 CSV 路径一致：trim + 白名单）
             wordId = vocabIdMap.get(item.word) || null;
             if (!wordId) {
               var ins = (await db.execute(
                 'INSERT INTO vocabulary (word, definition, translation, part_of_speech, level, category, difficulty, frequency) ' +
                 'VALUES (?, ?, ?, ?, ?, ?, 1, 0)',
                 [
-                  item.word,
-                  item.definition || '',
-                  item.translation || '',
-                  item.partOfSpeech || 'noun',
-                  (item.level || 'A2').toUpperCase(),
-                  item.category || 'general'
+                  item.word.trim(),
+                  (item.definition || '').trim(),
+                  (item.translation || '').trim(),
+                  (item.partOfSpeech || '').trim() || 'noun',
+                  (item.level || '').trim().toUpperCase() || 'A2',
+                  (item.category || '').trim() || 'general'
                 ]
               ))[0];
               wordId = ins.insertId;
               vocabIdMap.set(item.word, wordId); // 后续重复词直接命中
             }
+          } else {
+            // 对象既无 id 也无 word：无法定位词条，记原因后跳过
+            skipped++;
+            errors.push({ word: '', reason: 'word 必填' });
+            continue;
           }
         }
 
         if (!wordId) {
           skipped++;
+          // 残余非法形态（null/0 等非词 ID、非字符串、非对象）也留痕
+          errors.push({ word: String(item === undefined || item === null ? '' : item).substring(0, 100), reason: '词条格式非法' });
           continue;
         }
 

@@ -21,6 +21,7 @@ var VocabularyService = require('../services/vocabulary.service');
 var SRSService = require('../services/srs.service');
 var SRS = require('../services/srs.service').SRS;
 var { authenticateToken } = require('../middleware/auth');
+var { escapeLike } = require('../utils/escape-like');
 
 var router = new Hono();
 
@@ -836,10 +837,13 @@ router.get('/autocomplete', authenticateToken, async function(c) {
     }
     if (query.length > 50) query = query.substring(0, 50);
 
+    // 审计 🟡-3 同款：LIKE 通配符转义 + ESCAPE '\' 成对出现（q='%'/'_' 按字面匹配，
+    // 不再全表命中）；与前缀排序第二个 LIKE 一并处理
+    var prefixPattern = escapeLike(query) + '%';
     var suggestions = (await db.execute(
       'SELECT id, word, translation, phonetic, level FROM vocabulary ' +
-      'WHERE word LIKE ? ORDER BY CASE WHEN word = ? THEN 0 WHEN word LIKE ? THEN 1 ELSE 2 END, LENGTH(word) ASC LIMIT 10',
-      [query + '%', query, query + '%']
+      "WHERE word LIKE ? ESCAPE '\\' ORDER BY CASE WHEN word = ? THEN 0 WHEN word LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END, LENGTH(word) ASC LIMIT 10",
+      [prefixPattern, query, prefixPattern]
     ))[0];
 
     return c.json({ suggestions: suggestions });

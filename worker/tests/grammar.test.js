@@ -253,8 +253,8 @@ describe('POST /api/grammar/quiz/start', function() {
 describe('POST /api/grammar/quiz/:sessionId/submit（事务重设计）', function() {
   var sessionRow = { id: 55, user_id: USER_ID, quiz_type: 'grammar', status: 'in_progress', total_questions: 2, topic_id: null };
   var twoExercises = [
-    { id: 101, topic_id: 1, correct_answer: 'goes', xp_reward: 5 },
-    { id: 102, topic_id: 2, correct_answer: 'went', xp_reward: 5 }
+    { id: 101, topic_id: 1, question_type: 'multiple_choice', correct_answer: 'goes', xp_reward: 5 },
+    { id: 102, topic_id: 2, question_type: 'multiple_choice', correct_answer: 'went', xp_reward: 5 }
   ];
 
   function submitEnv(opts) {
@@ -430,13 +430,66 @@ describe('POST /api/grammar/quiz/:sessionId/submit（事务重设计）', functi
   test('sentence_ordering 畸形 JSON → 按答错计（200 非 500）', async function() {
     var env = submitEnv({
       session: [Object.assign({}, sessionRow, { total_questions: 1 })],
-      exercises: [{ id: 101, topic_id: 1, correct_answer: '["I","go"]', xp_reward: 5 }]
+      exercises: [{ id: 101, topic_id: 1, question_type: 'sentence_ordering', correct_answer: '["I","go"]', xp_reward: 5 }]
     });
     var res = await buildApp().request('/api/grammar/quiz/55/submit', await authedRequest('POST', '/api/grammar/quiz/55/submit', {
       answers: [{ questionId: 101, selectedAnswer: 'not-json{{{', questionType: 'sentence_ordering' }]
     }), env.env);
     expect(res.status).toBe(200);
     expect((await res.json()).results[0].isCorrect).toBe(false);
+  });
+
+  test('判分防刷分：客户端伪报 questionType=fill_blank 对 multiple_choice 题不生效（服务端题型判错）', async function() {
+    var env = submitEnv({
+      session: [Object.assign({}, sessionRow, { total_questions: 1 })],
+      exercises: [{ id: 101, topic_id: 1, question_type: 'multiple_choice', correct_answer: 'goes', xp_reward: 5 }]
+    });
+    // 'go' 在 fill_blank 宽松匹配下会命中（'goes'.indexOf('go') === 0），
+    // 服务端按 multiple_choice 严格比较 → 判错；批查题目补取 question_type 列
+    var res = await buildApp().request('/api/grammar/quiz/55/submit', await authedRequest('POST', '/api/grammar/quiz/55/submit', {
+      answers: [{ questionId: 101, selectedAnswer: 'go', questionType: 'fill_blank' }]
+    }), env.env);
+    expect(res.status).toBe(200);
+    var body = await res.json();
+    expect(body.results[0].isCorrect).toBe(false);
+    expect(body.results[0].xpEarned).toBe(0);
+    expect(body.correctCount).toBe(0);
+    expect(allRecordedSql(env.binding)).toContain('SELECT id, topic_id, correct_answer, xp_reward, question_type FROM grammar_exercises');
+  });
+
+  test('fill_blank 垃圾答案判错：??? 清洗后为空串 / 单字符不借包含匹配蹭分', async function() {
+    var env = submitEnv({
+      session: [Object.assign({}, sessionRow, { total_questions: 2 })],
+      exercises: [
+        { id: 101, topic_id: 1, question_type: 'fill_blank', correct_answer: 'goes', xp_reward: 5 },
+        { id: 102, topic_id: 1, question_type: 'fill_blank', correct_answer: 'goes', xp_reward: 5 }
+      ]
+    });
+    var res = await buildApp().request('/api/grammar/quiz/55/submit', await authedRequest('POST', '/api/grammar/quiz/55/submit', {
+      answers: [
+        { questionId: 101, selectedAnswer: '???' },
+        { questionId: 102, selectedAnswer: 'g' }
+      ]
+    }), env.env);
+    expect(res.status).toBe(200);
+    var body = await res.json();
+    expect(body.results[0].isCorrect).toBe(false); // '???' → userClean ''
+    expect(body.results[1].isCorrect).toBe(false); // 'g' → userClean 长度 1
+  });
+
+  test('服务端题型生效：题库 fill_blank + 客户端伪报 multiple_choice，变体答案仍判对', async function() {
+    var env = submitEnv({
+      session: [Object.assign({}, sessionRow, { total_questions: 1 })],
+      exercises: [{ id: 101, topic_id: 1, question_type: 'fill_blank', correct_answer: 'goes', xp_reward: 5 }]
+    });
+    // 'GOES!!' 严格比较判错，fill_blank 清洗后 'goes' 判对——以服务端题型为准
+    var res = await buildApp().request('/api/grammar/quiz/55/submit', await authedRequest('POST', '/api/grammar/quiz/55/submit', {
+      answers: [{ questionId: 101, selectedAnswer: 'GOES!!', questionType: 'multiple_choice' }]
+    }), env.env);
+    expect(res.status).toBe(200);
+    var body = await res.json();
+    expect(body.results[0].isCorrect).toBe(true);
+    expect(body.results[0].xpEarned).toBe(5);
   });
 
   test('空 answers 400；非法会话 ID 400', async function() {
