@@ -219,3 +219,13 @@
 - 验证: jest **499/499**（+16）+ e2e **27/27** + 构建/泄漏检查全过；8798 用户服务在跑
 - 下一块入口: 部署（DEPLOY.md + 限流已落地，等用户 PLATFORM_GLM_TOKEN/RESEND_TOKEN/域名）；可选遗留: leaderboard accuracy 0-1/0-100 口径复核、upload 魔数收紧、vocabulary 数据去重、CI 恢复
 - 阻塞/决策点: 无
+
+## 打磨档清零 ✅ (2026-11-07，5 件全部交付)
+
+- ① leaderboard accuracy 口径复核 **PASS**（路由 ROUND(×100.0,2) 下发 0-100，前端一致，无需修）
+- ② admin.js 用户搜索/日志筛选 LIKE 补 escapeLike+ESCAPE 成对（审计 🟡-3 最后两处漏网，5c9f962）
+- ④ vocab 去重 4881→3581（-1300 冗余：同文件纯重复 18/同词多义合并 303/跨级别归并 979；义项级去重避免倒序冗余、级别保留策略、pottery phonetric 拼写修复）；validate-content 升级（重复 warning→error 大小写不敏感跨文件、新增 data/ 全目录 vm 语法扫描——data/exams 类事故永久免疫、level 值域扩展 633 处；负向测试三类故障全捕获）；本地 D1 已 --all 重灌 3581（d16fe76）
+- ⑤ upload 魔数收紧：ID3v2 头规范/MP3 帧保留值四查/m4a box size+brand 白名单/GIF 完整签名；**修正任务书 MPEG 版本位公式错误**（0x18→0x08，防误杀 FF FB 真实帧）；对照矩阵 12+1 用例（4bbd704）
+- 验证: jest **511/511** + e2e **27/27** + validate-content **0 error 0 warning** + 本地 D1 全量词库 3581 实灌
+- 下一块入口: 部署（DEPLOY.md + 限流已就绪；用户侧三钥匙：PLATFORM_GLM_TOKEN/RESEND_TOKEN/域名）；**注意远端 seed 用 --all**（DEPLOY.md 种子步骤已标注）
+- 阻塞/决策点: 无
