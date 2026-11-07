@@ -1,6 +1,6 @@
 'use strict';
 
-/* /api/data 路由测试：export 形态 / import 覆盖 / migrate 一次性 + key 加密 / reset batch */
+/* /api/data 路由测试：export 形态 / import 覆盖 / migrate 一次性 + key 加密 + 幂等重放 / reset batch */
 
 var app = require('../src/app');
 var { makeEnv, ok } = require('./mock-d1');
@@ -91,8 +91,52 @@ describe('POST /api/data/migrate', function() {
     expect(keyUpdate.length).toBe(1);
     // params = [encrypted, userId]
     expect(keyUpdate[0].params[0]).toMatch(/^[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]+$/);
-    // 增量合并：无 DELETE 语句
+    // 增量合并：唯一 DELETE 是 question_records（无 UNIQUE，DELETE+整批重保幂等），
+    // 其余表零 DELETE、全走 batch
+    var dels = env.binding.batchCalls.filter(function(x) { return x.sql.indexOf('DELETE') === 0; });
+    expect(dels.length).toBe(1);
+    expect(dels[0].sql).toBe('DELETE FROM question_records WHERE user_id = ?');
     expect(env.binding.calls.filter(function(x) { return x.sql.indexOf('DELETE') === 0; }).length).toBe(0);
+  });
+
+  test('同载荷 migrate 两次：第二次 200 且计数不翻倍（qr 重插 + 统计表 OR IGNORE）', async function() {
+    var env = dataEnv();
+    var payload = {
+      xp: 0, // xp=0 不触发路由层一次性 409 检查，两次都走到入库
+      questionRecords: [
+        { type: 'vocab', word: 'apple', correct: true },
+        { type: 'grammar', topic: 'tense', correct: false },
+        { type: 'writing', topic: 'email', correct: true }
+      ],
+      vocabStats: { beginner: 3 },
+      grammarStats: { tense: { correct: 1, total: 2 } },
+      categoryStats: { food: 4 },
+      testScores: { vocab: 80 }
+    };
+    var init1 = await authed('POST', '/api/data/migrate', payload);
+    var res1 = await app.request('/api/data/migrate', init1, env.env);
+    expect(res1.status).toBe(200);
+
+    var init2 = await authed('POST', '/api/data/migrate', payload);
+    var res2 = await app.request('/api/data/migrate', init2, env.env);
+    expect(res2.status).toBe(200);
+
+    var batch = env.binding.batchCalls;
+    // question_records：每次迁移各 DELETE 一次 + 整批重插一次（3 行 × 15 列 = 45 参数），
+    // 第二次靠前置 DELETE 清旧行，行数不叠加
+    var qrDeletes = batch.filter(function(x) { return x.sql.indexOf('DELETE FROM question_records WHERE user_id = ?') === 0; });
+    var qrInserts = batch.filter(function(x) { return x.sql.indexOf('INSERT INTO question_records') === 0; });
+    expect(qrDeletes.length).toBe(2);
+    expect(qrInserts.length).toBe(2);
+    expect(qrInserts[0].params.length).toBe(45);
+    expect(qrInserts[1].params.length).toBe(45);
+    // DELETE 与该表 INSERT 首批同批：DELETE 紧邻 INSERT 之前
+    expect(batch.indexOf(qrDeletes[0])).toBe(batch.indexOf(qrInserts[0]) - 1);
+    // 统计四表（有 UNIQUE 约束）：OR IGNORE 幂等，两次迁移各插一次
+    ['vocab_stats', 'grammar_stats', 'category_stats', 'test_scores'].forEach(function(t) {
+      var re = new RegExp('INSERT OR IGNORE INTO ' + t + ' ');
+      expect(batch.filter(function(x) { return re.test(x.sql); }).length).toBe(2);
+    });
   });
 
   test('enc: 前缀解码失败时跳过 key 不入库（审计 L2/Q9）', async function() {

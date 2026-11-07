@@ -5,6 +5,7 @@
 var app = require('../src/app');
 var { makeEnv, ok } = require('./mock-d1');
 var { signToken } = require('../src/utils/jwt');
+var { chunkedInserts } = require('../src/services/state-writer');
 
 var SECRET = 'test-secret-0123456789abcdef-test-secret-0123456789abcdef';
 
@@ -81,7 +82,7 @@ describe('PUT /api/state', function() {
     categoryStats: { food: 3 }, testScores: { vocab: 90 }
   };
 
-  test('保存成功：upsert ON CONFLICT + DELETE/INSERT 覆盖 + daily upsert', async function() {
+  test('保存成功：upsert ON CONFLICT + DELETE/INSERT 分批 batch 原子覆盖 + daily upsert', async function() {
     var env = stateEnv();
     var req = await authedRequest('PUT', '/api/state', validState);
     var res = await app.request('/api/state', req.init, env.env);
@@ -89,13 +90,30 @@ describe('PUT /api/state', function() {
     expect((await res.json()).success).toBe(true);
 
     var calls = env.binding.calls;
-    // profile upsert 用 SQLite ON CONFLICT 形态
+    // profile upsert 用 SQLite ON CONFLICT 形态（独立 execute，非 batch）
     var upsert = calls.filter(function(x) { return /INSERT INTO user_profiles.*ON CONFLICT\(user_id\) DO UPDATE/.test(x.sql); });
     expect(upsert.length).toBe(1);
-    // learned_words DELETE 后 INSERT OR IGNORE
-    expect(calls.filter(function(x) { return x.sql.indexOf('DELETE FROM learned_words') === 0; }).length).toBe(1);
-    expect(calls.filter(function(x) { return /INSERT OR IGNORE INTO learned_words/.test(x.sql); }).length).toBe(1);
-    // daily 统计 upsert
+    // 9 张表的覆盖写入全部走 d1.batch（原子），散 execute 不再有表级 DELETE/INSERT
+    var batch = env.binding.batchCalls;
+    expect(calls.filter(function(x) { return x.sql.indexOf('DELETE FROM') === 0; }).length).toBe(0);
+    expect(calls.filter(function(x) { return /^INSERT (OR IGNORE )?INTO (study_days|learned_words|question_records|games_played|achievements_unlocked|vocab_stats|grammar_stats|category_stats|test_scores)\b/.test(x.sql); }).length).toBe(0);
+    // 9 张表各 1 条 DELETE + 1 条 INSERT（validState 各表 ≤1 行，均单语句装下）
+    expect(batch.length).toBe(18);
+    expect(batch.filter(function(x) { return x.sql.indexOf('DELETE FROM') === 0; }).length).toBe(9);
+    // 每张表：DELETE 紧邻其 INSERT 之前（批内相邻 = 同批原子，要么全清全写要么不动）
+    var tables = ['study_days', 'learned_words', 'question_records', 'games_played',
+      'achievements_unlocked', 'vocab_stats', 'grammar_stats', 'category_stats', 'test_scores'];
+    tables.forEach(function(t) {
+      var delIdx = -1;
+      for (var i = 0; i < batch.length; i++) {
+        if (batch[i].sql.indexOf('DELETE FROM ' + t + ' WHERE user_id = ?') === 0) { delIdx = i; break; }
+      }
+      expect(delIdx).toBeGreaterThanOrEqual(0);
+      expect(new RegExp('^INSERT (OR IGNORE )?INTO ' + t + '\\b').test(batch[delIdx + 1].sql)).toBe(true);
+    });
+    // learned_words 具体形态：INSERT OR IGNORE
+    expect(batch.filter(function(x) { return /INSERT OR IGNORE INTO learned_words/.test(x.sql); }).length).toBe(1);
+    // daily 统计 upsert（独立 execute）
     expect(calls.filter(function(x) { return /INSERT INTO daily_xp_records.*ON CONFLICT\(user_id, date\)/.test(x.sql); }).length).toBe(1);
   });
 
@@ -138,5 +156,51 @@ describe('PUT /api/state', function() {
     var req = await authedRequest('PUT', '/api/state', s);
     var res = await app.request('/api/state', req.init, env.env);
     expect(res.status).toBe(400);
+  });
+
+  test('超大批量：每批 ≤50 语句分批 batch，DELETE 与首批 INSERT 同批', async function() {
+    var env = stateEnv();
+    // 2550 行 ÷ 45 行/语句（90 参数 ÷ 2 列）= 57 条 INSERT，+1 DELETE = 58 语句
+    // → 50 + 8 两批；首批含清表 DELETE（要么全清全写要么整批不动）
+    var dates = [];
+    for (var i = 0; i < 2550; i++) {
+      dates.push(new Date(Date.UTC(2020, 0, 1) + i * 86400000).toISOString().slice(0, 10));
+    }
+    var s = Object.assign({}, validState, { studyDays: dates });
+    var req = await authedRequest('PUT', '/api/state', s);
+    var res = await app.request('/api/state', req.init, env.env);
+    expect(res.status).toBe(200);
+
+    var batch = env.binding.batchCalls;
+    var sdInserts = batch.filter(function(x) { return /INSERT OR IGNORE INTO study_days/.test(x.sql); });
+    expect(sdInserts.length).toBe(57);
+    // 首批 50 条：DELETE 打头 + 49 条 INSERT；次批 8 条 INSERT（≤50 语句/批）
+    expect(batch[0].sql).toBe('DELETE FROM study_days WHERE user_id = ?');
+    var firstBatch = batch.slice(0, 50);
+    expect(firstBatch.filter(function(x) { return x.sql.indexOf('DELETE FROM study_days') === 0; }).length).toBe(1);
+    expect(firstBatch.filter(function(x) { return /INSERT OR IGNORE INTO study_days/.test(x.sql); }).length).toBe(49);
+    expect(batch[50].sql.indexOf('INSERT OR IGNORE INTO study_days')).toBe(0);
+    expect(batch.filter(function(x) { return /INSERT OR IGNORE INTO study_days/.test(x.sql); }).length -
+      firstBatch.filter(function(x) { return /INSERT OR IGNORE INTO study_days/.test(x.sql); }).length).toBe(8);
+    // 任何语句不超单语句绑定上限
+    batch.forEach(function(x) { expect(x.params.length).toBeLessThanOrEqual(90); });
+  });
+});
+
+describe('state-writer chunkedInserts 守卫', function() {
+  test('列数 >90 → fail-fast 抛错（防 perChunk=0 死循环挂死 Worker）', function() {
+    var cols = [];
+    for (var i = 0; i < 91; i++) cols.push('c' + i);
+    expect(function() {
+      chunkedInserts('t_wide', cols, [cols.map(function() { return 1; })]);
+    }).toThrow('列数超过单语句绑定上限');
+  });
+
+  test('90 列边界可用（perChunk=1，单行单语句）', function() {
+    var cols = [];
+    for (var i = 0; i < 90; i++) cols.push('c' + i);
+    var stmts = chunkedInserts('t_edge', cols, [cols.map(function() { return 1; }), cols.map(function() { return 2; })]);
+    expect(stmts.length).toBe(2); // 每语句 1 行 × 90 参数
+    expect(stmts[0][1].length).toBe(90);
   });
 });
