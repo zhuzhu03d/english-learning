@@ -178,7 +178,7 @@ var vocabularyExam = {
     {
       id: "VE-019",
       question: "It is ______ that students submit their assignments before the deadline.",
-      options: "mandatory", "optional", "voluntary", "elective",
+      options: ["mandatory", "optional", "voluntary", "elective"],
       correctAnswer: 0,
       explanation: "'Mandatory' = required by rules/obligatory. Opposite of optional/voluntary. Deadline context implies requirement.",
       difficulty: "B1",

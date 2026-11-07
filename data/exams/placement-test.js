@@ -469,7 +469,7 @@ var placementTest = {
     {
       id: "PT-049",
       question: "_________ the ostensibly democratic nature of the organization's governance structure, decision-making power remains concentrated among a handful of founding members whose authority goes effectively unchallenged.",
-      options: "For all", "In spite of", "Notwithstanding", "Albeit"],
+      options: ["For all", "In spite of", "Notwithstanding", "Albeit"],
       correctAnswer: 0,
       explanation: "'For all' (+ noun phrase) = despite having/even though it has. It introduces a contrast between appearance (democratic) and reality (concentrated power). More formal than 'in spite of.'",
       difficulty: "C2",

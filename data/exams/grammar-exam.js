@@ -315,7 +315,7 @@ var grammarExam = {
     {
       id: "GE-032",
       question: "_________ were the consequences of the policy change more severe than anticipated.",
-      options: "Little did anyone anticipate", "Anyone anticipated little", "Few people did anticipate", "Did few people anticipate"],
+      options: ["Little did anyone anticipate", "Anyone anticipated little", "Few people did anticipate", "Did few people anticipate"],
       correctAnswer: 0,
       explanation: "'Little did...' is an emphatic inverted structure meaning 'almost nobody expected.' Emphasizes the surprise at the severity.",
       difficulty: "C1",
@@ -392,7 +392,7 @@ var grammarExam = {
     {
       id: "GE-040",
       question: "_________ the complexity of the issue, the committee reached a surprisingly swift resolution.",
-      options: "Given", "Despite", "Although", "Whereas",
+      options: ["Given", "Despite", "Although", "Whereas"],
       correctAnswer: 0,
       explanation: "'Given' (preposition/participle) = considering/taking into account. Introduces a factor acknowledged before stating the main point. More concise than 'despite the fact that.'",
       difficulty: "C1",

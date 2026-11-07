@@ -78,23 +78,22 @@ self.addEventListener('fetch', function(event) {
     return;
   }
 
-  // 静态资产：缓存优先 + 后台更新
+  // 静态资产：缓存优先 + 后台更新（命中→单次后台刷新；未命中→等网络。
+  // 修复：原实现在命中分支也无条件发起 fetch，双请求双写缓存）
   event.respondWith(
     caches.open(CACHE_NAME).then(function(cache) {
       return cache.match(req).then(function(cached) {
-        var network = fetch(req).then(function(response) {
-          if (response && response.status === 200 && response.type === 'basic') {
-            cache.put(req, response.clone());
-          }
-          return response;
-        }).catch(function() { return null; });
-        // 命中缓存立即返回，同时后台刷新；未命中等网络
         if (cached) {
           event.waitUntil(refreshCache(req, cache));
           return cached;
         }
-        return network.then(function(response) {
-          return response || new Response('离线且未缓存', { status: 503, statusText: 'Offline' });
+        return fetch(req).then(function(response) {
+          if (response && response.status === 200 && response.type === 'basic') {
+            cache.put(req, response.clone());
+          }
+          return response;
+        }).catch(function() {
+          return new Response('离线且未缓存', { status: 503, statusText: 'Offline' });
         });
       });
     })
