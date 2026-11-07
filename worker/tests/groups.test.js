@@ -154,8 +154,10 @@ describe('加入 / 退出群组', function() {
     var res = await app.request('/api/groups/31/join', req, env.env);
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({ message: '已成功加入群组', status: 'active' });
+    // 公开群现为单语句条件插入（并发防超员，SocialService.joinGroup）：
+    // SELECT 值 + 判满子查询 + NOT EXISTS，共 6 参
     var ins = env.binding.calls.filter(function(x) { return /INSERT INTO group_members/.test(x.sql); })[0];
-    expect(ins.params).toEqual([31, 1, 'active']);
+    expect(ins.params).toEqual([31, 1, 31, 50, 31, 1]);
 
     var env2 = groupsEnv([{ match: /SELECT id, max_members, is_public FROM study_groups/, result: ok.select([{ id: 31, max_members: 50, is_public: 0 }]) }]);
     var app2 = buildApp(env2.binding);
@@ -173,7 +175,8 @@ describe('加入 / 退出群组', function() {
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe('已经是该群成员');
 
-    var env2 = groupsEnv([{ match: /SELECT COUNT\(\*\) as cnt FROM group_members/, result: ok.select([{ cnt: 50 }]) }]);
+    // 满员现为条件插入 0 行受影响（并发判满同一出口），优先命中 overrides 里的具体形态路由
+    var env2 = groupsEnv([{ match: /INSERT INTO group_members \(group_id, user_id, role, status, joined_at\) SELECT/, result: ok.update(0) }]);
     var app2 = buildApp(env2.binding);
     var req2 = await authedRequest('POST', '/api/groups/31/join');
     var res2 = await app2.request('/api/groups/31/join', req2, env2.env);
