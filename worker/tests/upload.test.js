@@ -43,6 +43,59 @@ function wavBytes(total) {
   return bytes;
 }
 
+/* ===== 魔数判型收紧（Workflow 猎扫 P2）测试用的最小合法/非法头部构造 ===== */
+
+/* 最小合法 ID3v2 头（10 字节）：'ID3' + 版本主号 + 次版本 + flags + syncsafe size=0x10 */
+function id3Bytes(ver, flags, total) {
+  var b = new Uint8Array(total || 32);
+  b[0] = 0x49; b[1] = 0x44; b[2] = 0x33;
+  b[3] = (ver === undefined) ? 0x04 : ver;
+  b[4] = 0x00;
+  b[5] = (flags === undefined) ? 0x00 : flags;
+  b[6] = 0x00; b[7] = 0x00; b[8] = 0x00; b[9] = 0x10; // syncsafe：每字节 <0x80
+  return b;
+}
+
+/* 最小合法 MPEG-1 Layer III 帧头：FF FB 90 00（128kbps / 44.1kHz / 无 CRC） */
+function mp3FrameBytes(total) {
+  var b = new Uint8Array(total || 32);
+  b[0] = 0xFF; b[1] = 0xFB; b[2] = 0x90; b[3] = 0x00;
+  return b;
+}
+
+/* 完整 GIF89a 签名（收紧后 GIF 判型要求全部 6 字节） */
+function gifBytes(total) {
+  var b = new Uint8Array(total || 64);
+  var sig = 'GIF89a';
+  for (var i = 0; i < sig.length; i++) b[i] = sig.charCodeAt(i);
+  return b;
+}
+
+/* 最小合法 m4a ftyp box：size=0x18 + 'ftyp' + major brand（默认 'M4A '） */
+function m4aBytes(brand, total) {
+  var b = new Uint8Array(total || 32);
+  b[0] = 0; b[1] = 0; b[2] = 0; b[3] = 0x18;
+  var fourcc = 'ftyp';
+  for (var i = 0; i < 4; i++) b[4 + i] = fourcc.charCodeAt(i);
+  var br = brand || 'M4A ';
+  for (var j = 0; j < 4; j++) b[8 + j] = br.charCodeAt(j);
+  return b;
+}
+
+/* ASCII 前缀字节（补零填充；'ID3<html>' / 'GIF8<script>' 式拼接内容） */
+function asciiBytes(s) {
+  var b = new Uint8Array(Math.max(16, s.length));
+  for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return b;
+}
+
+/* 显式字节序列 + 总长（可精确控制缓冲区长度，如不足 4 字节的帧头） */
+function bytesFrom(prefix, total) {
+  var b = new Uint8Array(total || Math.max(16, prefix.length));
+  for (var i = 0; i < prefix.length; i++) b[i] = prefix[i];
+  return b;
+}
+
 function fakeTextBytes(n) {
   var bytes = new Uint8Array(n || 32);
   for (var i = 0; i < bytes.length; i++) bytes[i] = 0x41 + (i % 26); // 'A'..'Z'
@@ -146,13 +199,11 @@ describe('POST /api/upload/avatar', function() {
     expect(env.binding.calls.filter(function(x) { return /UPDATE user_profiles SET avatar_url/.test(x.sql); }).length).toBe(0);
   });
 
-  test('魔数与声明不同族：GIF 内容声明 PNG → 拒收（同族才放行）', async function() {
+  test('魔数与声明不同族：完整 GIF89a 内容声明 PNG → 拒收（同族才放行）', async function() {
     var r2 = makeR2();
-    var gif = new Uint8Array(64);
-    gif[0] = 0x47; gif[1] = 0x49; gif[2] = 0x46; gif[3] = 0x38; // GIF8
     var env = makeEnv(baseRoutes(), { UPLOADS: r2 });
     var form = new FormData();
-    form.append('avatar', makeFile(gif, 'x.png', 'image/png'));
+    form.append('avatar', makeFile(gifBytes(64), 'x.png', 'image/png'));
     var res = await buildApp(env.env.DB, r2).request('/api/upload/avatar', await authedInit('POST', form), env.env);
     expect(res.status).toBe(400);
     expect(r2.put).not.toHaveBeenCalled();
@@ -232,6 +283,146 @@ describe('POST /api/upload/audio', function() {
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('文件内容不是有效的音频');
     expect(r2.put).not.toHaveBeenCalled();
+  });
+});
+
+/* ===== 魔数判型收紧（Workflow 猎扫 P2）=====
+ * 判型函数经 module.exports 的 _detectImageMime/_detectAudioMime 直接驱动，
+ * 覆盖"伪造前缀拒收 + 最小合法头部放行"双向矩阵；再补路由级集成验证。 */
+describe('魔数判型收紧（Workflow 猎扫 P2）', function() {
+  var detectImage = uploadRoutes._detectImageMime;
+  var detectAudio = uploadRoutes._detectAudioMime;
+
+  test('mp3/ID3 分支：ID3v2 头字段实证——ID3<html>、残缺头、非法版本/flags/非 syncsafe 全拒', function() {
+    expect(detectAudio(asciiBytes('ID3<html>'))).toBeNull();      // 字节 5 = 't'(0x74)，flags 位不合法
+    expect(detectAudio(bytesFrom([0x49, 0x44, 0x33], 3))).toBeNull(); // 头不足 10 字节
+    expect(detectAudio(bytesFrom([0x49, 0x44, 0x33, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]))).toBeNull(); // 版本主号 0xFF
+    expect(detectAudio(bytesFrom([0x49, 0x44, 0x33, 0x04, 0x00, 0x30, 0x00, 0x00, 0x00, 0x10]))).toBeNull(); // flags 高 4 位 0x30 不在 {0,4,8,C}
+    expect(detectAudio(bytesFrom([0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00]))).toBeNull(); // size 字节 ≥0x80 非 syncsafe
+  });
+
+  test('mp3/ID3 分支：合法 ID3v2.3/2.4 头与常见 flags（0x00/0x40/0x80/0xC0）放行', function() {
+    expect(detectAudio(id3Bytes(0x03, 0x00))).toBe('audio/mpeg');
+    expect(detectAudio(id3Bytes(0x04, 0x00))).toBe('audio/mpeg');
+    expect(detectAudio(id3Bytes(0x04, 0x80))).toBe('audio/mpeg'); // unsynchronisation
+    expect(detectAudio(id3Bytes(0x04, 0x40))).toBe('audio/mpeg'); // extended header
+    expect(detectAudio(id3Bytes(0x04, 0xC0))).toBe('audio/mpeg'); // 扩展头 + unsync
+  });
+
+  test('mp3 帧同步分支：保留版本/保留层/保留码率/保留采样率/不足 4 字节全拒', function() {
+    expect(detectAudio(bytesFrom([0xFF, 0xFB], 2))).toBeNull();          // <4 字节不再过判
+    expect(detectAudio(bytesFrom([0xFF, 0xEA, 0x90, 0x00]))).toBeNull(); // 版本 ID 保留值 01
+    expect(detectAudio(bytesFrom([0xFF, 0xF8, 0x90, 0x00]))).toBeNull(); // Layer 保留值 00
+    expect(detectAudio(bytesFrom([0xFF, 0xFB, 0xF0, 0x00]))).toBeNull(); // 码率索引 1111
+    expect(detectAudio(bytesFrom([0xFF, 0xFB, 0x9C, 0x00]))).toBeNull(); // 采样率索引 11
+  });
+
+  test('mp3 帧同步分支：MPEG-1/2/2.5 Layer III 与带 CRC 帧头放行', function() {
+    expect(detectAudio(mp3FrameBytes())).toBe('audio/mpeg');                     // FF FB：MPEG-1 L3（最常见无标签 MP3）
+    expect(detectAudio(bytesFrom([0xFF, 0xF3, 0x90, 0x00]))).toBe('audio/mpeg'); // MPEG-2 L3
+    expect(detectAudio(bytesFrom([0xFF, 0xE3, 0x90, 0x00]))).toBe('audio/mpeg'); // MPEG-2.5 L3
+    expect(detectAudio(bytesFrom([0xFF, 0xFA, 0x90, 0x00]))).toBe('audio/mpeg'); // 带 CRC 位
+  });
+
+  test('m4a 分支：box size <8 或 major brand 不在白名单 → null（伪造 ftyp 现形）', function() {
+    expect(detectAudio(bytesFrom([0, 0, 0, 0, 0x66, 0x74, 0x79, 0x70, 0x4D, 0x34, 0x41, 0x20]))).toBeNull(); // size=0
+    expect(detectAudio(bytesFrom([0, 0, 0, 4, 0x66, 0x74, 0x79, 0x70, 0x4D, 0x34, 0x41, 0x20]))).toBeNull(); // size=4 <8
+    expect(detectAudio(m4aBytes('html'))).toBeNull(); // brand 不在白名单
+    expect(detectAudio(m4aBytes('JUNK'))).toBeNull();
+  });
+
+  test('m4a 分支：白名单 brand（M4A /isom/iso2/mp41/mp42）放行', function() {
+    var brands = ['M4A ', 'isom', 'iso2', 'mp41', 'mp42'];
+    for (var i = 0; i < brands.length; i++) {
+      expect(detectAudio(m4aBytes(brands[i]))).toBe('audio/m4a');
+    }
+  });
+
+  test('GIF 分支：完整 6 字节签名——GIF8<script> 式内容不再过判', function() {
+    expect(detectImage(asciiBytes('GIF8<script>'))).toBeNull();             // 版本号位是 '<'
+    expect(detectImage(bytesFrom([0x47, 0x49, 0x46, 0x38], 4))).toBeNull(); // 仅 4 字节 'GIF8'
+    expect(detectImage(asciiBytes('GIF87b'))).toBeNull();                   // 版本号非法
+    expect(detectImage(asciiBytes('GIF87a'))).toBe('image/gif');
+    expect(detectImage(asciiBytes('GIF89a'))).toBe('image/gif');
+  });
+
+  test('回归：既有判据不回退（PNG/JPEG/WebP/OGG/WAV 照常，文本照拒）', function() {
+    expect(detectImage(pngBytes(64))).toBe('image/png');
+    expect(detectImage(bytesFrom([0xFF, 0xD8, 0xFF, 0xE0]))).toBe('image/jpeg');
+    var webp = bytesFrom([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
+    expect(detectImage(webp)).toBe('image/webp');
+    expect(detectImage(wavBytes(64))).toBeNull(); // RIFF/WAVE 不是图片
+    expect(detectAudio(bytesFrom([0x4F, 0x67, 0x67, 0x53]))).toBe('audio/ogg');
+    expect(detectAudio(wavBytes(64))).toBe('audio/wav');
+    expect(detectImage(fakeTextBytes(64))).toBeNull();
+    expect(detectAudio(fakeTextBytes(64))).toBeNull();
+  });
+
+  test('路由级：ID3<html> 声明 audio/mpeg → 400 拒收，R2/DB 零写入', async function() {
+    var r2 = makeR2();
+    var env = makeEnv(baseRoutes(), { UPLOADS: r2 });
+    var form = new FormData();
+    form.append('audio', makeFile(asciiBytes('ID3<html>'), 'x.mp3', 'audio/mpeg'));
+    var res = await buildApp(env.env.DB, r2).request('/api/upload/audio', await authedInit('POST', form), env.env);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('文件内容不是有效的音频');
+    expect(r2.put).not.toHaveBeenCalled();
+    expect(env.binding.calls.filter(function(x) { return /INSERT INTO file_uploads/.test(x.sql); }).length).toBe(0);
+  });
+
+  test('路由级：最小合法 ID3v2 头与 MPEG 帧头 → 各自 200 落库 .mp3', async function() {
+    var r2 = makeR2();
+    var env = makeEnv(baseRoutes(), { UPLOADS: r2 });
+    var form = new FormData();
+    form.append('audio', makeFile(id3Bytes(0x04, 0x00), 'a.mp3', 'audio/mpeg'));
+    var res = await buildApp(env.env.DB, r2).request('/api/upload/audio', await authedInit('POST', form), env.env);
+    expect(res.status).toBe(200);
+    expect((await res.json()).url).toMatch(/^\/api\/upload\/file\/audio\/7-\d+-\d+\.mp3$/);
+
+    var r2b = makeR2();
+    var envB = makeEnv(baseRoutes(), { UPLOADS: r2b });
+    var formB = new FormData();
+    formB.append('audio', makeFile(mp3FrameBytes(), 'b.mp3', 'audio/mpeg'));
+    var resB = await buildApp(envB.env.DB, r2b).request('/api/upload/audio', await authedInit('POST', formB), envB.env);
+    expect(resB.status).toBe(200);
+    expect((await resB.json()).url).toMatch(/^\/api\/upload\/file\/audio\/7-\d+-\d+\.mp3$/);
+  });
+
+  test('路由级：GIF8<script> 声明 image/gif → 400；完整 GIF89a → 200 落库 .gif', async function() {
+    var r2 = makeR2();
+    var env = makeEnv(baseRoutes(), { UPLOADS: r2 });
+    var form = new FormData();
+    form.append('avatar', makeFile(asciiBytes('GIF8<script>'), 'x.gif', 'image/gif'));
+    var res = await buildApp(env.env.DB, r2).request('/api/upload/avatar', await authedInit('POST', form), env.env);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('文件内容不是有效的图片');
+    expect(r2.put).not.toHaveBeenCalled();
+
+    var r2b = makeR2();
+    var envB = makeEnv(baseRoutes(), { UPLOADS: r2b });
+    var formB = new FormData();
+    formB.append('avatar', makeFile(gifBytes(64), 'ok.gif', 'image/gif'));
+    var resB = await buildApp(envB.env.DB, r2b).request('/api/upload/avatar', await authedInit('POST', formB), envB.env);
+    expect(resB.status).toBe(200);
+    expect((await resB.json()).url).toMatch(/^\/api\/upload\/file\/avatar\/7-\d+-\d+\.gif$/);
+  });
+
+  test('路由级：伪造 ftyp（size=0 + brand=html）声明 audio/m4a → 400；合法 ftyp → 200 落库 .m4a', async function() {
+    var r2 = makeR2();
+    var env = makeEnv(baseRoutes(), { UPLOADS: r2 });
+    var form = new FormData();
+    form.append('audio', makeFile(bytesFrom([0, 0, 0, 0, 0x66, 0x74, 0x79, 0x70, 0x68, 0x74, 0x6D, 0x6C]), 'x.m4a', 'audio/m4a'));
+    var res = await buildApp(env.env.DB, r2).request('/api/upload/audio', await authedInit('POST', form), env.env);
+    expect(res.status).toBe(400);
+    expect(r2.put).not.toHaveBeenCalled();
+
+    var r2b = makeR2();
+    var envB = makeEnv(baseRoutes(), { UPLOADS: r2b });
+    var formB = new FormData();
+    formB.append('audio', makeFile(m4aBytes('M4A '), 'ok.m4a', 'audio/m4a'));
+    var resB = await buildApp(envB.env.DB, r2b).request('/api/upload/audio', await authedInit('POST', formB), envB.env);
+    expect(resB.status).toBe(200);
+    expect((await resB.json()).url).toMatch(/^\/api\/upload\/file\/audio\/7-\d+-\d+\.m4a$/);
   });
 });
 

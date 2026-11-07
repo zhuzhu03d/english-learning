@@ -16,6 +16,8 @@
  *   - 存储键 = <kind>/<userId>-<timestamp>-<rand>.<ext>，无任何用户可控片段；
  *   - 魔数判型：multipart 的 mimetype 客户端可伪造，落盘前读文件头实证，
  *     声明类型与实证类型不同族即拒收（伪造扩展名的 HTML/SVG 在此现形）；
+ *     Workflow 猎扫 P2 收紧：GIF 完整 6 字节签名、ID3v2 头字段、MPEG 帧头
+ *     保留值、ftyp box size + major brand 白名单（判据依据见各 helper 注释）；
  *   - GET /file 的 kind 白名单 + filename 严格字符集，R2 key 不做用户可控拼接；
  *     删对象前以白名单正则断言 file_path（DB 行被污染时的纵深防御，审计 🟡-13 等价物）。
  *
@@ -49,23 +51,96 @@ var AUDIO_EXT_BY_MIME = {
 
 // 魔数判型（审计 🔴-1）：读文件头实证，伪造 Content-Type 的 HTML/SVG 在这里现形。
 // 入参为 Uint8Array（file.arrayBuffer() 产物）；返回规范化 mime 或 null。
+// 判型函数全部为纯函数（无 IO/无副作用），单测可直接驱动（tests/upload.test.js
+// 经 module.exports 的 _detectImageMime/_detectAudioMime 引用）。
+//
+// Workflow 猎扫 P2 收紧范围：GIF 完整 6 字节签名、ID3v2 头字段实证、
+// MPEG 帧头保留值校验、ftyp box size + major brand 白名单（判据见各注释）。
 function detectImageMime(buf) {
+  // PNG：8 字节完整签名（PNG 规范 ISO/IEC 15948 §5.2，签名含 CR/LF/EOF 防文本混淆）
   if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47
     && buf[4] === 0x0D && buf[5] === 0x0A && buf[6] === 0x1A && buf[7] === 0x0A) return 'image/png';
+  // JPEG：SOI = FF D8 FF（ITU-T T.81 B.1.1.2；第 3 字节恒为 0xFF 且后续为标记字节，
+  // 文本内容不可能出现该三字节序列，3 字节判据已足够强，维持不变）
   if (buf.length >= 3 && buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) return 'image/jpeg';
-  if (buf.length >= 4 && buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) return 'image/gif';
+  // GIF（Workflow 猎扫 P2 收紧）：完整 6 字节版本签名 'GIF87a'/'GIF89a'——
+  // GIF 规范（GRAPHICS INTERCHANGE FORMATsm）仅定义这两个版本号。
+  // 原 4 字节 'GIF8' 判据过弱：'GIF8<script>' 式拼接内容可部分通过
+  // （'<'=0x3C 落在版本号第 1 字节，六字节校验即可排除）。
+  if (buf.length >= 6 && buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38
+    && ((buf[4] === 0x37 && buf[5] === 0x61) || (buf[4] === 0x39 && buf[5] === 0x61))) return 'image/gif';
+  // WebP：RIFF 容器头 + 偏移 8 的 'WEBP' 四字（维持原判据）
   if (buf.length >= 12 && buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46
     && buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50) return 'image/webp';
   return null;
 }
 
+/* ID3v2 头实证（依据 id3.org ID3v2 规范的 10 字节头布局）：
+ *   49 44 33 | 版本主号 | 次版本号 | Flags | Size(4B, syncsafe)
+ *   - 字节 3 版本主号：规范取值 0x02/0x03/0x04，最高位恒为 0（≠0xFF，防伪造）；
+ *   - 字节 5 flags：实际发行的编码器高 4 位只写 0x00 / 0x40(扩展头) / 0x80
+ *     (unsynchronisation) / 0xC0(扩展头+unsync)——即 0x10、0x20 位不应置位，
+ *     (flags & 0x30) !== 0 即判非 ID3。'ID3<html>' 的字节 5 = 't'(0x74)，
+ *     0x74 & 0x30 = 0x30 ≠ 0，在此被拒；
+ *   - 字节 6-9 标签大小：syncsafe 整数，每字节最高位恒为 0（<0x80）。普通
+ *     大端数据不可能四字节全部 <0x80，是区分真实头与拼凑内容的强判据。
+ * 字节 4（次版本号）规范定义为 0x00 但同时要求读方忽略，不参与判型。 */
+function looksLikeId3v2(buf) {
+  if (buf.length < 10) return false;
+  if (buf[3] === 0xFF) return false;                        // 版本主号非法
+  if ((buf[5] & 0x30) !== 0) return false;                  // flags 只允许 0x00/0x40/0x80/0xC0
+  if (buf[6] >= 0x80 || buf[7] >= 0x80 || buf[8] >= 0x80 || buf[9] >= 0x80) return false; // syncsafe
+  return true;
+}
+
+/* MPEG 音频帧头实证（依据 ISO/IEC 11172-3 帧头布局，共 4 字节）：
+ *   111 VV LLC EEEE FF GG
+ *   - 字节 1：VV 版本 ID——规范保留值 01，(b1 & 0x18) !== 0x08 拒之；
+ *     LL 层——保留值 00，(b1 & 0x06) !== 0x00 拒之；
+ *     C 为 CRC 位，0/1 均合法，无保留值，不参与判型。
+ *     【对任务书公式的一处修正】任务书原写 (b1 & 0x18) !== 0x18，会把版本 11
+ *     （MPEG-1——规范帧头 FF FB 即 MPEG-1 Layer III，最常见的无标签 MP3）整体
+ *     误杀。规范保留值是 01，故收紧判据取 0x08；对伪造 0xFFxx 前缀的排除力等价。
+ *   - 字节 2：EEEE 码率索引——1111 为保留值(bad)；FF 采样率索引——11 为保留值。
+ *     （EEEE=0000 是规范允许的 free-format，罕见但不拒，避免误杀合法文件。）
+ * 经此四条，任意 0xFFxx 两字节前缀（含 0xFFFF 全 1）不再足以判 mpeg。 */
+function looksLikeMpegFrame(buf) {
+  if (buf.length < 4) return false;
+  if ((buf[1] & 0x18) === 0x08) return false;   // 版本 ID 保留值 01
+  if ((buf[1] & 0x06) === 0x00) return false;   // Layer 保留值 00
+  if ((buf[2] & 0xF0) === 0xF0) return false;   // 码率索引保留值 1111
+  if ((buf[2] & 0x0C) === 0x0C) return false;   // 采样率索引保留值 11
+  return true;
+}
+
+/* MP4/ftyp box 实证（依据 ISO BMFF 容器规范 ISO/IEC 14496-12 §4.2）。
+ * ftyp 恒为文件首个 box：
+ *   - 字节 0-3 box size（大端）：最小合法值 8（header 自身即 8 字节）；
+ *     size 0（延伸至文件尾）与 size 1（64 位扩展长度）出现在首 box 位置不具备
+ *     实证意义，统一按 ≥8 硬校验——size<8 的 'ftyp' 前缀即伪造；
+ *   - 字节 8-11 major brand 白名单：'M4A '（苹果音频）、'isom'/'iso2'
+ *     （ISO Base Media 衍生档）、'mp41'/'mp42'（MP4 v1/v2）。
+ *     'html' 等任意字符串直接拒。 */
+var M4A_MAJOR_BRANDS = { 'M4A ': true, 'isom': true, 'iso2': true, 'mp41': true, 'mp42': true };
+
 function detectAudioMime(buf) {
   if (buf.length >= 4 && buf[0] === 0x4F && buf[1] === 0x67 && buf[2] === 0x67 && buf[3] === 0x53) return 'audio/ogg';
   if (buf.length >= 12 && buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46
     && buf[8] === 0x57 && buf[9] === 0x41 && buf[10] === 0x56 && buf[11] === 0x45) return 'audio/wav';
-  if (buf.length >= 3 && buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) return 'audio/mpeg';
-  if (buf.length >= 2 && buf[0] === 0xFF && (buf[1] & 0xE0) === 0xE0) return 'audio/mpeg';
-  if (buf.length >= 8 && buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70) return 'audio/m4a';
+  // mp3 收紧（Workflow 猎扫 P2）：'ID3' 三字节前缀升级为 ID3v2 头字段实证
+  // （'ID3<html>' 式内容被 flags/syncsafe 校验拒绝）；帧同步分支从 2 字节
+  // 升级为 4 字节帧头保留值校验（0xFFxx 任意前缀不再过判）。
+  if (buf.length >= 3 && buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33
+    && looksLikeId3v2(buf)) return 'audio/mpeg';
+  if (buf.length >= 4 && buf[0] === 0xFF && (buf[1] & 0xE0) === 0xE0
+    && looksLikeMpegFrame(buf)) return 'audio/mpeg';
+  // m4a 收紧（Workflow 猎扫 P2）：'ftyp' 四字节升级为 box size ≥8 + major brand 白名单
+  if (buf.length >= 12 && buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70) {
+    // 用乘法而非 << 24 组装大端值，避免最高字节 ≥0x80 时符号位翻负
+    var boxSize = (buf[0] * 16777216) + (buf[1] << 16) + (buf[2] << 8) + buf[3];
+    var brand = String.fromCharCode(buf[8], buf[9], buf[10], buf[11]);
+    if (boxSize >= 8 && M4A_MAJOR_BRANDS[brand]) return 'audio/m4a';
+  }
   return null;
 }
 
@@ -305,3 +380,6 @@ router.delete('/:id', authenticateToken, async function(c) {
 });
 
 module.exports = router;
+// 判型纯函数的测试面：仅供单测直接驱动判型矩阵（运行时零影响，路由内部不经过）
+module.exports._detectImageMime = detectImageMime;
+module.exports._detectAudioMime = detectAudioMime;
