@@ -10392,8 +10392,146 @@ var WeaknessTracker = {
   }
 };
 
+/* ===== 邮件令牌落地（邮箱验证 / 密码重置） =====
+ * 邮件链接形态：/verify-email?token=xxx 与 /reset-password?token=xxx，
+ * SPA fallback 会落到 index.html，由这里捕获 token 并接管对应流程。
+ * 两种链接都只有 token 参数，靠 URL 路径区分类型。token 只存内存变量，
+ * 不写 localStorage/sessionStorage。 */
+var emailTokenFlow = null;  /* 'verify' | 'reset' | null */
+var emailTokenValue = '';
+
+/* 手工解析查询参数（URLSearchParams 不可用时的 ES5 兜底） */
+function parseQueryParam(search, name) {
+  var raw = search || '';
+  if (raw.charAt(0) === '?') raw = raw.slice(1);
+  if (!raw) return '';
+  var parts = raw.split('&');
+  for (var i = 0; i < parts.length; i++) {
+    var kv = parts[i].split('=');
+    if (decodeURIComponent(kv[0] || '') === name) {
+      return decodeURIComponent((kv[1] || '').replace(/\+/g, ' '));
+    }
+  }
+  return '';
+}
+
+/* 启动时调用：从 location.search 捕获 token，按 pathname 区分流程，
+ * 随即清掉地址栏查询串（防刷新重触发）。返回 'verify' | 'reset' | null。 */
+function captureEmailToken() {
+  var search = window.location.search;
+  var token = '';
+  try {
+    token = new URLSearchParams(search).get('token') || '';
+  } catch (e) {
+    token = parseQueryParam(search, 'token');
+  }
+  if (!token) return null;
+  var path = window.location.pathname || '';
+  if (/\/verify-email\/?$/i.test(path)) emailTokenFlow = 'verify';
+  else if (/\/reset-password\/?$/i.test(path)) emailTokenFlow = 'reset';
+  else emailTokenFlow = null;
+  if (!emailTokenFlow) return null;
+  emailTokenValue = token;
+  /* 清查询串不用 location.replace：整页重载会丢掉刚捕获的内存 token；
+   * replaceState 同样清空地址栏查询串且不产生导航。 */
+  try {
+    window.history.replaceState(null, '', window.location.pathname);
+  } catch (e2) { /* 老浏览器降级：保留查询串，flow 变量已置位且消费后清零 */ }
+  return emailTokenFlow;
+}
+
+/* 验证流：POST /api/email/verify → toast 结果。
+ * 已登录时登录浮层本就关闭（onAuthSuccess 已跑）；未登录时保留登录浮层
+ * 引导登录（此时关闭浮层会暴露未初始化的页面外壳）。 */
+function handleEmailVerifyToken() {
+  var token = emailTokenValue;
+  emailTokenFlow = null;
+  emailTokenValue = '';
+  if (typeof apiAdapter === 'undefined' || !apiAdapter.verifyEmail) {
+    showToast('邮箱验证失败：服务暂不可用', 'error');
+    return;
+  }
+  apiAdapter.verifyEmail(token).then(function(result) {
+    if (result.ok) {
+      showToast('邮箱验证成功，现在可以正常使用了', 'success');
+    } else {
+      showToast(result.msg || '验证失败，链接可能已失效', 'error');
+    }
+  });
+}
+
+/* 重置流入口：弹出登录浮层内的独立重置表单（替代注册 tab 位） */
+function openResetPasswordForm() {
+  var overlay = document.getElementById('authOverlay');
+  var form = document.getElementById('authResetPassword');
+  if (!overlay || !form) return;
+  var loginForm = document.getElementById('authLogin');
+  var registerForm = document.getElementById('authRegister');
+  var forgotForm = document.getElementById('authForgotPassword');
+  if (loginForm) loginForm.style.display = 'none';
+  if (registerForm) registerForm.style.display = 'none';
+  if (forgotForm) forgotForm.style.display = 'none';
+  var hidden = document.getElementById('resetToken');
+  if (hidden) hidden.value = emailTokenValue;
+  form.style.display = '';
+  overlay.style.display = 'flex';
+  var first = document.getElementById('resetNewPwd');
+  if (first) first.focus();
+}
+
+/* 重置表单提交：前端先校验 ≥8 位与两次一致，再 POST /api/email/reset-password（后端同口径策略） */
+var emailTokenFlowWired = false;
+function setupEmailTokenFlows() {
+  if (emailTokenFlowWired) return;
+  emailTokenFlowWired = true;
+  var form = document.getElementById('authResetPassword');
+  if (!form) return;
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    var hidden = document.getElementById('resetToken');
+    var token = emailTokenValue || (hidden ? hidden.value : '');
+    if (emailTokenFlow !== 'reset' || !token) {
+      showToast('重置链接无效或已过期，请重新申请', 'error');
+      return;
+    }
+    var pwd = document.getElementById('resetNewPwd') ? document.getElementById('resetNewPwd').value : '';
+    var pwd2 = document.getElementById('resetNewPwd2') ? document.getElementById('resetNewPwd2').value : '';
+    if (!pwd || pwd.length < 8) { showToast('新密码至少8个字符', 'error'); return; }
+    if (pwd !== pwd2) { showToast('两次密码不一致', 'error'); return; }
+    var submitBtn = document.getElementById('resetSubmitBtn');
+    if (submitBtn) submitBtn.disabled = true;
+    apiAdapter.resetPassword(token, pwd).then(function(result) {
+      if (submitBtn) submitBtn.disabled = false;
+      if (result.ok) {
+        showToast('密码已重置，请用新密码登录', 'success');
+        /* 一次性消费：清内存 token 与表单，切回登录 tab */
+        emailTokenFlow = null;
+        emailTokenValue = '';
+        if (hidden) hidden.value = '';
+        document.getElementById('resetNewPwd').value = '';
+        document.getElementById('resetNewPwd2').value = '';
+        form.style.display = 'none';
+        var loginForm = document.getElementById('authLogin');
+        if (loginForm) loginForm.style.display = '';
+        var tabLogin = document.getElementById('authTabLogin');
+        var tabRegister = document.getElementById('authTabRegister');
+        if (tabLogin) { tabLogin.classList.add('active'); tabLogin.setAttribute('aria-selected', 'true'); }
+        if (tabRegister) { tabRegister.classList.remove('active'); tabRegister.setAttribute('aria-selected', 'false'); }
+      } else {
+        showToast(result.msg || '密码重置失败', 'error');
+      }
+    });
+  });
+}
+
 function initApp() {
   initAuthUI();
+  var tokenFlow = captureEmailToken();
+  if (tokenFlow === 'reset') {
+    openResetPasswordForm();
+    return;
+  }
+  if (tokenFlow === 'verify') handleEmailVerifyToken();
   if (!authModule.isLoggedIn()) {
     document.getElementById('authOverlay').style.display = 'flex';
     return;
@@ -10707,6 +10845,7 @@ function initAuthUI() {
   }
 
   setupForgotPassword();
+  setupEmailTokenFlows();
 }
 
 function doLogout() {

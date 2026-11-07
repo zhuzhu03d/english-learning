@@ -47,6 +47,19 @@
                 <button type="submit" class="auth-btn">发送重置链接</button>
                 <a href="#" id="backToLogin" style="display:block;text-align:center;margin-top:8px;font-size:14px;color:var(--primary);">返回登录</a>
             </form>
+            <!-- 邮件重置链接落地表单：/reset-password?token=xxx 由 app.js 捕获 token 后弹出 -->
+            <form class="auth-form" id="authResetPassword" style="display:none;" autocomplete="off" novalidate>
+                <input type="hidden" id="resetToken">
+                <div class="auth-field">
+                    <label for="resetNewPwd">新密码</label>
+                    <input type="password" id="resetNewPwd" placeholder="至少8个字符" autocomplete="new-password">
+                </div>
+                <div class="auth-field">
+                    <label for="resetNewPwd2">确认新密码</label>
+                    <input type="password" id="resetNewPwd2" placeholder="再次输入新密码" autocomplete="new-password">
+                </div>
+                <button type="submit" class="auth-btn" id="resetSubmitBtn">重置密码</button>
+            </form>
             <form class="auth-form" id="authRegister" style="display:none;" autocomplete="off">
                 <div class="auth-field">
                     <label for="regUsername">用户名</label>

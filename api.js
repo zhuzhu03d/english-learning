@@ -202,6 +202,22 @@ var apiAdapter = {
   requestPasswordReset: function(email) {
     return this.request('POST', '/api/email/forgot-password', { email: email });
   },
+  /* 邮件链接落地：token 由 app.js 从 /verify-email?token= 捕获后传入 */
+  verifyEmail: function(token) {
+    return this.request('POST', '/api/email/verify', { token: token }).then(function(data) {
+      return { ok: true, msg: (data && data.message) || '邮箱验证成功' };
+    }).catch(function(err) {
+      return { ok: false, msg: err.message };
+    });
+  },
+  /* 邮件链接落地：token 由 app.js 从 /reset-password?token= 捕获后传入（成功后旧会话全撤销） */
+  resetPassword: function(token, newPassword) {
+    return this.request('POST', '/api/email/reset-password', { token: token, newPassword: newPassword }).then(function(data) {
+      return { ok: true, msg: (data && data.message) || '密码重置成功，请使用新密码登录' };
+    }).catch(function(err) {
+      return { ok: false, msg: err.message };
+    });
+  },
 
   /* ---- Sessions ---- */
   getSessions: function() {
