@@ -10,7 +10,10 @@
  * 注意：保持 ES5 风格与仓库约定一致（root .eslintrc ecmaVersion 5）。
  */
 
-var CACHE_NAME = 'learnenglish-v2'; // v2: app.js 压缩版上线（改 JS 产物形态时必须 bump）
+/* CACHE_NAME 版本号构建时自动注入：@VERSION@ 由 worker/scripts/build-assets.js
+ * 在压缩后替换为"dist 关键资产内容 sha256 前 8 位"，改任何被缓存资产都自动
+ * 换新缓存名，无需手工 bump（源文件里的占位符永远保持原样，勿手工替换）。 */
+var CACHE_NAME = 'learnenglish-@VERSION@';
 var PRECACHE = [
   '/',
   '/index.html',
