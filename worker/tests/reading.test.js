@@ -4,7 +4,8 @@
  * 覆盖：
  *   - passages 列表（COUNT 与数据查询参数隔离）/ 详情（无答案泄漏）/ 提交判分全流程
  *   - 提交事务重设计点：写段走 db.d1.batch 原子（batchCalls 断言 + 占位/散写缺席）、
- *     失败不发 XP；重复提交放行（upsert 计次，无 404/409 拒绝路径）
+ *     失败不发 XP；重复提交放行（upsert 计次，无 404/409 拒绝路径）；
+ *     每日第 6 次提交起 XP=0（审计 🟡-2 同款补齐，Workflow 猎扫）
  *   - SQL 方言断言：ON CONFLICT(user_id, passage_id) DO UPDATE / MAX(?, score)
  *     （GREATEST 等价）/ datetime('now') / RANDOM() / CASE 替代 FIELD / ESCAPE '\'
  */
@@ -162,6 +163,7 @@ describe('POST /api/reading/passages/:id/submit（事务重设计）', function(
     opts = opts || {};
     return makeEnv(baseRoutes().concat([
       { match: /SELECT id, title, level, category FROM reading_passages WHERE id = \?/, result: ok.select(opts.passage === undefined ? [{ id: 1, title: 'Cats', level: 'A2', category: 'animals' }] : opts.passage) },
+      { match: /FROM question_records WHERE user_id/, result: ok.select([{ cnt: opts.dailyCount === undefined ? 0 : opts.dailyCount }]) },
       { match: /FROM reading_questions WHERE id IN/, result: ok.select(opts.questions || [{ id: 1, correct_answer: 'A', explanation: 'because', points: 2 }]) },
       { match: /INSERT INTO reading_answers/, result: ok.update(1) },
       { match: /INSERT INTO reading_completions/, result: ok.update(1) },
@@ -236,6 +238,42 @@ describe('POST /api/reading/passages/:id/submit（事务重设计）', function(
     expect(env.binding.batchCalls.filter(function(x) { return /INSERT INTO reading_completions/.test(x.sql); })).toHaveLength(2);
   });
 
+  test('每日封顶（审计 🟡-2 同款补齐）：当日第 6 次提交 → 仍判分落库仍回显但 xpEarned=0 且不发 XP', async function() {
+    var env = submitEnv({ dailyCount: 5 });
+    var res = await buildApp().request('/api/reading/passages/1/submit', await authedRequest('POST', '/api/reading/passages/1/submit', {
+      answers: [{ questionId: 1, answer: 'A' }],
+      timeSpent: 60
+    }), env.env);
+    expect(res.status).toBe(201);
+    var body = await res.json();
+    expect(body.message).toContain('Reading completed'); // 仍回显
+    expect(body.summary.score).toBe(100); // 仍判分
+    expect(body.summary.xpEarned).toBe(0);
+    expect(env.binding.batchCalls).toHaveLength(3); // 落库照常（明细 + 完成记录 + 日志）
+    var log = env.binding.batchCalls.filter(function(x) { return /INSERT INTO question_records/.test(x.sql); })[0];
+    expect(log.params[6]).toBe(0); // 兼容日志记录实际发放 XP=0
+    expect(env.binding.calls.filter(function(x) { return /UPDATE user_profiles SET xp/.test(x.sql); })).toHaveLength(0);
+
+    // 封顶口径：COUNT question_records type='reading'，cutoff 为北京日界绑定参数（非 date('now')）
+    var countCall = env.binding.calls.filter(function(x) { return /FROM question_records WHERE user_id/.test(x.sql); })[0];
+    expect(countCall.sql).toContain("type = 'reading'");
+    expect(countCall.sql).toContain('created_at >= ?');
+    expect(countCall.sql).not.toMatch(/date\('now'\)|CURDATE|NOW\(\)/);
+    expect(countCall.params).toHaveLength(2);
+    expect(countCall.params[0]).toBe(USER_ID);
+    expect(countCall.params[1]).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  });
+
+  test('未达封顶：当日第 5 次提交仍正常发 XP', async function() {
+    var env = submitEnv({ dailyCount: 4 });
+    var res = await buildApp().request('/api/reading/passages/1/submit', await authedRequest('POST', '/api/reading/passages/1/submit', {
+      answers: [{ questionId: 1, answer: 'A' }]
+    }), env.env);
+    expect(res.status).toBe(201);
+    expect((await res.json()).summary.xpEarned).toBe(35);
+    expect(env.binding.calls.filter(function(x) { return /UPDATE user_profiles SET xp/.test(x.sql); })).toHaveLength(1);
+  });
+
   test('文章不存在 400（旧栈 notFound 标志缺失的行为保持）', async function() {
     var env = submitEnv({ passage: [] });
     var res = await buildApp().request('/api/reading/passages/999/submit', await authedRequest('POST', '/api/reading/passages/999/submit', {
@@ -250,6 +288,7 @@ describe('POST /api/reading/passages/:id/submit（事务重设计）', function(
   test('batch 失败：service 吞错返回 400（旧栈 submitAnswers catch 行为保持），不发 XP（原子性）', async function() {
     var env = makeEnv(baseRoutes().concat([
       { match: /SELECT id, title, level, category FROM reading_passages WHERE id = \?/, result: ok.select([{ id: 1, title: 'Cats', level: 'A2', category: 'animals' }]) },
+      { match: /FROM question_records WHERE user_id/, result: ok.select([{ cnt: 0 }]) },
       { match: /FROM reading_questions WHERE id IN/, result: ok.select([{ id: 1, correct_answer: 'A', explanation: 'because', points: 2 }]) },
       { match: /INSERT INTO reading_answers/, result: function() { throw new Error('ER_NO_SUCH_TABLE'); } },
       { match: /INSERT INTO reading_completions/, result: ok.update(1) },

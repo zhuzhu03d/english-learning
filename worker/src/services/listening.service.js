@@ -29,6 +29,12 @@ var SORT_COLUMNS = { created_at: 'd.created_at', title: 'd.title', duration: 'd.
 // 同一 (userId, itemId) 每日理解题提交 XP 上限（审计 🟡-2）：第 21 次起仍判分但不发 XP
 var DAILY_SUBMIT_XP_LIMIT = 20;
 
+// 听写每日发 XP 的提交条数上限（审计 🟡-2 同款补齐（Workflow 猎扫））：
+// 以提交次数代理 XP 额度——单次 XP = max(2, round(acc/10)) ∈ [2,10]，典型均值 ≈4，
+// 8 次 ≈ 30 XP/日；第 9 次起仍判分仍落库仍回显但不发 XP（comprehension xpCapped 同款）。
+// 日界：北京（UTC+8），cutoff = beijingTodayUtcStart()。
+var DAILY_DICTATION_XP_LIMIT = 8;
+
 function clampInt(value, min, max, fallback) {
   var n = parseInt(value, 10);
   if (isNaN(n)) return fallback;
@@ -378,6 +384,14 @@ var ListeningService = {
     var accuracy = comparison.total > 0 ? Math.round((comparison.match / comparison.total) * 100) : 0;
     var timeSpentSec = clampInt(timeSpent, 0, 86400, 0);
 
+    // 每日提交计数（审计 🟡-2 同款补齐（Workflow 猎扫），XP 防刷）：达到
+    // DAILY_DICTATION_XP_LIMIT 后（第 9 次起）仍判分仍落库但不发 XP（xpCapped 先例）。
+    var countRows = await db.execute(
+      'SELECT COUNT(*) AS cnt FROM dictation_results WHERE user_id = ? AND created_at >= ?',
+      [userId, beijingTodayUtcStart()]
+    );
+    var xpCapped = !!(countRows[0][0] && Number(countRows[0][0].cnt) >= DAILY_DICTATION_XP_LIMIT);
+
     await db.d1.batch([
       db.d1.prepare(
         'INSERT INTO dictation_results (user_id, script_id, paragraph_index, user_text, correct_text, accuracy, correct_count, total_words, time_spent, created_at) ' +
@@ -389,8 +403,10 @@ var ListeningService = {
       ).bind(userId, scriptId, JSON.stringify({ accuracy: accuracy, correctCount: comparison.match, totalWords: comparison.total }))
     ]);
 
-    var xpEarned = Math.max(2, Math.round(accuracy / 10));
-    await XpService.award(db, userId, xpEarned);
+    var xpEarned = xpCapped ? 0 : Math.max(2, Math.round(accuracy / 10));
+    if (!xpCapped) {
+      await XpService.award(db, userId, xpEarned);
+    }
 
     return {
       success: true,

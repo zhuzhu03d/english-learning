@@ -9,7 +9,8 @@
  *  - 重复提交：UNIQUE + ON CONFLICT DO UPDATE（attempts 累加 / best_score MAX）方言断言
  *  - 事务重设计：写阶段走单次原子 batch（completions upsert + learning_activities），
  *    不允许散 execute 写
- *  - XP 口径：理解题 10 + floor(acc/10)*2；听写 max(2, round(acc/10))；每日 20 次封顶
+ *  - XP 口径：理解题 10 + floor(acc/10)*2；听写 max(2, round(acc/10))；每日 20 次封顶；
+ *    听写每日 8 次封顶（审计 🟡-2 同款补齐，Workflow 猎扫）
  *  - 听写部分分 _compareTranscripts 词级对齐
  *  - 详情端点不泄漏 correct_index（旧栈审计修复保持）
  *  - stats/history 双族聚合 + UNION ALL 完整性
@@ -192,9 +193,10 @@ describe('ListeningService（D1 shim）', function() {
   });
 
   describe('submitDictation 听写提交（部分分）', function() {
-    function dictationRoutes(paragraphText) {
+    function dictationRoutes(paragraphText, dailyCount) {
       return [
         { match: /FROM script_paragraphs/, result: ok.select([{ english_text: paragraphText }]) },
+        { match: /FROM dictation_results/, result: ok.select([{ cnt: dailyCount === undefined ? 0 : dailyCount }]) },
         { match: /INSERT INTO dictation_results/, result: ok.insert(1) },
         { match: /INSERT INTO learning_activities/, result: ok.insert(1) }
       ];
@@ -235,6 +237,22 @@ describe('ListeningService（D1 shim）', function() {
       var result = await ListeningService.submitDictation(made.db, 7, 9, 99, 'hello world', 10);
       expect(result.success).toBe(false);
       expect(result.notFound).toBe(true);
+    });
+
+    it('每日封顶（审计 🟡-2 同款补齐）：当日第 9 次提交 → 仍判分落库但 xpEarned=0 且不发 XP', async function() {
+      var made = makeEnv(dictationRoutes('The cat sat on the mat.', 8));
+      var result = await ListeningService.submitDictation(made.db, 7, 9, 0, 'the cat sat on the mat', 60);
+
+      expect(result.success).toBe(true);
+      expect(result.data.accuracy).toBe(100); // 仍判分
+      expect(result.data.xpEarned).toBe(0);
+      expect(XpService.award).not.toHaveBeenCalled();
+      expect(made.binding.batchCalls.length).toBe(2); // 落库照常（dictation_results + learning_activities）
+      // 封顶口径：COUNT 当日提交，cutoff 为北京日界绑定参数
+      var countCall = made.binding.calls.filter(function(x) { return /FROM dictation_results/.test(x.sql); })[0];
+      expect(countCall.sql).toContain('created_at >= ?');
+      var cutoff = countCall.params[countCall.params.length - 1];
+      expect(cutoff).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
     });
   });
 
@@ -399,6 +417,7 @@ describe('POST /api/listening/*（HTTP 契约，真实 authenticateToken）', fu
       { match: /SELECT id FROM user_sessions/, result: ok.select([{ id: 9 }]) },
       { match: /UPDATE user_sessions SET last_active/, result: ok.update(1) },
       { match: /FROM script_paragraphs/, result: ok.select([{ english_text: 'The cat sat on the mat.' }]) },
+      { match: /FROM dictation_results/, result: ok.select([{ cnt: 0 }]) },
       { match: /INSERT INTO dictation_results/, result: ok.insert(1) },
       { match: /INSERT INTO learning_activities/, result: ok.insert(1) }
     ]);

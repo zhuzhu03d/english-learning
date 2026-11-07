@@ -17,6 +17,12 @@
 
 var XpService = require('./xp.service');
 var { escapeLike } = require('../utils/escape-like');
+var { beijingTodayUtcStart } = require('../utils/sqlite-date');
+
+// 每日发 XP 的提交次数上限（审计 🟡-2 同款补齐（Workflow 猎扫），speaking 10 次/日、
+// listening 20 次/日先例）：当日第 6 次提交起仍判分仍落库仍回显但不发 XP。
+// 日界：北京（UTC+8），cutoff = beijingTodayUtcStart()（北京今天零点的 UTC 时刻）。
+var DAILY_XP_SUBMIT_LIMIT = 5;
 
 var ReadingService = {
 
@@ -168,6 +174,16 @@ var ReadingService = {
       var totalPoints = 0;
       var maxPoints = 0;
 
+      // 每日提交计数（审计 🟡-2 同款补齐（Workflow 猎扫），XP 防刷）：question_records
+      // 每次提交恰好落一条 type='reading' 日志，以其为当日提交次数口径。达到
+      // DAILY_XP_SUBMIT_LIMIT 后（当日第 6 次起）仍判分仍落库仍回显但不发 XP
+      // （speaking xpCapped 先例）。
+      var countRows = await db.execute(
+        "SELECT COUNT(*) AS cnt FROM question_records WHERE user_id = ? AND type = 'reading' AND created_at >= ?",
+        [userId, beijingTodayUtcStart()]
+      );
+      var xpCapped = !!(countRows[0][0] && Number(countRows[0][0].cnt) >= DAILY_XP_SUBMIT_LIMIT);
+
       // 一次 WHERE id IN (...) 批量查题（替代旧栈事务内每题一查；
       // 重复 questionId 保留旧栈语义：每条 answer 独立计分/计 maxPoints）
       var questionIds = [];
@@ -224,7 +240,7 @@ var ReadingService = {
 
       var baseXP = 15;
       var accuracyBonus = Math.floor(accuracy / 10) * 2;
-      var totalXP = baseXP + accuracyBonus;
+      var totalXP = xpCapped ? 0 : baseXP + accuracyBonus;
 
       // 兼容日志（question_records，9 绑定与占位严格对齐——server 期阻断性 bug 的防回归点）
       stmts.push(db.d1.prepare(
@@ -236,8 +252,10 @@ var ReadingService = {
       // 原子写段
       await db.d1.batch(stmts);
 
-      // Award XP（审计 Q2：统一走 XpService）
-      await XpService.award(db, userId, totalXP);
+      // Award XP（审计 Q2：统一走 XpService）；当日超限（xpCapped）不发
+      if (!xpCapped) {
+        await XpService.award(db, userId, totalXP);
+      }
 
       return {
         success: true, results: results,

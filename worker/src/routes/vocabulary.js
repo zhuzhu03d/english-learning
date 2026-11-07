@@ -22,8 +22,17 @@ var SRSService = require('../services/srs.service');
 var SRS = require('../services/srs.service').SRS;
 var { authenticateToken } = require('../middleware/auth');
 var { escapeLike } = require('../utils/escape-like');
+var { sqliteDateToMs, beijingTodayUtcStart } = require('../utils/sqlite-date');
 
 var router = new Hono();
+
+// mastery 复习 XP 防刷（审计 🟡-2 同款补齐（Workflow 猎扫），listening/writing/speaking 先例）：
+//   1) 到期首发才发 XP：previousState.next_review 已存在且尚未到期（> 现在）说明本次
+//      是到期前的复习巩固 → 不发 XP；到期（或首次）复习才发 5/2；
+//   2) 当日 mastery XP 上限 50：按当日复习次数 × 5（答对单次 XP）估算，达上限不再发。
+// 日界：北京（UTC+8），cutoff = beijingTodayUtcStart()（北京今天零点的 UTC 时刻）。
+var DAILY_MASTERY_XP_CAP = 50;
+var MASTERY_XP_PER_REVIEW = 5; // 估算口径：答对单次 5 XP（答错 2 XP，取高值偏保守）
 
 /* ---------- 内联依赖（对齐 server/ 原实现） ---------- */
 
@@ -529,9 +538,25 @@ router.put('/my-list/:wordId/mastery', authenticateToken, async function(c) {
       ]
     );
 
-    // 为复习发放经验值
-    var xpEarned = isCorrect !== false ? 5 : 2;
-    await XpService.award(db, userId, xpEarned); // 审计 Q2：统一走 XpService
+    // 为复习发放经验值（审计 🟡-2 同款补齐（Workflow 猎扫），XP 防刷）：
+    //   - 到期首发才发：next_review 已存在且尚未到期（> 现在）→ 复习巩固不发；
+    //   - 当日额度：当日已复习次数 × 5 估算已达 DAILY_MASTERY_XP_CAP → 不发。
+    //   超限不发时响应键不变（xpEarned=0），仍更新 SRS、仍落 activity 日志。
+    var isDue = true;
+    if (previousState.next_review) {
+      isDue = sqliteDateToMs(previousState.next_review) <= Date.now();
+    }
+    var reviewCountRows = await db.execute(
+      "SELECT COUNT(*) AS cnt FROM learning_activities WHERE user_id = ? AND activity_type = 'review_word' AND created_at >= ?",
+      [userId, beijingTodayUtcStart()]
+    );
+    var todayReviewCount = Number(reviewCountRows[0][0] && reviewCountRows[0][0].cnt || 0);
+    var xpCapped = todayReviewCount * MASTERY_XP_PER_REVIEW >= DAILY_MASTERY_XP_CAP;
+
+    var xpEarned = (isDue && !xpCapped) ? (isCorrect !== false ? 5 : 2) : 0;
+    if (xpEarned > 0) {
+      await XpService.award(db, userId, xpEarned); // 审计 Q2：统一走 XpService
+    }
 
     // 记录学习活动
     await db.execute(

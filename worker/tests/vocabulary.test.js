@@ -4,7 +4,8 @@
  * app.request + env）。覆盖：列表/详情/随机/分类/等级、个人清单 CRUD/mastery/
  * favorite/stats/due、导入（JSON/CSV）/导出、搜索/自动补全；断言 SQLite 方言
  * （INSERT OR IGNORE / LIMIT ? 数字绑定 / ESCAPE '\' / datetime('now')）与
- * XP 统一走 XpService（COALESCE 形态）。 */
+ * XP 统一走 XpService（COALESCE 形态）；mastery XP 防刷（审计 🟡-2 同款补齐，
+ * Workflow 猎扫）：到期首发才发 + 当日 50 XP 上限。 */
 
 var { Hono } = require('hono');
 var buildSmokeApp = require('../dev/smoke-app');
@@ -72,6 +73,7 @@ function vocabEnv(extra) {
     { match: /UPDATE user_vocabulary_list SET mastery_level/, result: ok.update(1) },
     { match: /UPDATE user_vocabulary_list SET is_favorite/, result: ok.update(1) },
     { match: /UPDATE user_profiles SET xp = COALESCE/, result: ok.update(1) },
+    { match: /activity_type = 'review_word'/, result: ok.select([{ cnt: 0 }]) },
     { match: /INSERT INTO learning_activities/, result: ok.insert(3) },
     { match: /SELECT COUNT\(\*\) AS total FROM user_vocabulary_list WHERE/, result: ok.select([{ total: 12 }]) },
     { match: /SELECT mastery_level, COUNT\(\*\) AS count/, result: ok.select([{ mastery_level: 1, count: 12 }]) },
@@ -314,6 +316,59 @@ describe('PUT /api/vocabulary/my-list/:wordId/mastery（SRS 整合）', function
     var res = await buildApp().request('/api/vocabulary/my-list/5/mastery', await authedRequest('PUT', '/api/vocabulary/my-list/5/mastery', { masteryLevel: 9 }), env.env);
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('掌握等级必须在 1-5 之间');
+  });
+
+  test('到期首发判定（审计 🟡-2 同款补齐）：next_review 未到期 → 仍更新 SRS 但 xpEarned=0 不发 XP', async function() {
+    var env = vocabEnv([
+      { match: /SELECT mastery_level, ease_factor, interval, repetition_count, next_review FROM/, result: ok.select([{ mastery_level: 1, ease_factor: 2.5, interval: 0, repetition_count: 0, next_review: '2030-01-01 00:00:00' }]) }
+    ]);
+    var res = await buildApp().request('/api/vocabulary/my-list/5/mastery', await authedRequest('PUT', '/api/vocabulary/my-list/5/mastery', { masteryLevel: 3, isCorrect: true }), env.env);
+    expect(res.status).toBe(200);
+    var body = await res.json();
+    expect(body.masteryLevel).toBe(2); // SRS 照常更新
+    expect(body.xpEarned).toBe(0); // 复习巩固不发 XP
+    expect(env.binding.calls.filter(function(x) { return /UPDATE user_profiles SET xp = COALESCE/.test(x.sql); })).toHaveLength(0);
+    // activity 日志照落，记录实际 xpEarned=0
+    var act = env.binding.calls.filter(function(x) { return /INSERT INTO learning_activities/.test(x.sql); })[0];
+    expect(act.params[4]).toContain('"xpEarned":0');
+  });
+
+  test('next_review 已到期 → 正常发 XP（到期首发口径）', async function() {
+    var past = new Date(Date.now() - 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
+    var env = vocabEnv([
+      { match: /SELECT mastery_level, ease_factor, interval, repetition_count, next_review FROM/, result: ok.select([{ mastery_level: 1, ease_factor: 2.5, interval: 0, repetition_count: 0, next_review: past }]) }
+    ]);
+    var res = await buildApp().request('/api/vocabulary/my-list/5/mastery', await authedRequest('PUT', '/api/vocabulary/my-list/5/mastery', { masteryLevel: 3, isCorrect: true }), env.env);
+    expect(res.status).toBe(200);
+    expect((await res.json()).xpEarned).toBe(5);
+    expect(env.binding.calls.filter(function(x) { return /UPDATE user_profiles SET xp = COALESCE/.test(x.sql); })).toHaveLength(1);
+  });
+
+  test('每日 mastery XP 上限 50（审计 🟡-2 同款补齐）：当日已复习 10 次（×5=50）→ xpEarned=0 不发', async function() {
+    var env = vocabEnv([
+      { match: /activity_type = 'review_word'/, result: ok.select([{ cnt: 10 }]) }
+    ]);
+    var res = await buildApp().request('/api/vocabulary/my-list/5/mastery', await authedRequest('PUT', '/api/vocabulary/my-list/5/mastery', { masteryLevel: 3, isCorrect: true }), env.env);
+    expect(res.status).toBe(200);
+    var body = await res.json();
+    expect(body.masteryLevel).toBe(2); // SRS 照常更新
+    expect(body.xpEarned).toBe(0);
+    expect(env.binding.calls.filter(function(x) { return /UPDATE user_profiles SET xp = COALESCE/.test(x.sql); })).toHaveLength(0);
+    // 封顶口径：COUNT 当日 review_word，cutoff 为北京日界绑定参数
+    var countCall = env.binding.calls.filter(function(x) { return /activity_type = 'review_word'/.test(x.sql); })[0];
+    expect(countCall.sql).toContain('created_at >= ?');
+    expect(countCall.sql).not.toMatch(/date\('now'\)|CURDATE|NOW\(\)/);
+    expect(countCall.params[1]).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  });
+
+  test('未达上限：当日第 10 次复习（×5=45）仍发 XP', async function() {
+    var env = vocabEnv([
+      { match: /activity_type = 'review_word'/, result: ok.select([{ cnt: 9 }]) }
+    ]);
+    var res = await buildApp().request('/api/vocabulary/my-list/5/mastery', await authedRequest('PUT', '/api/vocabulary/my-list/5/mastery', { masteryLevel: 3, isCorrect: true }), env.env);
+    expect(res.status).toBe(200);
+    expect((await res.json()).xpEarned).toBe(5);
+    expect(env.binding.calls.filter(function(x) { return /UPDATE user_profiles SET xp = COALESCE/.test(x.sql); })).toHaveLength(1);
   });
 
   test('单词不在清单 → 404', async function() {
