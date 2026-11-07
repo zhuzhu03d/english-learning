@@ -6112,11 +6112,9 @@ function addXP(amount) {
 }
 
 function recordStudyDay() {
-  var today = new Date().toISOString().split('T')[0];
+  var today = beijingDateOfTs(Date.now()); // 北京日界（UTC+8），与周报/统计口径一致
   if (state.lastStudyDate !== today) {
-    var yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    var yesterdayStr = yesterday.toISOString().split('T')[0];
+    var yesterdayStr = beijingDateOfTs(Date.now() - 86400000); // 昨日（北京）
     if (state.lastStudyDate === yesterdayStr) {
       state.streak += 1;
     } else if (state.lastStudyDate !== today) {
@@ -6406,7 +6404,7 @@ function renderOnboardingBanner() {
 }
 
 function updateDailyGoal() {
-  var today = new Date().toISOString().split('T')[0];
+  var today = beijingDateOfTs(Date.now()); // 北京日界（UTC+8），与周报/统计口径一致
   if (state.dailyDate !== today) {
     state.dailyDate = today;
     state.dailyXpEarned = 0;
@@ -8645,7 +8643,7 @@ var dailyChallenge = {
   },
 
   start: function() {
-    var today = new Date().toISOString().split('T')[0];
+    var today = beijingDateOfTs(Date.now()); // 北京日界（UTC+8），与周报/统计口径一致
     if (state.challengeLastDate === today) {
       showToast('You already did today\'s challenge!', 'warning');
       return;
@@ -8711,7 +8709,7 @@ var dailyChallenge = {
 
   complete: function() {
     if (this.timer) clearInterval(this.timer);
-    var today = new Date().toISOString().split('T')[0];
+    var today = beijingDateOfTs(Date.now()); // 北京日界（UTC+8），与周报/统计口径一致
     state.challengeLastDate = today;
     if (this.score > state.challengeBest) state.challengeBest = this.score;
     addXP(this.score * 10);
@@ -12581,14 +12579,12 @@ function renderHeatmap() {
   var container = document.getElementById('studyHeatmap');
   if (!container) return;
   container.innerHTML = '';
-  var today = new Date();
   for (var i = 179; i >= 0; i--) {
-    var date = new Date(today);
-    date.setDate(date.getDate() - i);
-    var studied = state.studyDays.some(function(d) { return d === date.toISOString().split('T')[0]; });
+    var dateStr = beijingDateOfTs(Date.now() - i * 86400000); // 北京日界，与 studyDays 写入口径一致
+    var studied = state.studyDays.some(function(d) { return d === dateStr; });
     var cell = document.createElement('div');
     cell.className = 'heatmap-cell' + (studied ? ' level-' + (Math.floor(Math.random() * 4) + 1) : '');
-    cell.title = date.toISOString().split('T')[0];
+    cell.title = dateStr;
     container.appendChild(cell);
   }
 }
