@@ -33,3 +33,6 @@ nul
 
 # User uploads (审计 🟡-9：用户上传物不入库，防止误提交潜在 payload)
 server/uploads/
+
+# 加密 token 存储目录，永不入库
+.secrets/
