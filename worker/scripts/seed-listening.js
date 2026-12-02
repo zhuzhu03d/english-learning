@@ -5,9 +5,9 @@
  *  A2×3/B1×3/B2×2）；seed 与 server 版同步改为直接读源文件——vm 沙箱求值
  *  var listeningExercises 声明（同 seed-reading/seed-writing 模式），不再内联，
  *  内容零漂移，游客/登录两条路径同源）。
- * 用法: node scripts/seed-listening.js   （worker/ 目录下）
+ * 用法: node scripts/seed-listening.js [--remote]   （worker/ 目录下）
  * 应用方式: 生成转义 SQL 分批落临时文件 → npx wrangler d1 execute english_learning
- *   --local --file 逐批应用（替代旧 mysql2 pool 连接直插）。
+ *   <目标> --file 逐批应用（默认 --local 灌本地库；--remote 灌远端 D1，部署用）。
  * 幂等: 每次运行先 DELETE 全部 listening 内容表再重建（用户进度表经 FK CASCADE
  *   一并清空，仅限种子环境）；父子插入顺序保证 FK 约束下可重入。
  * 口径: paragraph_order 从 0 开始（与 /dictation 的 paragraphIndex >= 0 校验一致）；
@@ -25,6 +25,9 @@ var { execSync } = require('child_process');
 var WORKER_ROOT = path.join(__dirname, '..');
 var STMTS_PER_BATCH = 40;
 var DATA_FILE = path.resolve(__dirname, '..', '..', 'data', 'listening', 'listening-exercises.js');
+
+/* --remote：灌远端 D1（部署用）；默认灌本地库（wrangler dev 用的 .wrangler/） */
+var D1_TARGET = process.argv.indexOf('--remote') >= 0 ? '--remote' : '--local';
 
 /** 读取数据文件（var listeningExercises = [...] 声明，vm 沙箱求值取全局） */
 function loadListeningData() {
@@ -115,7 +118,7 @@ function buildStatements() {
   return { stmts: stmts, counts: counts };
 }
 
-/* ---------- 分批应用（临时 SQL 文件 → wrangler d1 execute --local） ---------- */
+/* ---------- 分批应用（临时 SQL 文件 → wrangler d1 execute） ---------- */
 
 function main() {
   var built = buildStatements();
@@ -125,7 +128,7 @@ function main() {
       var part = built.stmts.slice(i, i + STMTS_PER_BATCH);
       var file = path.join(tmpDir, 'part-' + (i / STMTS_PER_BATCH) + '.sql');
       fs.writeFileSync(file, part.join('\n') + '\n', 'utf8');
-      execSync('npx wrangler d1 execute english_learning --local --file "' + file + '"', {
+      execSync('npx wrangler d1 execute english_learning ' + D1_TARGET + ' --file "' + file + '"', {
         cwd: WORKER_ROOT, stdio: 'pipe', encoding: 'utf8'
       });
     }

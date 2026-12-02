@@ -2,9 +2,9 @@
 
 /* seed-reading.js（D1 版，Wave1-②）— 灌入基础 reading passages + questions
  * 自 server/scripts/seed-reading.js 移植：生成转义 SQL（每文件 ≤50 语句）→
- * 子进程 wrangler d1 execute --local 应用。
+ * 子进程 wrangler d1 execute 应用（默认 --local 灌本地库；--remote 灌远端 D1，部署用）。
  * 幂等：reading_passages 已有数据时跳过。
- * 用法: cd worker && node scripts/seed-reading.js
+ * 用法: cd worker && node scripts/seed-reading.js [--remote]
  */
 
 var fs = require('fs');
@@ -14,6 +14,9 @@ var { spawnSync } = require('child_process');
 
 var DB_NAME = 'english_learning';
 var MAX_STMTS_PER_FILE = 50;
+
+/* --remote：灌远端 D1（部署用）；默认灌本地库（wrangler dev 用的 .wrangler/） */
+var D1_TARGET = process.argv.indexOf('--remote') >= 0 ? '--remote' : '--local';
 
 /* SQLite 字符串字面量转义（仅单引号翻倍） */
 function sqlStr(v) {
@@ -41,7 +44,7 @@ function applySql(stmts, label) {
     var tmpFile = path.join(os.tmpdir(), 'seed-reading-lane2-' + Date.now() + '-' + i + '.sql');
     fs.writeFileSync(tmpFile, chunk.join(';\n') + ';\n', 'utf8');
     try {
-      runWrangler('d1 execute ' + DB_NAME + ' --local --file "' + tmpFile + '"');
+      runWrangler('d1 execute ' + DB_NAME + ' ' + D1_TARGET + ' --file "' + tmpFile + '"');
     } finally {
       try { fs.unlinkSync(tmpFile); } catch (e) { /* temp cleanup best-effort */ }
     }
@@ -50,7 +53,7 @@ function applySql(stmts, label) {
 }
 
 function countRows(table) {
-  var out = runWrangler('d1 execute ' + DB_NAME + ' --local --command "SELECT COUNT(*) AS n FROM ' + table + '" --json');
+  var out = runWrangler('d1 execute ' + DB_NAME + ' ' + D1_TARGET + ' --command "SELECT COUNT(*) AS n FROM ' + table + '" --json');
   var parsed = JSON.parse(out.slice(out.indexOf('[')));
   return parsed[0].results[0].n;
 }

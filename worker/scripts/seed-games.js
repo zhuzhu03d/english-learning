@@ -4,12 +4,12 @@
  *
  * 内容数据与旧栈同源（内联常量拷贝自 server/scripts/seed-games.js）。
  * 生成转义过的 SQL 文件（INSERT 分批 ≤50 语句/文件，字符串单引号转义 ''），
- * 子进程执行 `npx wrangler d1 execute english_learning --local --file <file>`，
- * 最后 --json SELECT 统计并打印实际入库行数。
+ * 子进程执行 `npx wrangler d1 execute english_learning <目标> --file <file>`
+ * （目标默认 --local；带 --remote 灌远端 D1），最后 --json SELECT 统计并打印实际入库行数。
  *
  * upsert 方言：ON DUPLICATE KEY UPDATE col=VALUES(col) →
  *   ON CONFLICT(<uk>) DO UPDATE SET col=excluded.col（语义对齐：只更新指定列）。
- * 用法（在 worker/ 目录）: node scripts/seed-games.js
+ * 用法（在 worker/ 目录）: node scripts/seed-games.js [--remote]（--remote 灌远端 D1，部署用）
  */
 
 'use strict';
@@ -36,6 +36,9 @@ var achievements = [
 
 var STATEMENTS_PER_FILE = 50; // 每个SQL文件的语句数上限（任务约定）
 
+/* --remote：灌远端 D1（部署用）；默认灌本地库（wrangler dev 用的 .wrangler/） */
+var D1_TARGET = process.argv.indexOf('--remote') >= 0 ? '--remote' : '--local';
+
 function sqlVal(v) {
   if (v === null || v === undefined) return 'NULL';
   if (typeof v === 'number') return String(v);
@@ -43,7 +46,7 @@ function sqlVal(v) {
 }
 
 function runWrangler(sqlFile) {
-  return execFileSync('npx', ['wrangler', 'd1', 'execute', 'english_learning', '--local', '--file', sqlFile, '--json'], {
+  return execFileSync('npx', ['wrangler', 'd1', 'execute', 'english_learning', D1_TARGET, '--file', sqlFile, '--json'], {
     cwd: path.join(__dirname, '..'),
     stdio: ['ignore', 'pipe', 'pipe'],
     shell: true,

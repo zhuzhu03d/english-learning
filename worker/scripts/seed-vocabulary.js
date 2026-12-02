@@ -3,13 +3,15 @@
  *
  * 读取与旧栈同源的 CEFR 词汇数据（仓库根 data/vocabulary/*.js，vm 加载），
  * 生成转义过的 SQL 文件（INSERT 分批 ≤50 语句/文件，字符串单引号转义 ''），
- * 子进程执行 `npx wrangler d1 execute english_learning --local --file <file>`，
- * 最后用 --json 的 SELECT 统计并打印各等级实际入库行数。
+ * 子进程执行 `npx wrangler d1 execute english_learning <目标> --file <file>`
+ * （目标默认 --local；带 --remote 灌远端 D1），最后用 --json 的 SELECT 统计并
+ * 打印各等级实际入库行数。
  *
  * 用法（在 worker/ 目录）：
  *   node scripts/seed-vocabulary.js              # 默认每级 LIMIT 200（同旧栈）
  *   node scripts/seed-vocabulary.js --all        # 全量
  *   node scripts/seed-vocabulary.js --limit=300  # 自定义每级上限
+ *   加 --remote 灌远端 D1（部署用，见 DEPLOY.md 第 2 步）
  *
  * 与旧栈差异：MySQL batch INSERT VALUES ? → INSERT OR IGNORE 内联字面量
  * （每语句 10 行多值、每文件 ≤50 语句；列有 UNIQUE(word)，IGNORE 语义与
@@ -27,6 +29,9 @@ var { execFileSync } = require('child_process');
 var DEFAULT_LIMIT = 200;
 var ROWS_PER_STATEMENT = 10;   // 每条 INSERT 的行数（内联字面量，不受 100 绑定参数限制）
 var STATEMENTS_PER_FILE = 50;  // 每个SQL文件的语句数上限（任务约定）
+
+/* --remote：灌远端 D1（部署用）；默认灌本地库（wrangler dev 用的 .wrangler/） */
+var D1_TARGET = process.argv.indexOf('--remote') >= 0 ? '--remote' : '--local';
 
 var LEVEL_FILES = [
   { file: 'beginner-a1.js', varName: 'vocabularyA1', level: 'A1', difficulty: 1 },
@@ -125,7 +130,7 @@ function chunkFiles(stmts) {
 }
 
 function runWrangler(sqlFile) {
-  execFileSync('npx', ['wrangler', 'd1', 'execute', 'english_learning', '--local', '--file', sqlFile, '--json'], {
+  execFileSync('npx', ['wrangler', 'd1', 'execute', 'english_learning', D1_TARGET, '--file', sqlFile, '--json'], {
     cwd: path.join(__dirname, '..'),
     stdio: ['ignore', 'pipe', 'pipe'],
     shell: true // Windows 下 npx 需要 shell 解析
@@ -138,7 +143,7 @@ function countByLevel() {
     "SELECT 'TOTAL' AS level, COUNT(*) AS cnt FROM vocabulary;\n";
   var tmpFile = path.join(os.tmpdir(), 'seed-vocab-count-' + Date.now() + '.sql');
   fs.writeFileSync(tmpFile, countSql);
-  var out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'english_learning', '--local', '--file', tmpFile, '--json'], {
+  var out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'english_learning', D1_TARGET, '--file', tmpFile, '--json'], {
     cwd: path.join(__dirname, '..'),
     stdio: ['ignore', 'pipe', 'pipe'],
     shell: true,
@@ -153,7 +158,7 @@ function countByLevel() {
 
 function main() {
   var opts = parseArgs();
-  console.log('Vocabulary seed (D1 local): per-level limit = ' + (opts.all ? 'ALL' : opts.limit));
+  console.log('Vocabulary seed (D1 ' + D1_TARGET.slice(2) + '): per-level limit = ' + (opts.all ? 'ALL' : opts.limit));
 
   var allRows = [];
   var totalSeen = 0;

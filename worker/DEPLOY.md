@@ -23,17 +23,30 @@ npx wrangler r2 bucket create english-learning-uploads   # 与 wrangler.toml 同
 ## 2. 迁移 + 种子（远端 D1）
 
 ```bash
-npm run migrate:remote      # 0001-0027 全部应用（幂等，可重复执行）
-node scripts/seed-vocabulary.js --remote   # 若 seed 脚本未带 --remote 支持，
-node scripts/seed-games.js --remote        # 用 wrangler d1 execute --remote --file=<seed 生成的 sql>
-node scripts/seed-grammar.js --remote      # （seed 脚本生成的 SQL 文件在执行时打印路径）
+npm run migrate:remote                              # 0001–0028 全部应用（幂等，可重复执行；口语内容随 0026 自带，0029 为增量同步索引）
+node scripts/seed-vocabulary.js --all --remote      # 不带 --all 只灌每级前 200 词（共 1200）；--all 才是全量 3581
+node scripts/seed-games.js --remote
+node scripts/seed-grammar.js --remote
 node scripts/seed-reading.js --remote
 node scripts/seed-listening.js --remote
 node scripts/seed-writing.js --remote
 ```
 
-> 种子幂等（UNIQUE + INSERT OR IGNORE / upsert），重复执行安全。
-> 注意 D1 限制：单语句绑定参数 ≤100、单库 500MB（免费层）——本仓种子已分批。
+> - 种子脚本**默认只灌本地库**，带 `--remote` 才作用于远端；脚本结尾打印的行数即目标库实况。
+> - ⚠️ `grammar` / `listening` / `writing` 是**清空重建**（先 DELETE 再灌，用户答题记录 / 作文经 FK CASCADE 一并清空）：**只能在上线前对空库执行**，上线后重跑会抹掉用户数据。`vocabulary`（INSERT OR IGNORE）、`games`（upsert）、`reading`（有数据即跳过）可安全重跑。
+> - D1 限制：单语句绑定参数 ≤100、单库 500MB（免费层）——本仓种子用内联字面量，已分批。
+
+灌完核对行数（应与下表一致）：
+
+```bash
+npx wrangler d1 execute english_learning --remote --command "SELECT (SELECT COUNT(*) FROM vocabulary) AS vocabulary, (SELECT COUNT(*) FROM grammar_exercises) AS grammar_exercises, (SELECT COUNT(*) FROM reading_passages) AS reading_passages, (SELECT COUNT(*) FROM listening_dialogues) AS listening_dialogues, (SELECT COUNT(*) FROM writing_topics) AS writing_topics" --json
+```
+
+| 表 | 行数 | 表 | 行数 |
+|---|---|---|---|
+| `vocabulary` | 3581 | `grammar_topics` / `grammar_rules` / `grammar_exercises` | 12 / 36 / 70 |
+| `game_types` / `achievements` | 4 / 4 | `reading_passages` / `reading_questions` | 32 / 155 |
+| `listening_dialogues` / `listening_scripts` | 20 / 16 | `writing_topics` | 40 |
 
 ## 3. 生产 Secrets
 

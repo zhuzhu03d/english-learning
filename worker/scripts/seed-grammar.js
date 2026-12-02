@@ -4,7 +4,7 @@
  * 内容源：data/grammar/grammar-exercises.js（单一事实源，12 考点 x 70 题，
  * 中文解析带口诀/对比）。自 server/scripts/seed-grammar.js 移植：不走 mysql2，
  * 改为「本脚本生成转义 SQL（每文件 ≤50 语句）→ 子进程 wrangler d1 execute
- * --local 应用」。
+ * 应用」（默认 --local 灌本地库；--remote 灌远端 D1，部署用）。
  * 口径与旧栈一致：
  *   topic 行 title=块 topic 字段、level 由块 level 推导（A1/A2=beginner，
  *   B1=intermediate，B2+=advanced）、exercise_count=题数；
@@ -14,7 +14,7 @@
  *   DELETE（grammar_results → grammar_progress → grammar_rules →
  *   grammar_exercises → grammar_topics）再灌入（旧版"有数据即跳过"无法
  *   随内容扩充刷新，已收紧）。用户答题记录一并清空（仅限种子环境）。
- * 用法: cd worker && node scripts/seed-grammar.js
+ * 用法: cd worker && node scripts/seed-grammar.js [--remote]
  */
 
 var fs = require('fs');
@@ -26,6 +26,9 @@ var { spawnSync } = require('child_process');
 var DB_NAME = 'english_learning';
 var MAX_STMTS_PER_FILE = 50;
 var DATA_FILE = path.resolve(__dirname, '..', '..', 'data', 'grammar', 'grammar-exercises.js');
+
+/* --remote：灌远端 D1（部署用）；默认灌本地库（wrangler dev 用的 .wrangler/） */
+var D1_TARGET = process.argv.indexOf('--remote') >= 0 ? '--remote' : '--local';
 
 /* SQLite 字符串字面量转义（SQLite 不处理反斜杠转义，仅单引号翻倍） */
 function sqlStr(v) {
@@ -54,7 +57,7 @@ function applySql(stmts, label) {
     var tmpFile = path.join(os.tmpdir(), 'seed-grammar-lane2-' + Date.now() + '-' + i + '.sql');
     fs.writeFileSync(tmpFile, chunk.join(';\n') + ';\n', 'utf8');
     try {
-      runWrangler('d1 execute ' + DB_NAME + ' --local --file "' + tmpFile + '"');
+      runWrangler('d1 execute ' + DB_NAME + ' ' + D1_TARGET + ' --file "' + tmpFile + '"');
     } finally {
       try { fs.unlinkSync(tmpFile); } catch (e) { /* temp cleanup best-effort */ }
     }
@@ -63,7 +66,7 @@ function applySql(stmts, label) {
 }
 
 function countRows(table) {
-  var out = runWrangler('d1 execute ' + DB_NAME + ' --local --command "SELECT COUNT(*) AS n FROM ' + table + '" --json');
+  var out = runWrangler('d1 execute ' + DB_NAME + ' ' + D1_TARGET + ' --command "SELECT COUNT(*) AS n FROM ' + table + '" --json');
   var parsed = JSON.parse(out.slice(out.indexOf('[')));
   return parsed[0].results[0].n;
 }
