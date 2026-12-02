@@ -4,7 +4,8 @@
  * 响应键名/错误文案/状态码与旧栈逐字对齐；指标重算/落库/评估/XP 全在 service。
  * 契约要点：
  *  - /submit 成功 201 直发 result.data（essayId 顶层可读）；
- *  - /evaluate 与 /ai-correct 共用同一 handler（别名契约，前端 WRITING_AI_CORRECT）；
+ *  - /evaluate 与 /ai-correct 共用同一 handler（/ai-correct 为历史别名：原契约方
+ *    js/utils/constants.js 属未接入的模块化脚手架，已删除；别名保留兼容）；
  *  - /analyze 契约零变更原样保留（TextAnalysis 直调，无 DB）；
  *  - /templates 端点砍除（writing_templates 不建表，请求落 404 兜底而非 500）；
  * 差异：express → Hono（req.* → c.req.*）；apiLimiter/aiLimiter 暂缺
@@ -90,7 +91,7 @@ router.post('/submit', authenticateToken, async function(c) {
 });
 
 // POST /evaluate | POST /ai-correct - 独立写作评估
-// 本地规则评估（service evaluateText，无 AI 依赖）；/ai-correct 为前端契约别名，共用同一 handler。
+// 本地规则评估（service evaluateText，无 AI 依赖）；/ai-correct 为历史别名（契约方模块已删除），共用同一 handler。
 async function handleEvaluate(c) {
   var db = c.get('db');
   var body = await c.req.json().catch(function() { return {}; });

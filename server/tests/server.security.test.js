@@ -6,8 +6,8 @@
  *   - 🟠-1 根 static 前置封锁中间件：/server/ /docs/ /tests/ /scripts/ node_modules、
  *     点文件（.git/.env/.zcode）、源码类扩展名（.md/.py/.sql/.log/.json 等）、
  *     URL 编码（%2e%2e / %252e 双重编码 / %2F 分隔符 / 大小写）绕过 → 一律 404
- *   - 前端资产保持可访问：/、index.html、app.js、api.js、style.css、vocab-data.js、
- *     css/、js/、data/、templates/ 下真实文件 → 200
+ *   - 前端资产保持可访问：/、index.html、app.js、api.js、style.css、
+ *     js/、data/ 下真实文件 → 200
  *   - 已挂载的 /api/*（JSON 404 兜底）与 /uploads/*（头像直出）不受影响
  *   - SPA fallback：未知客户端路由仍回 index.html
  *   - 🟠-2 响应头含 Content-Security-Policy（script-src 'self'，不含 script 级 unsafe-inline）
@@ -112,12 +112,11 @@ describe('🟠-1 根 static 封锁：前端资产保持可访问', function () {
     ['/index.html', /text\/html/],
     ['/app.js', /javascript/],
     ['/api.js', /javascript/],
-    ['/vocab-data.js', /javascript/],
     ['/js/core/storage.js', /javascript/],
     ['/data/vocabulary/beginner-a1.js', /javascript/],
     ['/style.css', /css/],
-    ['/css/base/reset.css', /css/],
-    ['/templates/auth/login.html', /text\/html/]
+    ['/js/speaking-scenario-ui.js', /javascript/],
+    ['/assets/icon.svg', /image\/svg/]
   ];
   allowed.forEach(function (pair) {
     it('GET ' + pair[0] + ' → 200', function () {

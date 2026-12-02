@@ -5,7 +5,7 @@
  *
  * 策略：
  *   - /api/* 永远直连（数据实时性 + 游客/登录态判断在服务端）
- *   - 静态资产（js/css/data/assets/templates）：缓存优先 + 后台更新（stale-while-revalidate）
+ *   - 静态资产（js/data/assets）：缓存优先 + 后台更新（stale-while-revalidate）
  *   - 页面导航：网络优先，失败回退缓存壳（保证更新可达 + 离线可用）
  * 注意：保持 ES5 风格与仓库约定一致（root .eslintrc ecmaVersion 5）。
  */

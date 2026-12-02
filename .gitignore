@@ -36,3 +36,6 @@ server/uploads/
 
 # 加密 token 存储目录，永不入库
 .secrets/
+
+# 其它 AI 编码工具的本机配置（与 .claude/ .zcode/ 同策略，不入库）
+.kilo/

@@ -160,8 +160,8 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 // server/logs/requests.log、docs/ 审计文档、jest-result.json、.git/ 等），
 // 且 /server/uploads/** 二次暴露上传目录。此处为根 static 的前置封锁中间件：
 // 命中封锁清单的请求一律 404；/api/* 与 /uploads/* 挂载在本中间件之前，不受影响。
-// 必须保持可访问的前端资产（index.html/app.js/api.js/style.css/vocab-data.js/
-// css//js//data//templates/）均不在封锁清单内，SPA fallback 行为不受影响。
+// 必须保持可访问的前端资产（index.html/app.js/api.js/style.css/
+// js//data/）均不在封锁清单内，SPA fallback 行为不受影响。
 var BLOCKED_STATIC_PREFIXES = [
   '/server',      // 后端源码、migrations、logs、config、二次暴露的 /server/uploads
   '/docs',        // 审计报告等文档
@@ -172,7 +172,7 @@ var BLOCKED_STATIC_PREFIXES = [
 ];
 // 源码/配置/数据类扩展名：前端资产只需 .html/.js/.css/.ico/.png/.mp3 等，
 // .md/.py/.sql/.log/.json 等一律不直出（根级 package.json、jest-result.json、
-// *.md 审计文档、extract_words.py、migrations 全部被覆盖）
+// *.md 审计文档、migrations 全部被覆盖）
 var BLOCKED_STATIC_EXT_RE = /\.(md|markdown|py|sql|log|json|env|lock|sh|bash|bat|ps1|pem|key|crt|yml|yaml)$/i;
 
 // 解码 URL 路径（循环至多 3 次以防 %252e 双重编码），畸形编码返回 null

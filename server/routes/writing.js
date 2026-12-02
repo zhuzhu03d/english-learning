@@ -9,7 +9,7 @@
  *     销缺陷②（旧 :106 取 result.data 得 undefined 后 :109 TypeError → 落库成功但响应 500）；
  *   - /templates 端点砍除（writing_templates 幻影表不建，决策 D3，请求落 404 兜底而非 500）；
  *   - AI 评估降级本地规则评估器（service 内部走 utils/essay-evaluator），路由不再 require
- *     ai.service，销缺陷④；新增 POST /ai-correct 别名（js/utils/constants.js:246 前端契约），销缺陷⑦；
+ *     ai.service，销缺陷④；新增 POST /ai-correct 别名（历史前端契约，契约方模块已删除，别名保留），销缺陷⑦；
  *   - 删除死导入 PdfGenerator/sanitizeInput（缺陷⑤）；/stats 路由内联 CEFR SQL 迁入 service（缺陷⑥）；
  *   - /analyze 端点契约零变更原样保留（修前唯一可用端点，冒烟回归项）。
  */
@@ -110,8 +110,8 @@ router.post('/submit', authenticateToken, async function(req, res, next) {
 
 // ============================================================
 // POST /evaluate | POST /ai-correct - Standalone writing evaluation (rate limited)
-// 本地规则评估（service evaluateText，无 AI 依赖）；/ai-correct 为前端
-// js/utils/constants.js:246 WRITING_AI_CORRECT 的别名，共用同一 handler。
+// 本地规则评估（service evaluateText，无 AI 依赖）；/ai-correct 为历史别名
+// （原契约方 js/utils/constants.js 已删除），共用同一 handler。
 // ============================================================
 async function handleEvaluate(req, res, next) {
   try {

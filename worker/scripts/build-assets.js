@@ -20,25 +20,24 @@ var terser = require('terser');
 var repoRoot = path.resolve(__dirname, '..', '..');
 var dist = path.resolve(__dirname, '..', 'dist');
 
-/* 顶层文件（vocabulary-data.js 确认为死文件未列入：index.html 不加载、
- * app.js:24 内嵌同名词库） */
+/* 顶层文件白名单：未列入的根级文件不上线 */
 var FILES = ['index.html', 'app.js', 'api.js', 'style.css', 'manifest.json', 'sw.js', 'sw-register.js'];
-/* 整目录复制（前端脚本/样式/内容数据/模板/PWA 图标） */
-var DIRS = ['js', 'css', 'data', 'templates', 'assets'];
+/* 整目录复制（前端脚本/内容数据/PWA 图标） */
+var DIRS = ['js', 'data', 'assets'];
 /* 压缩白名单（仅根级大文件；js/ 目录保持原样以便调试定位） */
 var MINIFY_JS = ['app.js', 'api.js', 'sw.js', 'sw-register.js'];
 
 /* ---- SW 缓存版本号（内容 hash 注入）----
  * 入哈希的资产 = SW 预缓存壳（index.html / app.js / api.js / style.css /
- * manifest.json / sw.js 自身）+ SW 走 stale-while-revalidate 的三大前端目录
- * （js/ css/ data/）。templates/、assets/、sw-register.js 属壳外资源且低频
- * 变动，暂不入哈希；需要覆盖时加进下面两个白名单即可。
+ * manifest.json / sw.js 自身）+ SW 走 stale-while-revalidate 的前端目录
+ * （js/ data/）。assets/、sw-register.js 属壳外资源且低频变动，暂不入哈希；
+ * 需要覆盖时加进下面两个白名单即可。
  * 注意 sw.js 以"压缩后、注入前"的状态参与哈希（此时占位符恒定）：
  * 既保证幂等，也避免"版本号改变自身内容"的自引用环。
  */
 var VERSION_PLACEHOLDER = '@VERSION@';
 var HASH_FILES = ['index.html', 'app.js', 'api.js', 'style.css', 'manifest.json', 'sw.js'];
-var HASH_DIRS = ['js', 'css', 'data'];
+var HASH_DIRS = ['js', 'data'];
 
 function copyFile(src, dest) {
   fs.copyFileSync(src, dest);
@@ -161,7 +160,7 @@ function run() {
 
   minifyAll().then(function() {
 
-    var forbidden = ['server', '.env', 'docs', 'migrations', 'e2e', '.git', 'gui-test-screenshots'];
+    var forbidden = ['server', '.env', 'docs', 'migrations', 'e2e', '.git'];
     var leaks = forbidden.filter(function(name) {
       return fs.existsSync(path.join(dist, name));
     });
