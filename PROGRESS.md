@@ -1,16 +1,17 @@
-# PROGRESS — Cloudflare Workers + D1 全量迁移（PLAN_20261106 批次）
+# PROGRESS — 当前交接状态
 
-- **计划文档**: docs/plans/PLAN_20261106_cloudflare-migration.md
-- **开始时间**: 2026-11-06
-- **状态**: 🔄 新计划已立项，Block 1（地基：worker/ 骨架 + D1 shim）未开始
-- **重新规划决策（2026-11-06）**: 用户确认部署目标改为 Cloudflare 免费层（Workers + D1 + R2），全量迁移保功能完整，不赶上线时间；旧 PLAN_20260919 剩余工作（speaking 切片 → 新 Block 11、api-reference 收尾 → Block 15）并入新计划；邮件走 Resend 降级桩（域名/token 就绪后激活）；server/ 冻结为自托管兜底，新栈在 worker/ 平行生长
-- **历史任务**: PLAN_20260919 批次（P1 切片：vocabulary/games/grammar/reading/search/notifications/achievements/listening/writing 全部上线，见下方 Block 1-9 及更早 PROGRESS_*_done.md）——该批次在 Express+MySQL 栈上已完成，其产出即本次迁移的规格基线
+> 本文件只保留**当前批次**（Cloudflare 迁移，`docs/plans/PLAN_20261106_cloudflare-migration.md`）的交接摘要；已完结的历史批次见 `docs/archive/`。
 
-## 当前位置
-
-- **下一块**: Block 1 地基——新建 `worker/` 目录（Hono 骨架 + wrangler.toml + D1 shim 数据层 + 静态资产白名单构建脚本 + `_headers` + /api/health），从零开始无既有文件入口
-- **迁移源清单**: 已挂载 21 路由全量移植；未挂载 4 路由中 speaking（Block 11 新建上线）、messages/groups（Block 10 挂载）、reports（Block 10 一并评估：补表挂载或确认砍除）
-- **已知破绽**: /api/social 缺 posts/likes/comments 表（Block 10 补 021 迁移）；js/speaking-scenario-ui.js 前端在途改动仍未提交、app.js 工作树有 20 行 diff（并行会话遗留，动前端前先确认归属，勿夹带）
+- **状态**（2026-12-02）：仓库整理完成（见文末"仓库整理"段）。**下一步 = 部署上线**。
+- **下一步入口**：按 [`worker/DEPLOY.md`](worker/DEPLOY.md) 从第 0 步执行。需要你提供三样：`PLATFORM_GLM_TOKEN`（平台托管 AI）、`RESEND_TOKEN`（邮件，可缓）、域名（大陆可达的关键）。远端灌词库用 `--all --remote`。
+- **基线**：worker jest 511/511 · server jest 281/281 · e2e 27/27 · server lint 0 error · validate-content 0 error。
+- **架构**：生产后端 = `worker/`（Cloudflare Workers + D1 + R2）；`server/`（Express + MySQL）冻结为自托管兜底，只修安全缺陷；API 契约以 `docs/api-reference.md` 为准。
+- **可选遗留（均不阻断上线）**：
+  1. 跟读评分进词汇页（`worker/src/utils/pronunciation.js` 已就位，前端词汇卡缺按钮）
+  2. 猎扫备案的未修 P2（见 `docs/audits/AUDIT_20261107_bug-hunt.md`）
+  3. Block 13+15 记录的 7 项 P2/P3（见下方对应段落）
+  4. CI：workflow 仍为禁用状态（Actions 额度耗尽）；恢复时先确认 e2e job 与 `e2e/playwright.config.js`（已切到 `wrangler dev`）匹配
+- **历史归档**（`docs/archive/`）：Express 栈 P1 切片批次、更早的 `PROGRESS_*_done.md`、`DEV_PLAN.md`、`EXPANSION_PLAN.md`、前端迁移策略。
 
 ---
 
@@ -18,100 +19,8 @@
 
 <!-- 每个 Block 结束时，在文件末尾追加一段，格式见 ~/.agents/skills/long-task-planner/references/handoff-format.md -->
 
-## Block 1: reading 模块上线 ✅ (~60m / 预算 75m)
-- 完成: 修 6 个阻断 bug（detail 参数序+返回字段、submit 9?/8 参、total_attempts 幻影列、rate 缺表、stats/history 查幻影表 passage_reads、字段映射）+ 顺手修 getPassages count 参数错绑、submit 路由返回空 body；建 016_reading_ratings.sql（passage_ratings 表 + avg_rating/total_ratings 列 + attempt_count 列）
-- 产出文件: server/routes/reading.js、server/services/reading.service.js、server/migrations/015+016、server/scripts/seed-reading.js、server/tests/reading.service.test.js(9 用例)、server/package.json、server/server.js
-- 验证: npm test 60/60（存量 51+新增 9）；lint 零新增；端到端实测 7/8 端点全通（含重复提交 upsert attempt_count=2、改评分唯一键、correct_answer 无泄漏）
-- 提交: 7ea5790
-- 未完成/偏离: GET /api/reading/search 当时仍 500，归 Block 2 修复（已修）
-- 下一块入口: server/services/search.service.js 补适配函数
-- 阻塞/决策点: 无
-
-## Block 2: search 模块上线 ✅ (~50m / 预算 45m)
-- 完成: service 新增 globalSearch/searchGrammar/searchReading/autocomplete 4 个薄适配函数；searchVocabulary/searchUsers 参数序统一为 (userId, query, opts) 并同步 vocabulary.js:548 调用点；顺手修 _searchVocabulary 未定义变量（globalSearch 词库分片恒空）、searchUsers 幻影列（u.nickname→up.nickname 等）
-- 产出文件: services/search.service.js、server.js（挂载）、routes/vocabulary.js、routes/reading.js（TODO 注释移除）、tests/search.service.test.js(17 用例)
-- 验证: npm test 77/77；E2E：/api/search 全端点矩阵 + grammar/reading 搜索存量 500 修复实测 200
-- 提交: 5b51d90
-- 阻塞/决策点: 无
-
-## Block 3: notifications 模块上线 ✅ (~55m / 预算 60m)
-- 完成: 017_notifications.sql（13 列 + 2 索引 + FK）；create 适配对象形态 (userId, {type,title,message,metadata,...}) 兼容旧位置参数（achievements.js:169/messages.js:98 对象形态实测命中）；list/markRead 主名+旧名别名；join 列修正（users.username + user_profiles.nickname/avatar_emoji）
-- 产出文件: migrations/017_notifications.sql、services/notification.service.js、server.js、tests/notification.service.test.js(16 用例)
-- 验证: npm test 93/93；E2E 10 场景全通（分页/过滤/排序白名单/标记已读/全读/删除/404 隔离/400 校验）
-- 提交: c126498
-- 遗留: service 的 createReminder/getReminders 依赖不存在的 reminders 表且无路由调用——死代码候选，下次清理
-- 阻塞/决策点: 无
-
-## Block 4: achievements 模块上线 ✅ (~65m / 预算 90m)
-- 完成: 路由 12 项 SQL 对齐实际 schema（收缩 6 幻影列、grammar_progress 表对齐、reading_completions 对齐、listening/writing 分片优雅降级、category 参数占位符 bug、INSERT IGNORE 防并发 ER_DUP、LIMIT 字符串绑定、补 first_game/games_50 解锁 case）；不建 018（seed 中文名无增量信息，改路由代价小）
-- 产出文件: routes/achievements.js、server.js、tests/achievements.route.test.js(12 用例，含幻影表/列防回归断言)
-- 验证: npm test 105/105；E2E 全端点 200 + 解锁→notifications 入库→幂等重查 全链路实测
-- 提交: b9cafb6
-- 新发现（转 Block 5/6）: admin.js/grammar.js 的 LIMIT ? 数字绑定在真实 DB 报 ER_WRONG_ARGUMENTS（mock 掩盖）；grammar.js 整体按想象 schema 编写多数端点 500
-- 阻塞/决策点: 无
-
-## Block 5: 死代码清理 + lint 0 error ✅ (~70m / 预算 45m)
-- 完成: 删 4 个零引用文件（user.service.js 669 行/stats.service.js 1111 行/cache.service.js 244 行/utils/scheduler.js 250 行，删除前逐一 grep 复核）；game.service.js 565→160 行（删 10 个旧代函数含重复 getHistory@359，lint no-dupe-keys 消除）；leaderboard.service.js 重写为 game_history 聚合（修 /api/games/leaderboard 恒 success:false）；admin.js/grammar.js 共 6 处 LIMIT 绑定修复 + grammar_experiments 表名笔误
-- 产出文件: 删 4 文件 + 改 game/leaderboard.service、routes/games.js、routes/admin.js、routes/grammar.js
-- 验证: lint **0 error**（52→43 warnings）；npm test 105/105；启动冒烟干净；真实 DB 实测 leaderboard 两端点
-- 提交: c071b0e
-- 阻塞/决策点: 无
-
-## Block 6（缓冲块改用途）: grammar 路由想象 schema 修复 ✅ (~95m / 预算 60m，超时但有价值)
-- 完成: grammar.js 10 端点全部改写真实 schema（user_answers→grammar_results 15 处、grammar_categories→GROUP BY category、user_grammar_stats→grammar_progress+grammar_stats、exercise_type/points→question_type/xp_reward、quiz 会话真实列）；/stats 改委托 GrammarService.getStats；顺带修 service 4 处幻影列；确认前端零调用 /api/grammar（离线模式），响应结构自由对齐
-- 产出文件: routes/grammar.js（重写）、services/grammar.service.js、tests/grammar.route.test.js(18 用例，SQL 级+源码级双防回归)
-- 验证: npm test 123/123；E2E：全端点 200 + quiz start→submit 完整流程（判分/落库 grammar_results+grammar_progress+grammar_stats 实查验证）+ 重复提交 404
-- 提交: 7bf8fe4
-- 阻塞/决策点: 无
-
-## Block 7: 总验收 ✅ (~40m / 预算 45m)
-- 完成: 全 20 个已挂载路由端点冒烟（vocabulary/games/grammar/reading/search/notifications/achievements/leaderboard×2/stats×2/sessions/plans 全 200）；甄别 3 个异常：vocabulary 400 与 stats 404 为冒烟 URL 用错（非缺陷），**notebook 500 为真 bug**（LIMIT 数字绑定同类缺陷最后一处）已修；更新 开发计划.md 阶段表（P0 ✅ / P1 后端收口 / P2 未启动+审计结论）
-- 验证: npm test 123/123、lint 0 error、notebook + notebook/stats 复测 200
-- 提交: defb90a
-- 阻塞/决策点: 无
-
----
-
-## 本次会话总计（2026-09-20）
-
-- 7 个提交：7ea5790 / 5b51d90 / c126498 / b9cafb6 / c071b0e / 7bf8fe4 / defb90a
-- 模块上线 +4（reading/search/notifications/achievements），存量 bug 修复 5 处（games 排行榜、grammar 想象 schema、notebook LIMIT、vocabulary 搜索参数序、_searchVocabulary 未定义变量）
-- 死代码 -2,270 行；测试 51→123（+72）；lint 1 error→0
-- 下一步建议：P1 剩余（API 文档、1 条 E2E）或 P2 前端 vocabulary 迁移（入口：app.js 24-3002 词库段 + 6382-6574 vocabModule，参照范式 js/speaking-scenario-ui.js + docs/架构迁移策略.md 2.2 节）
-
----
-
-## Block 8: listening 模块上线（PLAN_20260919 切片 2）✅ (~110m / 预算 120m)
-- 完成: 018_listening_schema 建 7 表（计划书 6 表之外补 listening_questions——/submit 判题需要题目存储，与 reading_questions 同先例）；listening.service 整体重写为 B 代 8 方法（旧 A 代 5 方法引用幻影表 listening_materials 系且零调用方，同 block5 清理先例）；路由 /dictation 下沉 service、/stats 富化 SQL 下沉并修 UNION 第二分支缺 SELECT、/history 整段重写（原 UNION 语法错误无法参数化修）、砍 /search（searchListening 不存在）；XP 双口径统一走 XpService（理解题 10+floor(acc/10)*2、听写 max(2,round(acc/10))）；LIMIT/OFFSET 全部钳制后内联不绑定（block4 ER_WRONG_ARGUMENTS 教训）；seed-listening 内联 18 条内容（10 dialogue + 8 dictation / 34 段 / 72 题，paragraph_order 从 0 起、difficulty 由 level 推导、duration 按词数估算）；顺手修 data/listening/listening-exercises.js 4 处未转义内嵌引号（该文件此前无法被 require，eval/语法均报错）
-- 产出文件: server/migrations/018_listening_schema.sql(新)、services/listening.service.js(重写)、routes/listening.js、server.js(挂载)、scripts/seed-listening.js(新)、package.json(+seed:listening)、tests/listening.service.test.js(新 18 用例)、data/listening/listening-exercises.js(引号修复)、docs/api-reference.md(listening 移出 Pending + Ready 段，并修正 grammar/reading/games/search/achievements/notifications 已上线却仍列 Pending 的过期行)
-- 验证: npm test 141/141（存量 123 + 新增 18）；lint 0 error（39 warnings）；真库 migrate 018 应用成功 + seed:listening（10/8/34/72）+ 起服全端点冒烟 15 项全过（列表/筛选/详情无答案泄漏/双族提交 201/重复提交 attempts 累加+best_score GREATEST/听写满分+部分分+坏段落 404/stats 富化字段/history 双族合并与 type 筛选/已砍的 /search 404）；真库另抓到 SUM 返回字符串拼接 bug（"35"+"45"="3545" → 统计显示 59 分钟，Number() 强转修复，mock 单测无法暴露）
-- 提交: 53c0488
-- 未完成/偏离: api-reference.md 其余段落的全量核对仍留待 PLAN_20260919 切片 5 批量收尾；listening 素材无真实音频（浏览器 TTS 播放），时长为估算值
-- 下一块入口: 切片 3 writing 上线——从 server/routes/writing.js:106 的 result.data 契约断裂开始（修为顶层 essayId），按 docs/plans/PLAN_20260919_next-slices.md Slice 3 步骤表执行（0NN_writing_schema 以 service 模型为准建 writing_topics/essays/essay_evaluations）
-- 阻塞/决策点: 无
-
----
-
-## Block 9: writing 模块上线（PLAN_20261015_writing-slice，P1 切片 3）✅ (2026-10-16 收尾)
-
-- 完成: 019_writing_schema 两表（writing_topics + writing_essays；评价列内嵌作文表不建独立评价表；writing_templates 幻影表不建，/templates 端点砍除落 server.js 404 兜底而非 500）；seed-writing 内联 20 条题目（源 data/writing/writing-prompts.js:100 缺引号无法 require，内联时顺手修复 write-004 promptCn 引号，源文件不动）；writing.service 整文件重写 7 方法（DB 错 throw 交 next 不再吞错返 200；LIMIT/OFFSET clampInt 后内联不绑定；/stats 的 CEFR SQL 迁入 service 且 data 恰十键 camelCase；事务内一律 conn.query）；utils/essay-evaluator.js 新建本地规则评估器（AI 评估降级本地，纯函数可单测）；routes/writing.js 整文件重写销 7 项在册缺陷——①方法名错位（listTopics/getEssayHistory/getUserStats→getTopics/getEssays/getStats）②submit 契约断裂（service 返 {success,data:{essayId}}、路由 201 读 result.data；修前 INSERT+XP 已落库但响应 500）④AIService.evaluateWriting 不存在（改走本地评估器）⑤死导入 PdfGenerator/sanitizeInput/ai.service ⑥口径漂移（阈值统一 20/10000、ORDER BY RAND()→level,id 确定序、服务端重算字数、timeSpent 钳 0..86400、title 截 200）⑦新增 POST /ai-correct（/evaluate 同 handler 别名，前端 constants.js:246 契约）；XP 统一 XpService 事务外发放（基础 min(20,floor(words/20)) + 奖励 floor(score/10)）；server.js:106-107 取消注释挂载
-- 产出文件: server/migrations/019_writing_schema.sql(新)、scripts/seed-writing.js(新，20 条)、utils/essay-evaluator.js(新)、services/writing.service.js(重写)、routes/writing.js(重写)、server.js(挂载两行)、package.json(+seed:writing)、tests/writing.service.test.js(14 用例)+essay-evaluator.test.js(7)+writing.route.test.js(9) 共 30 用例、docs/plans/PLAN_20261015_writing-slice.md(计划)、docs/api-reference.md(writing 移出 [B] Pending、新增 [B] Ready 段登记 9 端点契约)
-- 验证: lint **0 error**（35 warnings）；npm test **171/171**（存量 141 + 新增 30；首跑出现 1 例瞬时失败未复现，其后连续 4 次全绿）；真库 migrate 019 + seed:writing 实跑、起服冒烟全端点通过（切片会话完成，冒烟清单见 PLAN_20261015 §9：topics 分页/level 别名、submit 201/400/404、evaluate 与 ai-correct 同形、analyze 回归、history(+/:id 归属 404)、stats 十键、templates 404）
-- 提交: 未提交（本会话与切片均禁 git 写操作；工作树前端在途改动勿夹带，逐文件 add 清单见 PLAN_20261015 §11/§12）
-- 已知限制: 评估为本地规则启发式非 AI 语义批改（与 listening/speaking 降级先例同款）；C1/C2 题目空缺（列先行）；9/20 范文词数偏离声明区间（计划 D6 记录不改文）
-- 下一块入口: 切片 4 speaking(M-L)（PLAN_20260919_next-slices.md Slice 4；js/speaking-scenario-ui.js 等前端在途改动仍未提交，勿动勿夹带）
-- 阻塞/决策点: 无
-
-## Block: 安全审计 AUDIT_20261016 + 两轮修复 ✅ (2026-10-16)
-- 完成: 全栈安全审计（3 并行审计代理 + 运行时 PoC）：🔴×2（上传存储型 XSS / 昵称跨用户 XSS，均 PoC 实锤）+ 🟠×7 + 🟡×18 + 依赖 1 critical；两轮修复（第一轮 🔴×2 手修，第二轮 3 并行代理修 🟠×7 + 🟡×14 + npm audit fix）
-- 关键修复: upload 魔数判型+扩展名服务端映射；昵称白名单×3 写入点+escapeHtml；根静态封锁中间件（源码/logs/审计文档不再可下载）；CSP 启用（unsafe-hashes 精确放行 5 个内联 onclick）；quiz answers 上限+去重+FOR UPDATE 竞态封堵；games/grammar 答案泄露剥离；XP 钳制+每日上限；LIKE 转义 15+ 处；登录分段退避；密码策略 8 位+弱口令黑名单；proxy-addr critical 已升
-- 产出文件: server.js、middleware/(authMiddleware|rateLimiter).js、routes/(upload|auth|state|grammar|games|writing|email|sessions).js、services/(grammar|listening|writing|search|vocabulary|reading).service.js、utils/(escape-like|password-policy).js、app.js（排行榜/好友 escapeHtml）、.gitignore、tests/（+95 条防回归，共 282）
-- 验证: lint 0 error；jest 282/282；PoC 复测全拦截；curl 实测封锁 6 路径 404+前端资产 200；浏览器五页面零 CSP 违规
-- 未完成: 🟡-4 audio 免鉴权下载、🟡-7 JWT localStorage（架构）、🟡-8 前端 FNV（前端在途）、data.js import XP、vocabulary.js:569 LIKE——见 AUDIT_20261016_security.md 修复实录节
-- 下一块入口: 按 PLAN_20260919 继续 speaking 切片(M-L)；或先收审计遗留小项
-
 ## Block: 前端 E2E 测试落地（Playwright）✅ (2026-10-17)
-- 完成: e2e/ 独立脚手架（webServer 自动拉起 server 于 3123 端口）+ 27 用例 5 spec（认证/游客、五大学习模块、领域词汇、游戏挑战、口语+全站巡检、安全回归）+ CI e2e job（MySQL service + chromium）；归档死测试（test.html/tests/frontend-tests.js → docs/archive/frontend-tests-legacy/）
+- 完成: e2e/ 独立脚手架（webServer 自动拉起 server 于 3123 端口）+ 27 用例 5 spec（认证/游客、五大学习模块、领域词汇、游戏挑战、口语+全站巡检、安全回归）+ CI e2e job（MySQL service + chromium）；归档死测试（test.html/tests/frontend-tests.js；该归档目录已于 2026-12 清理时删除，内容见 git 历史）
 - e2e 抓出并修复 3 个真问题: ①阅读结果面板从未显示（.reading-result 靠 .show 类但代码只设 style.display=''，改 classList）②CSP unsafe-hashes 组被 chromium 报 script-src-attr 违规——5 个内联 onclick chips 重构为 data-chat-prompt+事件委托，CSP 净化为纯 script-src 'self' ③口语场景卡非 button 标签（测试侧修正）
 - 验证: e2e 27/27 全绿（本地 chromium headless）；后端 lint 0 error
 - 提交: 未提交（待用户确认）
@@ -212,7 +121,7 @@
 
 ## 猎扫修复冲刺 ✅ (2026-11-07，Workflow 35 条发现分两波修复完毕)
 
-- **猎扫交付**: Workflow 四区猎扫（前端/后端/契约/数据）36 条→去重 35 条（0P0/13P1/22P2），32 条独立复核 verified、3 条判定已被修复；报告 out/bug-report.md（64KB）+ 看板 artifact
+- **猎扫交付**: Workflow 四区猎扫（前端/后端/契约/数据）36 条→去重 35 条（0P0/13P1/22P2），32 条独立复核 verified、3 条判定已被修复；报告 docs/audits/AUDIT_20261107_bug-hunt.md + 看板 artifact
 - **修复提交（本轮 9 笔）**: 84eb918 限流 / 406e7f9 exams+SW 双 fetch / d9ed87a 批②(判分刷分+投毒+LIKE) / a19f441 批③(migrate 幂等+batch 化) / f3c3376 批④(前端契约×9) / 3214ace 批⑤(XP 封顶×3) / 34e7b21 批⑥(邮件落地页) / f1e5710 批⑦(P2 小件×6) / b4c2e42 e2e 断言
 - **P1 13 条全灭**: grammar 判分刷分/vocab import 投毒/migrate 不幂等/排行榜假榜单/好友关注假成功/计划假成功/改密死代码/401 语义/会话管理/邮箱状态/错题本读路径/邮件落地页 + 前端预设（3 条在修前已被 3e63008 覆盖，复核如实标注）
 - **P2 22 条**: 修复 16 条（XP 封顶×3/joinGroup/games/admin 钳制/限长×2/AI 兜底/SW 双 fetch/api.js catch/exams 括号/dashboard 契约），余 6 条为"自然重叠/低概率/需运行时条件"类已备案
@@ -229,3 +138,15 @@
 - 验证: jest **511/511** + e2e **27/27** + validate-content **0 error 0 warning** + 本地 D1 全量词库 3581 实灌
 - 下一块入口: 部署（DEPLOY.md + 限流已就绪；用户侧三钥匙：PLATFORM_GLM_TOKEN/RESEND_TOKEN/域名）；**注意远端 seed 用 --all**（DEPLOY.md 种子步骤已标注）
 - 阻塞/决策点: 无
+
+
+## 仓库整理 ✅ (2026-12-02，清理 + 部署坑修复 + 文档重写，3 笔提交)
+
+- **删除死文件**：`gui-test-screenshots/`（6 张测试截图）、`docs/archive/frontend-tests-legacy/`、根目录 `vocab-data.js`（入口页不加载；其 826 词中有 307 个不在 `data/vocabulary`，需要的话从 git 历史取）、一次性去重脚本 `extract_words.py` + `data/vocabulary/temp/`。
+- **删除未接入的模块化脚手架（137 个文件 / 3.4MB）**：`css/`、`templates/`、`js/components|services|utils`、`js/core/audio-manager.js`、`js/core/theme.js`、`js/modules/` 下 38 个文件。依据：`index.html` 不加载、线上脚本对其 75 个全局名零引用、自 2026-06-17 零改动。`build-assets.js` 的 `DIRS` 随之收缩为 `js/ data/ assets/`，构建产物 6.3MB → 2.5MB。路线图 P2 取消。
+- **文档归位**：`DEV_PLAN.md`、`EXPANSION_PLAN.md`、`PROGRESS_*_done.md`、`docs/架构迁移策略.md` 与本文件 2026-09~10 的 Express 栈历史块 → `docs/archive/`；`out/bug-report.md` → `docs/audits/AUDIT_20261107_bug-hunt.md`；`.kilo/` 退出跟踪（本地保留）。
+- **部署坑修复**：6 个 `worker/scripts/seed-*.js` 原本写死 `--local`，DEPLOY.md 写的 `--remote` 会被忽略并静默灌进本地库。已补 `--remote` 透传；DEPLOY.md 第 2 步重写——词库须带 `--all`（否则只有 1200 词）、`grammar`/`listening`/`writing` 种子清空重建只能在空库跑、附行数核对命令。
+- **文档重写**：README / CLAUDE.md / 开发计划.md 对齐 Cloudflare 现状；`docs/数据规范.md` 校验规则对齐脚本实现；本文件头部改为真实状态。
+- **验证**（把暂存区导出到全新目录，不含任何在途改动）：worker jest 511/511 · 构建 42 个文件 2.5MB · 全新本地 D1 上 18 个迁移一遍过 · 6 个种子经真实 wrangler 全过、行数与 DEPLOY.md 表格逐项一致 · e2e 27/27。server jest 281/281 + lint 0 error + validate-content 0 error 在工作区复跑。
+- **并行会话备注**：同一时段另一会话在做"上线就绪审计 + 修复"（约 57 个文件 + 5 个新文件，未提交）。本次整理的提交只含本会话的改动；对方在 `PROGRESS.md`、`worker/DEPLOY.md`、`sw.js` 中的修改仍留在工作区，待其自行提交。
+- **阻塞/决策点**: 无

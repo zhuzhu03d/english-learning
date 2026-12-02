@@ -1,19 +1,19 @@
 # LearnEnglish · 英语学习平台
 
-中文界面、英语内容的全栈英语学习 Web 平台。前端纯原生 JS（ES5，无框架），后端 Node.js + Express + MySQL。
+中文界面、英语内容的全栈英语学习 Web 平台。前端原生 JS（ES5，无框架、无构建），后端 Cloudflare Workers + D1 + R2。
 
-> 当前处于 v1 可用 + 模块化重构进行中。开发路线见 [`开发计划.md`](./开发计划.md)。
+> 当前状态：开发与打磨已收口，**待部署上线**（见 [`worker/DEPLOY.md`](worker/DEPLOY.md)）；交接记录见 [`PROGRESS.md`](PROGRESS.md)。
 
 ---
 
 ## 功能概览
 
 - **学习模块**：词汇卡片 / 语法练习 / 分级阅读 / 听力听写 / AI 写作批改 / 口语发音评测 / 完形填空
-- **游戏**：单词配对 / 字母重组 / 速度挑战（另有 4 种规划中）
-- **测评**：水平测试（A1–C2）、每日挑战
-- **AI**：智谱 GLM 驱动的写作批改、对话陪练、智能出题、翻译分析
+- **游戏**：单词配对 / 字母重组 / 速度挑战，另有每日挑战
+- **测评**：水平测试（A1–C2），测后按水平推荐词汇与计划
+- **AI**：智谱 GLM 驱动的写作批改、对话陪练、智能出题（用户自带 Key，或用平台托管额度）
 - **成长体系**：50 级 XP、连续打卡、成就徽章、学习热力图、排行榜
-- **用户系统**：注册 / 登录（JWT）、个人资料、好友、错题本、学习计划
+- **用户系统**：注册 / 登录、个人资料、好友、错题本、学习计划；PWA 离线可学
 
 ---
 
@@ -21,10 +21,10 @@
 
 | 层 | 技术 |
 |---|---|
-| 前端 | 原生 JS（ES5）、`<script>` 标签加载、Web Speech API、Canvas、localStorage |
-| 后端 | Node.js、Express、mysql2、bcryptjs、jsonwebtoken、helmet、express-rate-limit |
-| 数据库 | MySQL（utf8mb4） |
-| AI | 智谱 GLM（用户自带 API Key，浏览器端调用） |
+| 前端 | 原生 JS（ES5）、`<script>` 标签加载、Web Speech API、Canvas、localStorage、Service Worker |
+| 生产后端 | `worker/`：Cloudflare Workers + Hono、D1（SQLite）、R2（上传） |
+| 旧栈 | `server/`：Node.js + Express + MySQL，冻结为自托管兜底，只修安全缺陷 |
+| AI | 智谱 GLM（glm-4-flash），由 Worker 代理调用 |
 
 ---
 
@@ -32,86 +32,72 @@
 
 ```
 英语学习/
-├── index.html            # SPA 入口（页面内联）
-├── app.js                # legacy 前端主逻辑（重构中，将拆入 js/modules/）
-├── api.js                # HTTP 适配层（fetch + JWT）
-├── style.css             # 主样式
-├── js/                   # 模块化前端：config/router/state/core/bridge + modules/* + components/*
-├── css/                  # 模块化样式系统（base/themes/components/...）
-├── templates/            # 模块化页面模板（重构中）
-├── data/                 # 学习内容数据（vocabulary/grammar/reading/listening/...）
-├── server/               # Express 后端（routes/services/middleware/utils/migrations）
-├── scripts/              # 运维与数据脚本（规划中）
-├── tests/                # 测试（规划中）
-├── docs/                 # 架构与数据规范文档
-├── 开发计划.md            # 主开发路线图
-└── DEV_PLAN.md / EXPANSION_PLAN.md   # 历史规划存档
+├── index.html / app.js / style.css / api.js   # 前端单页应用（app.js 约 1.36 万行）
+├── sw.js / sw-register.js / manifest.json / assets/   # PWA：离线壳、图标
+├── js/                   # 前端基础层：config / router / state / event-bus / i18n / storage / bridge + 口语情景模块
+├── data/                 # 学习内容数据（词汇 / 语法 / 阅读 / 听力 / 写作 / 口语场景 / 题库 / 领域词库）
+├── worker/               # 生产后端：路由 / 服务 / 迁移 / 种子 / 测试，部署手册 DEPLOY.md
+├── server/               # 旧栈（Express + MySQL），冻结
+├── e2e/                  # Playwright 端到端测试（自动拉起 wrangler dev）
+├── scripts/              # 仓库工具（GitHub token 加密存储）
+├── docs/                 # 数据规范、API 参考、审计报告、计划、归档
+├── 开发计划.md            # 路线图
+├── PROGRESS.md           # 当前交接状态
+└── CLAUDE.md             # AI 编码助手工作指引
 ```
 
 ---
 
 ## 本地启动
 
-### 前置依赖
+### 生产栈（worker/，推荐）
 
-- Node.js ≥ 18
-- MySQL ≥ 8（本地实例，或可访问的远程实例）
+前置：Node.js（LTS）、Cloudflare 账号仅在部署时需要。
 
-### 步骤
+```bash
+cd worker
+npm install
+# 本地密钥：新建 .dev.vars，写入两行
+#   JWT_SECRET=<任意随机字符串>
+#   AES_ENCRYPTION_KEY=<64 位 hex：node -e "console.log(require('crypto').randomBytes(32).toString('hex'))">
+npm run migrate:local                   # 本地 D1 建表
+node scripts/seed-vocabulary.js --all  # 灌词库（不带 --all 只灌每级前 200 词）
+node scripts/seed-games.js && node scripts/seed-grammar.js && node scripts/seed-reading.js
+node scripts/seed-listening.js && node scripts/seed-writing.js
+npm run dev                             # 构建静态资产 + wrangler dev → http://localhost:8787
+```
 
-1. **安装后端依赖**
+### 旧栈（server/，自托管兜底）
 
-   ```bash
-   cd server
-   npm install
-   ```
-
-2. **配置环境变量**
-
-   ```bash
-   copy .env.example .env
-   # 按需填写 DB_PASSWORD、生成 JWT_SECRET 与 AES_ENCRYPTION_KEY（见 .env.example 注释）
-   ```
-
-3. **启动服务**（开发模式，nodemon 热重载）
-
-   ```bash
-   npm run dev
-   ```
-
-   服务启动时会**自动创建数据库并执行 `server/migrations/` 下的全部迁移**，无需手动建表。
-
-4. **访问**
-
-   打开浏览器访问 `http://localhost:3000`。后端同时通过 `express.static` 托管前端（SPA fallback），无需单独启动前端服务。
-
-> 生产模式：`npm start`。
+需要 MySQL 8：`cd server && npm install && copy .env.example .env`（填 `DB_PASSWORD` 等），`npm run dev` → http://localhost:3000（同时托管前端）。
 
 ---
 
-## 常用命令（在 `server/` 目录下）
+## 测试与校验
 
-| 命令 | 说明 |
-|---|---|
-| `npm run dev` | nodemon 开发模式启动 |
-| `npm start` | 生产模式启动 |
-| `npm run lint` | ESLint 检查（ES5 规则） |
-| `npm run lint:fix` | 自动修复 lint 问题 |
+```bash
+cd worker && npm test                              # Jest，D1 用 mock，无需数据库
+cd server && npm test && npm run lint && npm run validate-content   # 旧栈单测 + ESLint + data/ 内容校验
+cd e2e && npx playwright test                      # 端到端：自动拉起 wrangler dev，需先完成本地迁移与种子
+```
 
 ---
 
 ## 开发约定
 
-- 前端代码保持 **ES5**（`var`、函数表达式），`.eslintrc.json` 已配置 `ecmaVersion: 5`，勿引入 ES6+ 语法（除非评估引入构建工具后另行决定）。
-- 前端模块化迁移遵循 [`docs/架构迁移策略.md`](./docs/架构迁移策略.md) 的绞杀者模式，逐模块替换 `app.js`。
-- 新增 / 修改 `data/` 内容须符合 [`docs/数据规范.md`](./docs/数据规范.md)，CI 强制校验。
-- 后端改动须带测试（service / util 层单测，范式见 P1 阶段）。
+- 前端保持 **ES5**、无构建步骤（根目录 `.eslintrc.json` 为 `ecmaVersion: 5`）。新功能写成独立文件，在 `index.html` 用 `<script>` 引入（范例：口语情景模块 `js/modules/speaking/` + `js/speaking-scenario-ui.js`）。
+- 上线资产是**白名单**：只有 `worker/scripts/build-assets.js` 中 `FILES` / `DIRS` 列出的文件会被部署。
+- 新增 / 修改 `data/` 内容须符合 [`docs/数据规范.md`](docs/数据规范.md)，CI 强制校验。
+- 后端改动须带测试（worker：`tests/mock-d1.js` 按 SQL 路由 mock D1；server：mock 连接池）。
+- 种子脚本默认只灌**本地**库；`grammar` / `listening` / `writing` 种子会清空重建，上线后不可在远端重跑。
 
 ---
 
 ## 文档索引
 
-- [开发计划.md](./开发计划.md) — 主路线图（活文档）
-- [docs/架构迁移策略.md](./docs/架构迁移策略.md) — 前端模块化迁移手册
-- [docs/数据规范.md](./docs/数据规范.md) — 内容数据契约
-- [DEV_PLAN.md](./DEV_PLAN.md) / [EXPANSION_PLAN.md](./EXPANSION_PLAN.md) — 历史规划存档
+- [`开发计划.md`](开发计划.md) — 路线图与现状
+- [`PROGRESS.md`](PROGRESS.md) — 当前交接状态（恢复工作先读这个）
+- [`worker/DEPLOY.md`](worker/DEPLOY.md) — 部署手册（Cloudflare 免费层）
+- [`docs/api-reference.md`](docs/api-reference.md) — API 参考（以 worker 源码为准）
+- [`docs/数据规范.md`](docs/数据规范.md) — 内容数据契约
+- [`docs/audits/`](docs/audits/) — 审计报告 · [`docs/plans/`](docs/plans/) — 各批次计划 · [`docs/archive/`](docs/archive/) — 历史规划与进度

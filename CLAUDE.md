@@ -4,79 +4,70 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-LearnEnglish · 英语学习平台 — a Chinese-UI / English-content full-stack learning web platform. Docs, commit messages, and code comments are in Chinese. The live roadmap is `开发计划.md` (P0–P4 phases); `DEV_PLAN.md` / `EXPANSION_PLAN.md` are historical archives, not execution basis.
+LearnEnglish · 英语学习平台 — a Chinese-UI / English-content full-stack learning web platform. Docs, commit messages, and code comments are in Chinese.
+
+- **Production backend** = `worker/` (Cloudflare Workers + D1 + R2, Hono). Deploy with `worker/DEPLOY.md`.
+- **Legacy stack** = `server/` (Express + MySQL): frozen, kept only as a self-hosted fallback. Fix security defects there; do not add features.
+- **Frontend** = root `index.html` + `app.js` (~13.6k lines) + `api.js` + `style.css`, plus a few infrastructure files under `js/`. Pure ES5, loaded with `<script>` tags, no build step.
+
+Roadmap: `开发计划.md`. Current handoff state: `PROGRESS.md` — read it first when resuming work. Superseded plans and progress logs live in `docs/archive/`.
 
 ## Commands
 
-All backend commands run from `server/` (this is also where `package.json` lives):
-
 ```bash
-npm run dev            # nodemon dev server → http://localhost:3000 (also serves the frontend)
-npm start              # production mode
-npm run migrate        # apply pending DB migrations (versioned, idempotent)
-npm test               # Jest (unit tests mock the DB pool — no MySQL needed)
-npx jest tests/srs.test.js          # run one test file
-npx jest -t "pattern"               # run tests matching a name
-npm run lint           # ESLint (ES5 rules, 0 errors baseline)
-npm run lint:fix
-npm run validate-content    # validate data/vocabulary against docs/数据规范.md
-npm run seed:vocabulary      # also seed:games / seed:grammar / seed:reading
+# worker/ — production backend
+npm test                               # Jest; D1 is mocked (tests/mock-d1.js), no database needed
+npm run build                          # copy whitelisted front-end assets to dist/ (terser + SW version hash)
+npm run dev                            # build + wrangler dev; local D1 lives in .wrangler/
+npm run migrate:local                  # apply worker/migrations/*.sql to local D1
+node scripts/seed-vocabulary.js --all # seeds target --local by default; add --remote for production
+
+# server/ — legacy stack
+npm test                               # Jest; the mysql2 pool is mocked, no MySQL needed
+npm run lint                           # ESLint, must stay at 0 errors
+npm run validate-content               # validate data/ — must stay at 0 errors
+
+# e2e/ — Playwright; boots `wrangler dev` on :3123 (needs local migrations + seeds first)
+npx playwright test
 ```
 
-Requires MySQL ≥ 8 and a `server/.env` (copy from `server/.env.example`). Startup **exits fatally** if `JWT_SECRET` is < 16 chars, `AES_ENCRYPTION_KEY` is not 64 hex chars, or (in production) `CORS_ORIGIN` is `*`/missing. The server auto-applies migrations at startup unless `DB_AUTO_MIGRATE=false`.
-
-CI (`.github/workflows/ci.yml`): lint + Jest + migration smoke test against a MySQL 8 service container, on push/PR to `main`/`dev`.
+`validate-content` syntax-checks every `data/**/*.js` and rejects duplicate vocabulary words; run it after any content change.
 
 ## Architecture
 
-### Dual frontend architecture (the central constraint)
+### Frontend
 
-Two coexisting frontend layers, connected by a bridge:
+- `app.js` is the real product: page rendering, learning logic, offline-first state in `localStorage`. `api.js` is the HTTP adapter (fetch + JWT) talking to `/api/*`.
+- Infra under `js/`, loaded by `index.html` before `app.js`: `config.js`, `router.js`, `state.js` (AppState), `core/event-bus.js`, `core/i18n.js`, `core/storage.js`, `bridge.js` (emits EventBus events by wrapping legacy globals such as `saveState` / `addXP` / `navigateTo` / `showToast`).
+- New front-end features go into a standalone file wired with a `<script>` tag in `index.html` — see `js/modules/speaking/speaking-scenario.js` + `js/speaking-scenario-ui.js`. Do not introduce a parallel "modular" implementation of something `app.js` already renders; the unused scaffold that used to live in `css/`, `templates/`, `js/components|services|utils` was removed on 2026-12-02 for exactly that reason.
+- **Frontend code must stay ES5** (`var`, function expressions, no ES modules / build tools) — the root `.eslintrc.json` enforces `ecmaVersion: 5`.
 
-- **Legacy layer**: root `app.js` (~11.7k lines) + `index.html` + `style.css` — currently renders the real product UI.
-- **Modular layer**: `js/config.js`, `js/router.js`, `js/state.js` (AppState), `js/core` (EventBus), `js/modules/*` (9 modules), `js/components/*`, `css/*`, `templates/*` — scaffolded, migrated module-by-module.
-- **Bridge**: `js/bridge.js` monkey-patches legacy globals (`saveState`/`addXP`/`navigateTo`/`showToast`) to emit EventBus events. Infra modules load before `app.js`.
+### Backend (worker/)
 
-Migration strategy is **strangler fig** (manual: `docs/架构迁移策略.md`): per module — extract from `app.js` → switch to AppState/EventBus → swap rendering in `index.html` → delete the legacy segment → remove the bridge patch. Bridge monkey-patches must only decrease, never increase. Never rewrite `app.js` wholesale.
+- `src/index.js` is a thin ESM shell (`export default app`); the application is `src/app.js` (CommonJS, Hono), which mounts everything under `src/routes/`.
+- Layering: `routes/*` → `services/*` → `config/database.js`. That file is a D1 shim exposing a mysql2-like shape (`execute`/`query` → `[rows, fields]`, `batch`); its header comment holds the SQLite dialect notes (MySQL→D1 rewrites).
+- **D1 has no interactive transactions.** Write flows follow the pattern documented in `src/services/state-writer.js`: read + judge in JS → conditional write as a placeholder (UNIQUE / status guard + affected rows) → one atomic `batch()`. On the free tier also mind the per-invocation query count and daily row-write budget — prefer one `batch()` over many `execute()` calls.
+- Middleware: `middleware/auth.js` (WebCrypto JWT + session check), `admin.js`, `ratelimit.js` (in-memory per isolate).
+- Migrations: `worker/migrations/NNNN_*.sql` (SQLite dialect). Gaps in the numbering are deliberate — ranges were pre-allocated for parallel work; see `worker/migrations/README.md`.
+- Content seeds: `worker/scripts/seed-*.js` generate SQL and apply it through `wrangler d1 execute`. `grammar` / `listening` / `writing` seeds delete and rebuild their tables (user progress is cascaded away) — they are for an empty database only.
+- Static assets ship by whitelist: `scripts/build-assets.js` copies only `FILES` / `DIRS` into `dist/`. A new front-end file is not deployed until it is listed there.
 
-**Frontend code must stay ES5** (`var`, function expressions, no ES modules/build tools) — `.eslintrc.json` enforces `ecmaVersion: 5`. Everything loads via `<script>` tags.
-
-### Backend (server/)
-
-> **2026-11 迁移注**：生产后端已迁至 `worker/`（Cloudflare Workers + D1），见 `docs/plans/PLAN_20261106_cloudflare-migration.md` 与 `worker/DEPLOY.md`。本节保留作为旧栈（自托管兜底）说明。**移植约定**：从 server/ 拷贝代码到 worker/ 时，英文注释必须顺手翻译成中文（项目约定：注释/提交信息/文档一律中文）；D1 方言改写与事务范式见 `worker/src/config/database.js` 与 `worker/src/services/state-writer.js` 头注释。
-
-Layering: `routes/*` → `services/*` → `config/database.js` (mysql2 pool, parameterized queries). Middleware: `authMiddleware` (JWT), `adminMiddleware`, `rateLimiter`, `sanitizer`, `errorHandler`, `requestLogger`.
-
-**B-generation module mounting**: new learning-module routes are brought online one at a time as vertical "P1 slices" (see git history: vocabulary → games → grammar → reading). Each slice consists of:
-
-1. `server/migrations/0NN_<name>_schema.sql`
-2. `server/scripts/seed-<name>.js` + npm script
-3. `server/services/<name>.service.js`
-4. Route mount in `server.js` with a `// P1 切片` comment
-
-Routes whose schema doesn't exist yet are deliberately **commented out** in `server.js` (listening/writing/speaking/achievements/notifications/messages/groups/search/reports/upload). Follow this pattern for the next module; don't mount a route without its schema + seed.
-
-Migrations are tracked in the `schema_migrations` table via `scripts/migrate.js` (quote/comment-aware SQL splitter; tolerates pre-existing 001–011 objects on first run).
-
-`server.js` also serves the frontend: `express.static` from repo root + SPA fallback to `index.html`. AI features (writing grading, dialogue, question generation) call 智谱 GLM from the browser using user-supplied API keys (encrypted server-side with `AES_ENCRYPTION_KEY`).
+When porting code from `server/` to `worker/`, translate English comments into Chinese (project convention) and follow the D1 dialect and transaction rules above.
 
 ### Content data (data/)
 
-`data/<category>/*.js` files hold learning content, governed by the contract in `docs/数据规范.md`: every entry needs `id` (unique), `level` (CEFR A1–C2), `source`, and category-specific fields. CI-enforced via `validate-content.js` — content changes must pass it.
+`data/<category>/*.js` hold the learning content. Seeds on both stacks load them with `vm`; `data/domains/domain-vocab.js` is also loaded by `index.html` directly. The contract is `docs/数据规范.md` (every entry needs `id`, `level` in A1–C2, `source`), enforced by `validate-content`.
 
 ### Testing convention
 
-Backend changes must come with tests. Tests in `server/tests/*.test.js` mock the DB pool:
+Backend changes must come with tests.
 
-```js
-jest.mock('../config/database', function () {
-  return { execute: jest.fn(), query: jest.fn() };
-});
-```
+- worker: mock the D1 binding with `tests/mock-d1.js` — routes map SQL regexes to canned results; an unmatched query fails the test loudly.
+- server: mock the pool with `jest.mock('../config/database', ...)` and assert on `pool.query` / `pool.execute` calls (see `tests/vocabulary.service.test.js`).
 
-Test services/routes against mocked `pool.query`/`pool.execute` return values (see `tests/vocabulary.service.test.js` for the canonical pattern).
+### Working with the repo
 
-### Working docs
-
-- Per-task plans live in `docs/plans/PLAN_YYYYMMDD_<topic>.md`; `PROGRESS.md` holds the current slice's handoff state — update it when finishing a block of work.
-- `docs/api-reference.md` — API inventory; `docs/audits/` — past audit findings (security fixes reference these, e.g. "审计 C1").
+- **Stage files by explicit path.** This repository is often edited by several agent sessions at once: run `git status` before committing and never sweep in-flight work that is not yours — `git add -A` is forbidden by convention. If a file you edited is also being edited by another session, stage only your hunks.
+- Secrets stay out of git: `worker/.dev.vars`, `server/.env`, `.secrets/` are gitignored. Never paste them into docs or commits.
+- Per-task plans live in `docs/plans/PLAN_YYYYMMDD_<topic>.md`; append a handoff block to `PROGRESS.md` when finishing a block of work. `docs/audits/` holds past audit findings — fixes reference them (e.g. "审计 C1").
+- `docs/api-reference.md` is the API inventory; it is written against `worker/src/routes/` and must follow code changes.
